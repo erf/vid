@@ -235,8 +235,9 @@ class Highlighter {
       if (tokenStart > pos) {
         _writeWithSelections(
           buffer,
-          _expandTabs(text.substring(pos, tokenStart), tabWidth),
+          text.substring(pos, tokenStart),
           start + pos,
+          tabWidth,
           selectionRanges,
           selBg,
           null, // no syntax color for plain text
@@ -251,8 +252,9 @@ class Highlighter {
           : null;
       _writeWithSelections(
         buffer,
-        _expandTabs(text.substring(tokenStart, tokenEnd), tabWidth),
+        text.substring(tokenStart, tokenEnd),
         start + tokenStart,
+        tabWidth,
         selectionRanges,
         selBg,
         syntaxColor,
@@ -267,8 +269,9 @@ class Highlighter {
     if (pos < text.length) {
       _writeWithSelections(
         buffer,
-        _expandTabs(text.substring(pos), tabWidth),
+        text.substring(pos),
         start + pos,
+        tabWidth,
         selectionRanges,
         selBg,
         null,
@@ -279,10 +282,14 @@ class Highlighter {
   }
 
   /// Write text to buffer, applying selection and secondary cursor highlighting.
+  ///
+  /// [text] is raw (may contain tabs) so positions map 1:1 to byte offsets;
+  /// tabs are expanded only when writing.
   void _writeWithSelections(
     StringBuffer buffer,
     String text,
     int byteOffset,
+    int tabWidth,
     List<(int, int)> selectionRanges,
     String? selBg,
     String? syntaxColor,
@@ -297,10 +304,10 @@ class Highlighter {
       // No selection or cursor highlighting needed
       if (syntaxColor != null) {
         buffer.write(syntaxColor);
-        buffer.write(text);
+        buffer.write(_expandTabs(text, tabWidth));
         theme.resetCode(buffer);
       } else {
-        buffer.write(text);
+        buffer.write(_expandTabs(text, tabWidth));
       }
       return;
     }
@@ -326,10 +333,10 @@ class Highlighter {
       // No selection or secondary cursor overlap, write normally
       if (syntaxColor != null) {
         buffer.write(syntaxColor);
-        buffer.write(text);
+        buffer.write(_expandTabs(text, tabWidth));
         theme.resetCode(buffer);
       } else {
-        buffer.write(text);
+        buffer.write(_expandTabs(text, tabWidth));
       }
       return;
     }
@@ -393,20 +400,20 @@ class Highlighter {
         // Secondary cursor takes precedence - use distinct cursor color
         buffer.write(secondaryCursorBg);
         if (syntaxColor != null) buffer.write(syntaxColor);
-        buffer.write(runText);
+        buffer.write(_expandTabs(runText, tabWidth));
         theme.resetCode(buffer);
       } else if (nowInSelection) {
         buffer.write(selBg);
         if (syntaxColor != null) buffer.write(syntaxColor);
-        buffer.write(runText);
+        buffer.write(_expandTabs(runText, tabWidth));
         theme.resetCode(buffer);
       } else {
         if (syntaxColor != null) {
           buffer.write(syntaxColor);
-          buffer.write(runText);
+          buffer.write(_expandTabs(runText, tabWidth));
           theme.resetCode(buffer);
         } else {
-          buffer.write(runText);
+          buffer.write(_expandTabs(runText, tabWidth));
         }
       }
 
