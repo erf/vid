@@ -312,12 +312,12 @@ class BashTokenizer extends Tokenizer {
   }
 
   @override
-  Multiline? findMultiline(String text, int startByte) {
+  Multiline? scanMultiline(String text, int from, int startByte) {
     // Scan backwards to find if we're inside a here-doc
     // This is a simplified implementation - full here-doc tracking is complex
 
     // Look for <<DELIMITER before our position
-    var pos = 0;
+    var pos = from;
     String? currentDelimiter;
     var insideHereDoc = false;
 

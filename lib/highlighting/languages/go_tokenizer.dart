@@ -79,8 +79,8 @@ class GoTokenizer extends ScanningTokenizer {
   static final _typePattern = RegExp(r'^[A-Z][a-zA-Z0-9_]*$');
 
   @override
-  Multiline? findMultiline(String text, int startByte) {
-    var pos = 0;
+  Multiline? scanMultiline(String text, int from, int startByte) {
+    var pos = from;
     Multiline? state;
 
     while (pos < startByte) {

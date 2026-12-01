@@ -170,7 +170,7 @@ class YamlTokenizer extends Tokenizer {
   }
 
   @override
-  Multiline? findMultiline(String text, int startByte) {
+  Multiline? scanMultiline(String text, int from, int startByte) {
     // YAML block scalars use indentation to determine boundaries,
     // which is complex to track. For now, we don't track multiline state.
     // Each line is tokenized independently.

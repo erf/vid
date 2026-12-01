@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'token.dart';
 
 /// State for tracking position inside a multiline construct.
@@ -20,8 +22,62 @@ abstract class Tokenizer {
   /// [start] and [end] define the range to tokenize.
   List<Token> tokenize(String text, int start, int end);
 
-  /// Scan backwards from [start] to find if we're inside a multiline construct.
-  Multiline? findMultiline(String text, int start);
+  /// The multiline construct (block comment, multiline string, ...) open at
+  /// [start], scanning [text] from [from].
+  ///
+  /// [from] is 0 or a line start where no construct is open; scanning from
+  /// there gives the same result as scanning from 0.
+  Multiline? scanMultiline(String text, int from, int start);
+
+  /// The multiline construct open at [start] in [text], or null.
+  ///
+  /// Results are memoized for the current text: a later query resumes from
+  /// the nearest earlier line start known to be outside any construct, and
+  /// after an edit only results past the unchanged prefix are dropped. This
+  /// keeps redraws near the end of large files from rescanning the whole
+  /// file every frame.
+  Multiline? findMultiline(String text, int start) {
+    _syncMemo(text);
+    if (_memo.containsKey(start)) return _memo[start];
+
+    // Resume from the nearest earlier line start outside any construct.
+    var from = _memo.lastKeyBefore(start);
+    while (from != null && _memo[from] != null) {
+      from = _memo.lastKeyBefore(from);
+    }
+    final result = scanMultiline(text, from ?? 0, start);
+
+    if (start == 0 || text.codeUnitAt(start - 1) == 0x0A) {
+      if (_memo.length >= _maxMemo) _memo.remove(_memo.firstKey());
+      _memo[start] = result;
+    }
+    return result;
+  }
+
+  static const _maxMemo = 512;
+
+  /// Line start → construct open there, for [_memoText].
+  final _memo = SplayTreeMap<int, Multiline?>();
+  String? _memoText;
+
+  /// Drop memoized results that may depend on text that changed.
+  void _syncMemo(String text) {
+    final previous = _memoText;
+    if (identical(previous, text)) return;
+    _memoText = text;
+    if (previous == null) return;
+    final unchanged = _commonPrefixLength(previous, text);
+    _memo.removeWhere((offset, _) => offset > unchanged);
+  }
+
+  static int _commonPrefixLength(String a, String b) {
+    final n = a.length < b.length ? a.length : b.length;
+    var i = 0;
+    while (i < n && a.codeUnitAt(i) == b.codeUnitAt(i)) {
+      i++;
+    }
+    return i;
+  }
 
   // Common utility methods
 

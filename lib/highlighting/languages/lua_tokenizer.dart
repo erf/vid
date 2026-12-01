@@ -57,10 +57,10 @@ class LuaTokenizer extends ScanningTokenizer {
       state.isRaw ? TokenType.blockComment : TokenType.string;
 
   @override
-  Multiline? findMultiline(String text, int startByte) {
+  Multiline? scanMultiline(String text, int from, int startByte) {
     // Scan code from the start, skipping short strings and line comments,
     // and report an unclosed long comment/string that spans startByte.
-    var pos = 0;
+    var pos = from;
     while (pos < startByte && pos < text.length) {
       final c = text.codeUnitAt(pos);
 

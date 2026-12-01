@@ -184,8 +184,8 @@ class XmlTokenizer extends Tokenizer {
   }
 
   @override
-  Multiline? findMultiline(String text, int startByte) {
-    var pos = 0;
+  Multiline? scanMultiline(String text, int from, int startByte) {
+    var pos = from;
     Multiline? state;
 
     while (pos < startByte) {

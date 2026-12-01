@@ -89,7 +89,7 @@ class JsonTokenizer extends Tokenizer {
   }
 
   @override
-  Multiline? findMultiline(String text, int startByte) {
+  Multiline? scanMultiline(String text, int from, int startByte) {
     // JSON doesn't have multiline constructs that span across tokenization
     // boundaries (strings must be on a single line in standard JSON).
     return null;
