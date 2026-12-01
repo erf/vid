@@ -132,6 +132,7 @@ class OpenLineAbove extends Action {
 
   @override
   void call(Editor e, FileBuffer f) {
+    f.beginUndoGroup();
     final items = <CursorEdit>[];
     for (final sel in f.selections) {
       final indent = e.config.autoIndent
@@ -157,6 +158,7 @@ class OpenLineBelow extends Action {
 
   @override
   void call(Editor e, FileBuffer f) {
+    f.beginUndoGroup();
     final items = <CursorEdit>[];
     for (final sel in f.selections) {
       final indent = e.config.autoIndent

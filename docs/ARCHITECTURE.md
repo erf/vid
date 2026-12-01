@@ -91,6 +91,29 @@ configure editor settings and LSP servers.
 5. Any text change is published to listeners via `FileBuffer.addListener`,
    which the `FeatureRegistry` forwards to features as `onTextChange`.
 
+## Undo history
+
+- **`TextOp`** (`lib/text_op.dart`) records one replace: `start`, `prevText`,
+  `newText`, plus the selections and mode from before the edit.
+- **`UndoGroup`** is one undo step: a list of `TextOp`s in the order they were
+  applied. `undo()` replays them in reverse (restoring `prevText`); `redo()`
+  replays them forward. Each op's offsets are relative to the text at the time
+  it was applied, so replaying in order is always correct, whatever mix of
+  inserts, deletes and multi-cursor edits the group holds.
+- **`FileBuffer.pushUndo`** appends a group to `undoList`, caps it at
+  `maxNumUndo`, and clears `redoList`. `applyEdits` pushes one group per call,
+  so a multi-cursor edit is already a single step.
+- **Insert sessions** are a single undo step, as in vim. `setMode(.insert)` (or
+  `.replace`) calls `beginUndoGroup()`, and `setMode(.normal)` calls
+  `endUndoGroup()`. While a group is open, `pushUndo` appends each new group's
+  ops to the open group instead of pushing a new entry. Each keystroke is still
+  applied and recorded immediately; only the grouping changes. Actions that edit
+  *before* entering insert mode (`Change` for `c`/`s`/`C`/`S`, `o`/`O`) call
+  `beginUndoGroup()` before their edit, so the delete or new line undoes
+  together with the typed text. The insert → popup → insert round-trip of
+  completion keeps the group open. `setSavepoint()`, `undo()` and `redo()`
+  close any open group.
+
 ## Rendering
 
 Rendering is split across focused modules so each concern is isolated:

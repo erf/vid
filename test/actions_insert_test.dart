@@ -3,6 +3,7 @@ import 'package:termio/testing.dart';
 import 'package:test/test.dart';
 import 'package:vid/editor.dart';
 import 'package:vid/modes.dart';
+import 'package:vid/selection.dart';
 
 void main() {
   test('defaultInsert', () {
@@ -137,18 +138,100 @@ Nature's serenade, timeless and free.
     expect(f.cursor, 2); // after 'ab'
   });
 
-  test('TODO insert multiple chars as one insert action', () {
-    final e = Editor(
-      terminal: TestTerminal(width: 80, height: 24),
-      redraw: false,
-    );
-    final f = e.file;
-    e.input('iabc\x1b');
-    expect(f.text, 'abc\n');
-    // TODO: When insert repeat is implemented, this should track inserted text
-    // expect(f.prevEdit!.insertedText, 'abc');
-    expect(f.cursor, 3);
-  }, skip: true);
+  group('insert session is a single undo step', () {
+    test('typed chars undo and redo together', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      e.input('iabc\x1b');
+      expect(f.text, 'abc\n');
+      expect(f.undoList.length, 1);
+      e.input('u');
+      expect(f.text, '\n');
+      e.input('U');
+      expect(f.text, 'abc\n');
+    });
+
+    test('backspace and enter are part of the session', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'xyz\n';
+      f.cursor = 1;
+      e.input('iab${Keys.backspace}c\nd\x1b');
+      expect(f.text, 'xac\ndyz\n');
+      e.input('u');
+      expect(f.text, 'xyz\n');
+      expect(f.cursor, 1);
+    });
+
+    test('ciw groups the delete with the typed text', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'hello world\n';
+      f.cursor = 0;
+      e.input('ciwfoo\x1b');
+      expect(f.text, 'foo world\n');
+      expect(f.undoList.length, 1);
+      e.input('u');
+      expect(f.text, 'hello world\n');
+    });
+
+    test('o groups the new line with the typed text', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\n';
+      f.cursor = 0;
+      e.input('ofoo\x1b');
+      expect(f.text, 'abc\nfoo\n');
+      expect(f.undoList.length, 1);
+      e.input('u');
+      expect(f.text, 'abc\n');
+    });
+
+    test('separate sessions are separate undo steps', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      e.input('iab\x1b');
+      e.input('Acd\x1b');
+      expect(f.text, 'abcd\n');
+      expect(f.undoList.length, 2);
+      e.input('u');
+      expect(f.text, 'ab\n');
+      e.input('u');
+      expect(f.text, '\n');
+    });
+
+    test('multi-cursor session undoes in one step', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\ndef\n';
+      f.selections = [Selection.collapsed(0), Selection.collapsed(4)];
+      e.input('ixy\x1b');
+      expect(f.text, 'xyabc\nxydef\n');
+      expect(f.undoList.length, 1);
+      e.input('u');
+      expect(f.text, 'abc\ndef\n');
+      e.input('U');
+      expect(f.text, 'xyabc\nxydef\n');
+    });
+  });
 
   test('insert in empty file with redraw should not scramble text', () {
     // Regression test: clampCursor was moving cursor off newline even in insert mode,

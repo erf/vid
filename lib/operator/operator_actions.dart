@@ -139,6 +139,9 @@ class Change extends OperatorAction {
     // Yank all ranges
     yankRanges(e, f, ranges, linewise: linewise);
 
+    // Group the delete with the following insert session as one undo step
+    f.beginUndoGroup();
+
     // Apply edits
     final edits = linewise
         ? ranges.reversed.map((r) => TextEdit(r.start, r.end, '\n')).toList()

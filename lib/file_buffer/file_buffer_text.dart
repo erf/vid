@@ -104,6 +104,7 @@ extension FileBufferText on FileBuffer {
   }
 
   TextOp? undo() {
+    endUndoGroup();
     if (undoList.isEmpty) return null;
     final group = undoList.removeLast();
 
@@ -140,6 +141,7 @@ extension FileBufferText on FileBuffer {
   }
 
   TextOp? redo() {
+    endUndoGroup();
     if (redoList.isEmpty) return null;
     final group = redoList.removeLast();
 

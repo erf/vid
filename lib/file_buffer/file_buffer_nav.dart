@@ -196,6 +196,11 @@ extension FileBufferNav on FileBuffer {
     // lingering non-collapsed state from affecting subsequent motions
     if (mode == Mode.normal) {
       selections = selections.map((s) => s.collapse()).toList();
+      endUndoGroup();
+    }
+    // An insert/replace session is a single undo step.
+    if (mode == Mode.insert || mode == Mode.replace) {
+      beginUndoGroup();
     }
     if (e.file.mode == mode) {
       return;

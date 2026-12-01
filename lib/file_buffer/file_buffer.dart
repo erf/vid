@@ -132,13 +132,41 @@ class FileBuffer {
 
   List<UndoGroup> redoList = [];
 
+  /// Whether edits are being coalesced into one undo group (e.g. an insert
+  /// session), and the group they are being appended to.
+  var _undoGroupOpen = false;
+  UndoGroup? _openUndoGroup;
+
+  /// Start coalescing subsequent undo groups into one. Idempotent.
+  void beginUndoGroup() {
+    if (_undoGroupOpen) return;
+    _undoGroupOpen = true;
+    _openUndoGroup = null;
+  }
+
+  /// Stop coalescing undo groups.
+  void endUndoGroup() {
+    _undoGroupOpen = false;
+    _openUndoGroup = null;
+  }
+
   /// Add an undo group, cap the list to [maxNumUndo], and clear redo history.
+  ///
+  /// While an undo group is open, ops are appended to the open group instead.
+  /// Ops stay in chronological order, so undo/redo replay them correctly.
   void pushUndo(UndoGroup group, int maxNumUndo) {
+    final open = _openUndoGroup;
+    if (open != null && identical(undoList.lastOrNull, open)) {
+      open.ops.addAll(group.ops);
+      redoList.clear();
+      return;
+    }
     undoList.add(group);
     if (undoList.length > maxNumUndo) {
       undoList.removeRange(0, undoList.length - maxNumUndo);
     }
     redoList.clear();
+    if (_undoGroupOpen) _openUndoGroup = group;
   }
 
   /// the savepoint for undo operations
@@ -240,7 +268,10 @@ class FileBuffer {
     return lines[lineNum].start;
   }
 
-  void setSavepoint() => savepoint = undoList.length;
+  void setSavepoint() {
+    endUndoGroup();
+    savepoint = undoList.length;
+  }
 
   /// Load a file from disk.
   static ErrorOr<FileBuffer> load(
