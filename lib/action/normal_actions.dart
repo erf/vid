@@ -70,9 +70,7 @@ class ToggleCaseUnderCursor extends Action {
     final items = <CursorEdit>[];
     final unchanged = <Selection>[];
     int? primaryItemIndex; // index into `items` of the primary cursor's edit
-    final primaryCursor = f.selections.first.cursor;
-    for (final sel in f.selections) {
-      final isPrimary = sel.cursor == primaryCursor;
+    for (final (i, sel) in f.selections.indexed) {
       final start = sel.cursor;
       var end = start;
       for (var i = 0; i < count; i++) {
@@ -91,7 +89,7 @@ class ToggleCaseUnderCursor extends Action {
           .map(NormalActionsUtils.toggleCase)
           .join();
       // Cursor lands at the end of the replacement (vim's `~` advances).
-      if (isPrimary) primaryItemIndex = items.length;
+      if (i == 0) primaryItemIndex = items.length;
       items.add(CursorEdit.atEnd(TextEdit(start, end, replacement)));
     }
 
@@ -107,16 +105,13 @@ class ToggleCaseUnderCursor extends Action {
       primaryEditIndex: primaryItemIndex,
     );
 
-    // Determine the post-edit primary cursor position. If the primary had no
-    // toggle (primaryItemIndex == null), it's an unchanged cursor at the
-    // original primary position. Otherwise it's edited.first (post-promotion).
-    final newPrimaryCursor = primaryItemIndex == null
-        ? primaryCursor
-        : edited.first.cursor;
-    final combined = [...unchanged, ...edited]
-      ..sort((a, b) => a.cursor.compareTo(b.cursor));
-    promoteByCursor(combined, newPrimaryCursor);
-    f.selections = combined;
+    // Primary goes first: unchanged.first if it had nothing to toggle,
+    // otherwise edited.first (post-promotion).
+    f.selections = mergeSelections(
+      primaryItemIndex == null
+          ? [...unchanged, ...edited]
+          : [...edited, ...unchanged],
+    );
     f.clampCursor();
     f.edit.reset();
   }
@@ -235,9 +230,7 @@ class ChangeNumber extends Action {
 
     final items = <CursorEdit>[];
     int? primaryItemIndex;
-    final primaryCursor = f.selections.first.cursor;
-    for (final sel in f.selections) {
-      final isPrimary = sel.cursor == primaryCursor;
+    for (final (i, sel) in f.selections.indexed) {
       final pos = sel.cursor;
       final lineNum = f.lineNumber(pos);
       final lineStartOffset = f.lines[lineNum].start;
@@ -253,7 +246,7 @@ class ChangeNumber extends Action {
       final matchEnd = lineStartOffset + m.end;
 
       // Cursor lands on the last character of the new number.
-      if (isPrimary) primaryItemIndex = items.length;
+      if (i == 0) primaryItemIndex = items.length;
       items.add(
         CursorEdit.atEnd(TextEdit(matchStart, matchEnd, newNumStr), -1),
       );

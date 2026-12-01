@@ -110,18 +110,11 @@ class InsertActions {
       primaryEditIndex: primaryAtStart ? null : 0,
     );
 
-    // Combine, then sort by cursor position. Primary preservation:
-    // - If primary was at SOF, it's the first 'unchanged' (already cursor 0,
-    //   sorts to front naturally).
-    // - Otherwise primary is edited.first (post-promotion); re-promote after
-    //   sort to keep it at index 0.
-    final primaryCursor = primaryAtStart
-        ? unchanged.first.cursor
-        : edited.first.cursor;
-    final combined = [...unchanged, ...edited]
-      ..sort((a, b) => a.cursor.compareTo(b.cursor));
-    promoteByCursor(combined, primaryCursor);
-    f.selections = combined;
+    // Primary goes first: unchanged.first if it was at SOF, otherwise
+    // edited.first (post-promotion).
+    f.selections = mergeSelections(
+      primaryAtStart ? [...unchanged, ...edited] : [...edited, ...unchanged],
+    );
   }
 }
 

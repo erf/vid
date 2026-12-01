@@ -329,15 +329,10 @@ class AddCursor extends Action {
       column: curVisualCol,
       tabWidth: tabWidth,
     );
-    final newCursor = Selection.collapsed(newPos);
-    // Remember previous primary so it stays at index 1 after the new cursor
-    // is promoted to front.
-    final prevPrimaryCursor = f.selections.first.cursor;
-    f.selections.add(newCursor);
-    f.selections = mergeSelections(f.selections);
-    // Promote previous primary first, then the new cursor — leaves the new
-    // cursor at index 0 and the previous primary at index 1.
-    promoteByCursor(f.selections, prevPrimaryCursor);
-    moveToFront(f.selections, newPos);
+    // The new cursor becomes the primary.
+    f.selections = mergeSelections([
+      Selection.collapsed(newPos),
+      ...f.selections,
+    ]);
   }
 }

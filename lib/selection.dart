@@ -96,24 +96,23 @@ List<Selection> selectAllMatches(
 /// Merge overlapping or adjacent selections into a single list.
 ///
 /// Selections are sorted by start position and then merged if they overlap
-/// or touch. The resulting selections preserve forward direction
-/// (anchor < cursor).
+/// or touch. Merged selections get forward direction (anchor < cursor).
 ///
-/// This is a pure structural merge: it does not preserve which selection
-/// was the "main" one. Callers that need primary preservation should
-/// capture the primary cursor before calling and use [promoteByCursor]
-/// (or [moveToFront] / [promoteIndex]) afterwards.
+/// The primary is preserved: the result containing the input's first
+/// selection is moved to the front; the rest stay sorted by start.
 List<Selection> mergeSelections(List<Selection> selections) {
   if (selections.length <= 1) return selections;
 
-  // Sort by start position
-  final sorted = selections.sortedByStart();
+  // Sort indices, not selections, to track where the primary (index 0) lands.
+  final order = List.generate(selections.length, (i) => i)
+    ..sort((a, b) => selections[a].start.compareTo(selections[b].start));
 
   final merged = <Selection>[];
-  var current = sorted.first;
+  var primaryIndex = 0;
+  var current = selections[order.first];
 
-  for (var i = 1; i < sorted.length; i++) {
-    final next = sorted[i];
+  for (var i = 1; i < order.length; i++) {
+    final next = selections[order[i]];
     if (next.start <= current.end) {
       // Overlapping or adjacent - merge them
       current = Selection(current.start, max(current.end, next.end));
@@ -122,32 +121,12 @@ List<Selection> mergeSelections(List<Selection> selections) {
       merged.add(current);
       current = next;
     }
+    if (order[i] == 0) primaryIndex = merged.length;
   }
   merged.add(current);
 
+  promoteIndex(merged, primaryIndex);
   return merged;
-}
-
-/// Promote the selection whose cursor equals [cursorPos], or which contains
-/// [cursorPos], to the front of [list]. Equality wins over containment.
-/// No-op if no match is found.
-void promoteByCursor(List<Selection> list, int cursorPos) {
-  if (list.length <= 1) return;
-  // Pass 1: exact cursor match.
-  for (var i = 0; i < list.length; i++) {
-    if (list[i].cursor == cursorPos) {
-      promoteIndex(list, i);
-      return;
-    }
-  }
-  // Pass 2: containment.
-  for (var i = 0; i < list.length; i++) {
-    final sel = list[i];
-    if (sel.start <= cursorPos && cursorPos <= sel.end) {
-      promoteIndex(list, i);
-      return;
-    }
-  }
 }
 
 /// Move the item at [index] to the front of [list].
@@ -159,16 +138,6 @@ void promoteIndex(List<Selection> list, int index) {
   if (index <= 0 || index >= list.length) return;
   final sel = list.removeAt(index);
   list.insert(0, sel);
-}
-
-/// Move the selection with cursor at [cursorPos] to front of list.
-void moveToFront(List<Selection> selections, int cursorPos) {
-  for (var i = 0; i < selections.length; i++) {
-    if (selections[i].cursor == cursorPos) {
-      promoteIndex(selections, i);
-      return;
-    }
-  }
 }
 
 /// Promote the selection closest to [offset] to front of list.
@@ -212,13 +181,7 @@ List<Selection> _collapseRanges(
   }
 
   promoteIndex(newSelections, mainIndex);
-  // Capture the (post-promotion, pre-merge) main cursor so we can restore
-  // primacy after merge potentially re-sorts.
-  final mainCursor = newSelections.isNotEmpty ? newSelections.first.cursor : 0;
-
-  final merged = mergeSelections(newSelections);
-  promoteByCursor(merged, mainCursor);
-  return merged;
+  return mergeSelections(newSelections);
 }
 
 /// Collapse selections to their start positions (no offset adjustment).

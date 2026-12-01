@@ -1632,10 +1632,10 @@ void main() {
 
       expect(f.selections.length, 4);
       expect(f.selections[0].cursor, 12); // Line 4 - main cursor (newest)
-      // Previous main cursors follow, then rest sorted by position
-      expect(f.selections[1].cursor, 8); // Line 3
-      expect(f.selections[2].cursor, 0); // Line 1 (original)
-      expect(f.selections[3].cursor, 4); // Line 2
+      // Rest sorted by position
+      expect(f.selections[1].cursor, 0); // Line 1 (original)
+      expect(f.selections[2].cursor, 4); // Line 2
+      expect(f.selections[3].cursor, 8); // Line 3
     });
 
     test('Ctrl+J keeps visual column with short line', () {
@@ -2089,46 +2089,6 @@ void main() {
     });
   });
 
-  group('moveToFront', () {
-    test('moves selection with matching cursor to front', () {
-      final list = [
-        Selection.collapsed(0),
-        Selection.collapsed(10),
-        Selection.collapsed(20),
-      ];
-      moveToFront(list, 20);
-      expect(list[0].cursor, 20);
-      expect(list.length, 3);
-    });
-
-    test('no-op when cursor not present', () {
-      final list = [Selection.collapsed(0), Selection.collapsed(10)];
-      moveToFront(list, 99);
-      expect(list[0].cursor, 0);
-      expect(list[1].cursor, 10);
-    });
-
-    test('no-op when already at front', () {
-      final list = [Selection.collapsed(5), Selection.collapsed(10)];
-      moveToFront(list, 5);
-      expect(list[0].cursor, 5);
-      expect(list[1].cursor, 10);
-    });
-
-    test('first match wins on duplicates', () {
-      final list = [
-        Selection.collapsed(0),
-        Selection.collapsed(10),
-        Selection.collapsed(10),
-      ];
-      // First occurrence at index 1 should be promoted
-      moveToFront(list, 10);
-      expect(list[0].cursor, 10);
-      // The other 10 should still be present
-      expect(list[2].cursor, 10);
-    });
-  });
-
   group('promoteClosest', () {
     test('no-op for empty or single-item list', () {
       final empty = <Selection>[];
@@ -2242,17 +2202,35 @@ void main() {
     });
   });
 
-  group('mergeSelections (pure)', () {
-    test('does not preserve primary; sorts by start', () {
+  group('mergeSelections primary', () {
+    test('keeps primary first; rest sorted by start', () {
       final selections = [
         Selection.collapsed(20),
         Selection.collapsed(0),
+        Selection.collapsed(30),
         Selection.collapsed(10),
       ];
       final result = mergeSelections(selections);
-      expect(result[0].cursor, 0);
-      expect(result[1].cursor, 10);
-      expect(result[2].cursor, 20);
+      expect(result.map((s) => s.cursor), [20, 0, 10, 30]);
+    });
+
+    test('primary merged into a group promotes that group', () {
+      final result = mergeSelections([
+        Selection(12, 18),
+        Selection(0, 5),
+        Selection(10, 15),
+        Selection(30, 35),
+      ]);
+      expect(result, [Selection(10, 18), Selection(0, 5), Selection(30, 35)]);
+    });
+
+    test('duplicate cursors collapse into the primary', () {
+      final result = mergeSelections([
+        Selection.collapsed(5),
+        Selection.collapsed(0),
+        Selection.collapsed(5),
+      ]);
+      expect(result, [Selection.collapsed(5), Selection.collapsed(0)]);
     });
 
     test('single selection short-circuits', () {
@@ -2264,51 +2242,6 @@ void main() {
     test('empty list short-circuits', () {
       final result = mergeSelections([]);
       expect(result, isEmpty);
-    });
-  });
-
-  group('promoteByCursor', () {
-    test('exact cursor match wins', () {
-      final list = [
-        Selection.collapsed(0),
-        Selection.collapsed(10),
-        Selection.collapsed(20),
-      ];
-      promoteByCursor(list, 20);
-      expect(list[0].cursor, 20);
-    });
-
-    test('containment match when no equality', () {
-      final list = [Selection(0, 5), Selection(10, 20)];
-      promoteByCursor(list, 15);
-      expect(list[0].start, 10);
-      expect(list[0].end, 20);
-    });
-
-    test('equality preferred over containment', () {
-      // First range contains 5; second has cursor exactly at 5.
-      final list = [Selection(0, 10), Selection(5, 5)];
-      promoteByCursor(list, 5);
-      // Equality (the collapsed 5) wins.
-      expect(list[0].cursor, 5);
-      expect(list[0].anchor, 5);
-    });
-
-    test('no-op when no match', () {
-      final list = [Selection.collapsed(0), Selection.collapsed(10)];
-      promoteByCursor(list, 99);
-      expect(list[0].cursor, 0);
-      expect(list[1].cursor, 10);
-    });
-
-    test('no-op for empty or single-item list', () {
-      final empty = <Selection>[];
-      promoteByCursor(empty, 5);
-      expect(empty, isEmpty);
-
-      final single = [Selection.collapsed(10)];
-      promoteByCursor(single, 10);
-      expect(single.length, 1);
     });
   });
 }
