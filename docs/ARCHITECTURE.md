@@ -143,7 +143,7 @@ close, save, text change and quit. Both stay null in tests that construct an
 `Editor` without calling `init`, so check `editor.lsp` for null.
 
 `CursorPositions` (`lib/cursor_positions.dart`) remembers the cursor per file
-in `$XDG_CACHE_HOME/vid/cursor_positions`, one `path,offset` line per file.
+in `$XDG_STATE_HOME/vid/cursor_positions`, one `path,offset` line per file.
 
 `Lsp` (`lib/lsp/lsp.dart`) manages multiple LSP clients keyed by server
 config. Per-URI caches live in `lib/lsp/lsp_caches.dart`:

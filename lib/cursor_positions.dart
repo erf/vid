@@ -7,7 +7,7 @@ import 'xdg_paths.dart';
 
 /// Remembers the cursor position per file across sessions.
 ///
-/// Stored in the cache dir as one `path,offset` line per file. The offset is
+/// Stored in the state dir as one `path,offset` line per file. The offset is
 /// split off at the last comma, so paths containing commas are fine.
 class CursorPositions {
   final _positions = <String, int>{};
@@ -16,7 +16,7 @@ class CursorPositions {
   final String path;
 
   CursorPositions([String? path])
-    : path = path ?? '${XdgPaths.appCacheDir}/cursor_positions';
+    : path = path ?? '${XdgPaths.appStateDir}/cursor_positions';
 
   void load() {
     final file = File(path);

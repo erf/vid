@@ -2,7 +2,7 @@ import 'dart:io';
 
 /// XDG Base Directory specification utilities.
 ///
-/// Provides standard paths for config, cache, and data directories
+/// Provides standard paths for config, state, and data directories
 /// following the XDG Base Directory specification.
 class XdgPaths {
   /// The application directory name.
@@ -11,13 +11,13 @@ class XdgPaths {
   /// Environment variable names
   static const _envHome = 'HOME';
   static const _envXdgConfigHome = 'XDG_CONFIG_HOME';
-  static const _envXdgCacheHome = 'XDG_CACHE_HOME';
+  static const _envXdgStateHome = 'XDG_STATE_HOME';
   static const _envXdgDataHome = 'XDG_DATA_HOME';
 
   /// Common environment variable getters
   static String? get _home => Platform.environment[_envHome];
   static String? get _xdgConfigHome => Platform.environment[_envXdgConfigHome];
-  static String? get _xdgCacheHome => Platform.environment[_envXdgCacheHome];
+  static String? get _xdgStateHome => Platform.environment[_envXdgStateHome];
   static String? get _xdgDataHome => Platform.environment[_envXdgDataHome];
 
   /// Returns the XDG config home directory.
@@ -34,16 +34,16 @@ class XdgPaths {
     return '.';
   }
 
-  /// Returns the XDG cache home directory.
-  /// Falls back to `~/.cache` if XDG_CACHE_HOME is not set.
-  static String get cacheHome {
-    final xdgCacheHome = _xdgCacheHome;
-    if (xdgCacheHome != null && xdgCacheHome.isNotEmpty) {
-      return xdgCacheHome;
+  /// Returns the XDG state home directory.
+  /// Falls back to `~/.local/state` if XDG_STATE_HOME is not set.
+  static String get stateHome {
+    final xdgStateHome = _xdgStateHome;
+    if (xdgStateHome != null && xdgStateHome.isNotEmpty) {
+      return xdgStateHome;
     }
     final home = _home;
     if (home != null && home.isNotEmpty) {
-      return '$home/.cache';
+      return '$home/.local/state';
     }
     return '.';
   }
@@ -65,8 +65,8 @@ class XdgPaths {
   /// Returns the application config directory (`$configHome/vid`).
   static String get appConfigDir => '$configHome/$appName';
 
-  /// Returns the application cache directory (`$cacheHome/vid`).
-  static String get appCacheDir => '$cacheHome/$appName';
+  /// Returns the application state directory (`$stateHome/vid`).
+  static String get appStateDir => '$stateHome/$appName';
 
   /// Returns the application data directory (`$dataHome/vid`).
   static String get appDataDir => '$dataHome/$appName';
