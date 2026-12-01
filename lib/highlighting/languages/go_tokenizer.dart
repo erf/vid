@@ -79,11 +79,11 @@ class GoTokenizer extends ScanningTokenizer {
   static final _typePattern = RegExp(r'^[A-Z][a-zA-Z0-9_]*$');
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
+  Multiline? scanMultiline(String text, int from, int start) {
     var pos = from;
     Multiline? state;
 
-    while (pos < startByte) {
+    while (pos < start) {
       if (isWhitespace(text, pos)) {
         pos++;
         continue;
@@ -92,14 +92,14 @@ class GoTokenizer extends ScanningTokenizer {
       // Line comment - skip to end of line
       if (matchesAt(text, pos, '//')) {
         final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? startByte : nlPos + 1;
+        pos = nlPos == -1 ? start : nlPos + 1;
         continue;
       }
 
       // Block comment
       if (matchesAt(text, pos, '/*')) {
         final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline.blockComment;
           pos += 2;
         } else {
@@ -112,7 +112,7 @@ class GoTokenizer extends ScanningTokenizer {
       // Raw (backtick) string - can span multiple lines
       if (text.codeUnitAt(pos) == 0x60 /* ` */ ) {
         final endPos = text.indexOf('`', pos + 1);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = const Multiline('`', isRaw: true);
           pos += 1;
         } else {
@@ -144,19 +144,19 @@ class GoTokenizer extends ScanningTokenizer {
   TokenMatch? matchToken(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     List<Token> tokens,
   ) {
     // Line comment
     if (matchesAt(text, pos, '//')) {
-      return lineComment(text, pos, endByte);
+      return lineComment(text, pos, rangeEnd);
     }
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
       final endIdx = text.indexOf('*/', pos + 2);
       if (endIdx == -1) {
-        return TokenMatch(Token(.blockComment, pos, endByte), endByte);
+        return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
       }
       final end = endIdx + 2;
       return TokenMatch(Token(.blockComment, pos, end), end);
@@ -169,7 +169,7 @@ class GoTokenizer extends ScanningTokenizer {
         return TokenMatch(Token(.string, pos, raw.end), raw.end);
       }
       // Unclosed raw string - extend to end of range
-      return TokenMatch(Token(.string, pos, endByte), endByte);
+      return TokenMatch(Token(.string, pos, rangeEnd), rangeEnd);
     }
 
     // Interpreted string
@@ -208,16 +208,16 @@ class GoTokenizer extends ScanningTokenizer {
   }
 
   @override
-  int multilineEnd(String text, int pos, int endByte, Multiline state) {
+  int multilineEnd(String text, int pos, int end, Multiline state) {
     if (state.isComment) {
       final idx = text.indexOf('*/', pos);
-      if (idx == -1) return endByte;
-      return idx + 2 > endByte ? endByte : idx + 2;
+      if (idx == -1) return end;
+      return idx + 2 > end ? end : idx + 2;
     } else {
       // Backtick raw string
       final idx = text.indexOf('`', pos);
-      if (idx == -1) return endByte;
-      return idx + 1 > endByte ? endByte : idx + 1;
+      if (idx == -1) return end;
+      return idx + 1 > end ? end : idx + 1;
     }
   }
 }

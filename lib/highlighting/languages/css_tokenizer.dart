@@ -98,11 +98,11 @@ class CssTokenizer extends ScanningTokenizer {
   static final _identifier = RegExp(r'[a-zA-Z_][a-zA-Z0-9_-]*');
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
+  Multiline? scanMultiline(String text, int from, int start) {
     var pos = from;
     Multiline? state;
 
-    while (pos < startByte) {
+    while (pos < start) {
       if (isWhitespace(text, pos)) {
         pos++;
         continue;
@@ -111,7 +111,7 @@ class CssTokenizer extends ScanningTokenizer {
       // Block comment /* */
       if (matchesAt(text, pos, '/*')) {
         final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline.blockComment;
           pos += 2;
         } else {
@@ -140,29 +140,19 @@ class CssTokenizer extends ScanningTokenizer {
   }
 
   @override
-  int multilineEnd(String text, int pos, int endByte, Multiline state) {
+  int multilineEnd(String text, int pos, int end, Multiline state) {
     final endIdx = text.indexOf('*/', pos);
-    if (endIdx == -1 || endIdx + 2 > endByte) {
-      return endByte;
+    if (endIdx == -1 || endIdx + 2 > end) {
+      return end;
     }
     return endIdx + 2;
   }
 
   @override
-  TokenMatch? matchToken(
-    String text,
-    int pos,
-    int endByte,
-    List<Token> tokens,
-  ) {
+  TokenMatch? matchToken(String text, int pos, int end, List<Token> tokens) {
     // Block comment /* */
     if (matchesAt(text, pos, '/*')) {
-      final endPos = multilineEnd(
-        text,
-        pos + 2,
-        endByte,
-        Multiline.blockComment,
-      );
+      final endPos = multilineEnd(text, pos + 2, end, Multiline.blockComment);
       return TokenMatch(Token(TokenType.blockComment, pos, endPos), endPos);
     }
 

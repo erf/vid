@@ -220,15 +220,15 @@ extension FileBufferNav on FileBuffer {
     if (lineText.isEmpty) return lineStart;
 
     var renderCol = 0;
-    var byteOffset = 0;
+    var offsetInLine = 0;
 
     for (final char in lineText.characters) {
       if (renderCol >= screenCol) break;
       renderCol += char.charWidth(tabWidth).toInt();
-      byteOffset += char.length;
+      offsetInLine += char.length;
     }
 
-    return lineStart + byteOffset;
+    return lineStart + offsetInLine;
   }
 
   /// Expand a selection to cover full lines, with the cursor on the last

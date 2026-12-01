@@ -132,11 +132,11 @@ class MarkdownTokenizer extends Tokenizer {
   }
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
+  Multiline? scanMultiline(String text, int from, int rangeStart) {
     var pos = from;
     Multiline? state;
 
-    while (pos < startByte) {
+    while (pos < rangeStart) {
       // Only check for code fences at line start
       if (isLineStart(text, pos)) {
         final fenceMatch = _codeFence.matchAsPrefix(text, pos);
@@ -148,8 +148,8 @@ class MarkdownTokenizer extends Tokenizer {
           // Look for closing fence
           final closePos = _findCodeFenceEndSimple(text, searchStart, fence);
           // closePos is the start of the line after the closing fence, so a
-          // fence closing right before startByte leaves us outside the block.
-          if (closePos == -1 || closePos > startByte) {
+          // fence closing right before rangeStart leaves us outside the block.
+          if (closePos == -1 || closePos > rangeStart) {
             state = Multiline(fence);
             pos = searchStart;
           } else {
@@ -166,9 +166,9 @@ class MarkdownTokenizer extends Tokenizer {
     return state;
   }
 
-  int _findCodeFenceEnd(String text, int pos, int endByte, String fence) {
+  int _findCodeFenceEnd(String text, int pos, int rangeEnd, String fence) {
     final fenceChar = fence[0];
-    while (pos < endByte) {
+    while (pos < rangeEnd) {
       // Code fence must be at line start
       if (isLineStart(text, pos)) {
         var i = pos;
@@ -180,13 +180,13 @@ class MarkdownTokenizer extends Tokenizer {
         // Closing fence must have at least as many chars as opening
         if (count >= fence.length) {
           // Skip to end of line to consume the fence
-          final lineEnd = findLineEnd(text, i, endByte);
+          final lineEnd = findLineEnd(text, i, rangeEnd);
           return lineEnd;
         }
       }
       pos++;
     }
-    return endByte;
+    return rangeEnd;
   }
 
   int _findCodeFenceEndSimple(String text, int searchStart, String fence) {

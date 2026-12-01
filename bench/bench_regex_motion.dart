@@ -8,7 +8,7 @@ void main() {
 
   // Generate test text with ~10,000 lines
   final text = _generateText(10000);
-  print('Text: ${text.length} bytes\n');
+  print('Text: ${text.length} code units\n');
 
   final middleOffset = text.length ~/ 2;
 

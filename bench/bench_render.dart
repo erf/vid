@@ -25,7 +25,7 @@ void main() {
   print('  Mixed line: ${mixedLine.length} chars');
   print('  Long ASCII: ${longAsciiLine.length} chars');
   print(
-    '  ASCII file: ${asciiFile.length} bytes, ${fileBuffer.lines.length} lines\n',
+    '  ASCII file: ${asciiFile.length} code units, ${fileBuffer.lines.length} lines\n',
   );
 
   // Verify isPrintableAscii works correctly

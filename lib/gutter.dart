@@ -186,12 +186,12 @@ class GutterRenderer {
   void renderNewlineSymbol(
     StringBuffer buffer, {
     required String newlineSymbol,
-    required int lineStartByte,
+    required int lineStart,
     required int originalLength,
     required List<(int, int)> selectionRanges,
     required List<(int, int)> secondaryCursorRanges,
   }) {
-    final newlineOffset = lineStartByte + originalLength;
+    final newlineOffset = lineStart + originalLength;
 
     // Check if a secondary cursor is on the newline (takes precedence)
     final hasSecondaryCursor = secondaryCursorRanges.any(

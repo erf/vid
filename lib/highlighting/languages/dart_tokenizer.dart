@@ -107,12 +107,12 @@ class DartTokenizer extends ScanningTokenizer {
   static final _typePattern = RegExp(r'^[A-Z][a-zA-Z0-9_]*$');
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
-    // Look for unclosed /* or """ or ''' before startByte
+  Multiline? scanMultiline(String text, int from, int start) {
+    // Look for unclosed /* or """ or ''' before start
     var pos = from;
     Multiline? state;
 
-    while (pos < startByte) {
+    while (pos < start) {
       if (isWhitespace(text, pos)) {
         pos++;
         continue;
@@ -121,14 +121,14 @@ class DartTokenizer extends ScanningTokenizer {
       // Line comment - skip to end of line
       if (matchesAt(text, pos, '//')) {
         final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? startByte : nlPos + 1;
+        pos = nlPos == -1 ? start : nlPos + 1;
         continue;
       }
 
       // Block comment
       if (matchesAt(text, pos, '/*')) {
         final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline.blockComment;
           pos += 2;
         } else {
@@ -143,7 +143,7 @@ class DartTokenizer extends ScanningTokenizer {
         final delim = text.substring(pos + 1, pos + 4);
         final searchStart = pos + 4;
         final endPos = text.indexOf(delim, searchStart);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline(delim, isRaw: true);
           pos = searchStart;
         } else {
@@ -157,7 +157,7 @@ class DartTokenizer extends ScanningTokenizer {
         final delim = text.substring(pos, pos + 3);
         final searchStart = pos + 3;
         final endPos = _findStringEnd(text, searchStart, delim, false);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline(delim, isRaw: false);
           pos = searchStart;
         } else {
@@ -199,12 +199,12 @@ class DartTokenizer extends ScanningTokenizer {
   TokenMatch? matchToken(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     List<Token> tokens,
   ) {
     // Line comment
     if (matchesAt(text, pos, '//')) {
-      return lineComment(text, pos, endByte);
+      return lineComment(text, pos, rangeEnd);
     }
 
     // Block comment
@@ -212,7 +212,7 @@ class DartTokenizer extends ScanningTokenizer {
       final endIdx = text.indexOf('*/', pos + 2);
       if (endIdx == -1) {
         // Unclosed - goes to end of range
-        return TokenMatch(Token(.blockComment, pos, endByte), endByte);
+        return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
       }
       final end = endIdx + 2;
       return TokenMatch(Token(.blockComment, pos, end), end);
@@ -220,18 +220,18 @@ class DartTokenizer extends ScanningTokenizer {
 
     // Raw triple-quoted strings
     if (matchesAt(text, pos, 'r"""')) {
-      return _matchTripleString(text, pos, endByte, '"""', raw: true);
+      return _matchTripleString(text, pos, rangeEnd, '"""', raw: true);
     }
     if (matchesAt(text, pos, "r'''")) {
-      return _matchTripleString(text, pos, endByte, "'''", raw: true);
+      return _matchTripleString(text, pos, rangeEnd, "'''", raw: true);
     }
 
     // Triple-quoted strings
     if (matchesAt(text, pos, '"""')) {
-      return _matchTripleString(text, pos, endByte, '"""', raw: false);
+      return _matchTripleString(text, pos, rangeEnd, '"""', raw: false);
     }
     if (matchesAt(text, pos, "'''")) {
-      return _matchTripleString(text, pos, endByte, "'''", raw: false);
+      return _matchTripleString(text, pos, rangeEnd, "'''", raw: false);
     }
 
     // Raw single-line strings
@@ -280,7 +280,7 @@ class DartTokenizer extends ScanningTokenizer {
   TokenMatch _matchTripleString(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     String delim, {
     required bool raw,
   }) {
@@ -289,7 +289,7 @@ class DartTokenizer extends ScanningTokenizer {
 
     if (endIdx == -1) {
       // Unclosed - goes to end of range
-      return TokenMatch(Token(.string, pos, endByte), endByte);
+      return TokenMatch(Token(.string, pos, rangeEnd), rangeEnd);
     }
 
     final end = endIdx + 3;
@@ -297,15 +297,15 @@ class DartTokenizer extends ScanningTokenizer {
   }
 
   @override
-  int multilineEnd(String text, int pos, int endByte, Multiline state) {
+  int multilineEnd(String text, int pos, int end, Multiline state) {
     if (state.isComment) {
       final idx = text.indexOf('*/', pos);
-      if (idx == -1) return endByte;
-      return idx + 2 > endByte ? endByte : idx + 2;
+      if (idx == -1) return end;
+      return idx + 2 > end ? end : idx + 2;
     } else {
       final idx = _findStringEnd(text, pos, state.delimiter!, state.isRaw);
-      if (idx == -1) return endByte;
-      return idx + 3 > endByte ? endByte : idx + 3;
+      if (idx == -1) return end;
+      return idx + 3 > end ? end : idx + 3;
     }
   }
 

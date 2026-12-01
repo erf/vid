@@ -77,7 +77,7 @@ class TypeScriptTokenizer extends JavaScriptTokenizer {
   TokenMatch? matchToken(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     List<Token> tokens,
   ) {
     // Check for decorator (@decorator) before other tokens
@@ -92,6 +92,6 @@ class TypeScriptTokenizer extends JavaScriptTokenizer {
     }
 
     // Delegate to parent for all other tokens
-    return super.matchToken(text, pos, endByte, tokens);
+    return super.matchToken(text, pos, rangeEnd, tokens);
   }
 }

@@ -141,11 +141,11 @@ class JavaScriptTokenizer extends ScanningTokenizer {
   };
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
+  Multiline? scanMultiline(String text, int from, int start) {
     var pos = from;
     Multiline? state;
 
-    while (pos < startByte) {
+    while (pos < start) {
       if (isWhitespace(text, pos)) {
         pos++;
         continue;
@@ -154,14 +154,14 @@ class JavaScriptTokenizer extends ScanningTokenizer {
       // Line comment - skip to end of line
       if (matchesAt(text, pos, '//')) {
         final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? startByte : nlPos + 1;
+        pos = nlPos == -1 ? start : nlPos + 1;
         continue;
       }
 
       // Block comment
       if (matchesAt(text, pos, '/*')) {
         final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline.blockComment;
           pos += 2;
         } else {
@@ -175,7 +175,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
       if (pos < text.length && text[pos] == '`') {
         final searchStart = pos + 1;
         final endPos = findTemplateLiteralEnd(text, searchStart);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = const Multiline('`');
           pos = searchStart;
         } else {
@@ -207,19 +207,22 @@ class JavaScriptTokenizer extends ScanningTokenizer {
   TokenMatch? matchToken(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     List<Token> tokens,
   ) {
     // Line comment
     if (matchesAt(text, pos, '//')) {
-      return lineComment(text, pos, endByte);
+      return lineComment(text, pos, rangeEnd);
     }
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
       final endIdx = text.indexOf('*/', pos + 2);
       if (endIdx == -1) {
-        return TokenMatch(Token(TokenType.blockComment, pos, endByte), endByte);
+        return TokenMatch(
+          Token(TokenType.blockComment, pos, rangeEnd),
+          rangeEnd,
+        );
       }
       final end = endIdx + 2;
       return TokenMatch(Token(TokenType.blockComment, pos, end), end);
@@ -227,7 +230,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
 
     // Template literal
     if (pos < text.length && text[pos] == '`') {
-      return matchTemplateLiteral(text, pos, endByte);
+      return matchTemplateLiteral(text, pos, rangeEnd);
     }
 
     // Regular strings
@@ -243,7 +246,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
     // Regex literal - check context to distinguish from division
     if (pos < text.length && text[pos] == '/') {
       if (_canBeRegex(text, pos, tokens)) {
-        final regexMatch = _matchRegexLiteral(text, pos, endByte);
+        final regexMatch = _matchRegexLiteral(text, pos, rangeEnd);
         if (regexMatch != null) return regexMatch;
       }
     }
@@ -271,12 +274,12 @@ class JavaScriptTokenizer extends ScanningTokenizer {
     return null;
   }
 
-  TokenMatch matchTemplateLiteral(String text, int pos, int endByte) {
+  TokenMatch matchTemplateLiteral(String text, int pos, int rangeEnd) {
     final searchStart = pos + 1;
     final endIdx = findTemplateLiteralEnd(text, searchStart);
 
-    if (endIdx == -1 || endIdx >= endByte) {
-      return TokenMatch(Token(TokenType.string, pos, endByte), endByte);
+    if (endIdx == -1 || endIdx >= rangeEnd) {
+      return TokenMatch(Token(TokenType.string, pos, rangeEnd), rangeEnd);
     }
 
     final end = endIdx + 1;
@@ -382,7 +385,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
   }
 
   /// Match regex literal /pattern/flags
-  TokenMatch? _matchRegexLiteral(String text, int pos, int endByte) {
+  TokenMatch? _matchRegexLiteral(String text, int pos, int rangeEnd) {
     var end = pos + 1;
     var inCharClass = false;
 
@@ -416,16 +419,16 @@ class JavaScriptTokenizer extends ScanningTokenizer {
   }
 
   @override
-  int multilineEnd(String text, int pos, int endByte, Multiline state) {
+  int multilineEnd(String text, int pos, int end, Multiline state) {
     if (state.isComment) {
       final idx = text.indexOf('*/', pos);
-      if (idx == -1) return endByte;
-      return idx + 2 > endByte ? endByte : idx + 2;
+      if (idx == -1) return end;
+      return idx + 2 > end ? end : idx + 2;
     } else {
       // Template literal
       final idx = findTemplateLiteralEnd(text, pos);
-      if (idx == -1) return endByte;
-      return idx + 1 > endByte ? endByte : idx + 1;
+      if (idx == -1) return end;
+      return idx + 1 > end ? end : idx + 1;
     }
   }
 }

@@ -25,14 +25,14 @@ import 'string_ext.dart';
 /// cluster. A wide char straddling either edge is excluded (visibleLine
 /// renders a left-edge straddler as a padding space and drops a right-edge
 /// one), so offset ranges line up with what is actually drawn.
-({int byteOffset, String slice}) _renderedToOriginalSlice(
+({int offsetInLine, String slice}) _renderedToOriginalSlice(
   String original,
   int startCol,
   int endCol,
   int tabWidth,
 ) {
   var col = 0;
-  var byteOffset = 0;
+  var offsetInLine = 0;
   var straddle = false;
 
   // Find the offset of the first cluster whose cell range reaches
@@ -45,13 +45,13 @@ import 'string_ext.dart';
       break; // do not consume: it renders as a padding space, not raw text
     }
     col += w;
-    byteOffset += char.length;
+    offsetInLine += char.length;
   }
 
-  // Collect clusters until endCol is covered, starting at byteOffset.
+  // Collect clusters until endCol is covered, starting at offsetInLine.
   final buf = StringBuffer();
   var cur = straddle ? startCol : col;
-  for (final char in original.substring(byteOffset).characters) {
+  for (final char in original.substring(offsetInLine).characters) {
     if (cur >= endCol) break;
     final w = char == '\t' ? tabWidth : char.charWidth(tabWidth);
     // A wide char straddling the right edge is dropped by visibleLine;
@@ -61,7 +61,7 @@ import 'string_ext.dart';
     cur += w;
   }
 
-  return (byteOffset: byteOffset, slice: buf.toString());
+  return (offsetInLine: offsetInLine, slice: buf.toString());
 }
 
 /// A single planned screen row, produced by the layout pass and drawn
@@ -73,13 +73,13 @@ class _RowPlan {
   final int lineNum;
 
   /// Offset of the start of the logical line.
-  final int lineStartByte;
+  final int lineStart;
 
   /// Length of the logical line (excluding the newline).
   final int lineLength;
 
   /// Offset within the line where this row's content starts.
-  final int byteOffset;
+  final int offsetInLine;
 
   /// Display text for this row (tab-expanded); empty for '~' rows and
   /// empty lines. In no-wrap mode this is the horizontally scrolled window.
@@ -101,9 +101,9 @@ class _RowPlan {
 
   _RowPlan({
     required this.lineNum,
-    required this.lineStartByte,
+    required this.lineStart,
     this.lineLength = 0,
-    this.byteOffset = 0,
+    this.offsetInLine = 0,
     this.chunk = '',
     this.raw = '',
     this.wrapCol = 0,
@@ -134,12 +134,12 @@ class ScreenRowInfo {
   final int wrapCol;
 
   /// The offset of the start of this line
-  final int lineStartByte;
+  final int lineStart;
 
   const ScreenRowInfo({
     required this.lineNum,
     required this.wrapCol,
-    required this.lineStartByte,
+    required this.lineStart,
   });
 }
 
@@ -255,15 +255,15 @@ class Renderer {
 
     // Tokenize visible range for syntax highlighting
     if (config.syntaxHighlighting) {
-      final startByte = file.viewport;
+      final start = file.viewport;
       final endLine = file.lineNumber(file.viewport) + terminal.height;
-      final endByte = endLine < file.lines.length
+      final end = endLine < file.lines.length
           ? file.lines[endLine].end
           : file.text.length;
       highlighter.tokenizeRange(
         file.text,
-        startByte,
-        endByte,
+        start,
+        end,
         file.absolutePath,
         lines: file.lines,
         semanticTokens: semanticTokens,
@@ -404,7 +404,7 @@ class Renderer {
     while (rows.length < numLines) {
       // Past end of file: '~' row
       if (lineNum >= file.lines.length) {
-        rows.add(_RowPlan(lineNum: -1, lineStartByte: file.text.length));
+        rows.add(_RowPlan(lineNum: -1, lineStart: file.text.length));
         continue;
       }
 
@@ -448,7 +448,7 @@ class Renderer {
         ScreenRowInfo(
           lineNum: row.lineNum,
           wrapCol: row.wrapCol,
-          lineStartByte: row.lineStartByte,
+          lineStart: row.lineStart,
         ),
       );
     }
@@ -474,12 +474,12 @@ class Renderer {
     final line = file.lines[lineNum];
     final original = file.text.substring(line.start, line.end);
     final rendered = original.tabsToSpaces(tabWidth);
-    final lineStartByte = line.start;
+    final lineStart = line.start;
     final lineLength = line.end - line.start;
 
     var chunk = '';
     var raw = '';
-    var byteOffset = 0;
+    var offsetInLine = 0;
     if (rendered.isNotEmpty) {
       chunk = rendered.visibleLine(viewportCol, contentWidth);
       final endCol = viewportCol + chunk.renderLength(tabWidth);
@@ -489,7 +489,7 @@ class Renderer {
         endCol,
         tabWidth,
       );
-      byteOffset = slice.byteOffset;
+      offsetInLine = slice.offsetInLine;
       raw = slice.slice;
     }
 
@@ -499,9 +499,9 @@ class Renderer {
     rows.add(
       _RowPlan(
         lineNum: lineNum,
-        lineStartByte: lineStartByte,
+        lineStart: lineStart,
         lineLength: lineLength,
-        byteOffset: byteOffset,
+        offsetInLine: offsetInLine,
         chunk: chunk,
         raw: raw,
         wrapCol: viewportCol,
@@ -536,7 +536,7 @@ class Renderer {
     final line = file.lines[lineNum];
     final original = file.text.substring(line.start, line.end);
     final rendered = original.tabsToSpaces(tabWidth);
-    final lineStartByte = line.start;
+    final lineStart = line.start;
     final lineLength = line.end - line.start;
 
     int? cursorScreenRow;
@@ -567,7 +567,7 @@ class Renderer {
       final chunkEnd = chunkInfo.end;
       final chunkWidth = chunkInfo.width;
 
-      var byteOffset = 0;
+      var offsetInLine = 0;
       var raw = '';
       if (chunk.isNotEmpty) {
         final slice = _renderedToOriginalSlice(
@@ -576,15 +576,15 @@ class Renderer {
           wrapCol + chunkWidth,
           tabWidth,
         );
-        byteOffset = slice.byteOffset;
+        offsetInLine = slice.offsetInLine;
         raw = slice.slice;
       }
 
       final row = _RowPlan(
         lineNum: lineNum,
-        lineStartByte: lineStartByte,
+        lineStart: lineStart,
         lineLength: lineLength,
-        byteOffset: byteOffset,
+        offsetInLine: offsetInLine,
         chunk: chunk,
         raw: raw,
         wrapCol: wrapCol,
@@ -784,7 +784,7 @@ class Renderer {
           highlighter.style(
             buffer,
             row.raw,
-            row.lineStartByte + row.byteOffset,
+            row.lineStart + row.offsetInLine,
             tabWidth: config.tabWidth,
             selectionRanges: selectionRanges,
             secondaryCursorRanges: secondaryCursorRanges,
@@ -798,7 +798,7 @@ class Renderer {
         gutterRenderer.renderNewlineSymbol(
           buffer,
           newlineSymbol: config.newlineSymbol,
-          lineStartByte: row.lineStartByte,
+          lineStart: row.lineStart,
           originalLength: row.lineLength,
           selectionRanges: selectionRanges,
           secondaryCursorRanges: secondaryCursorRanges,

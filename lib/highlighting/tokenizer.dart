@@ -98,9 +98,9 @@ abstract class Tokenizer {
   }
 
   /// Find end of line from position.
-  int findLineEnd(String text, int pos, int endByte) {
+  int findLineEnd(String text, int pos, int end) {
     final nlPos = text.indexOf('\n', pos);
-    return (nlPos == -1 || nlPos > endByte) ? endByte : nlPos;
+    return (nlPos == -1 || nlPos > end) ? end : nlPos;
   }
 }
 

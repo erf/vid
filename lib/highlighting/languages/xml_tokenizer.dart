@@ -184,11 +184,11 @@ class XmlTokenizer extends Tokenizer {
   }
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
+  Multiline? scanMultiline(String text, int from, int start) {
     var pos = from;
     Multiline? state;
 
-    while (pos < startByte) {
+    while (pos < start) {
       if (isWhitespace(text, pos)) {
         pos++;
         continue;
@@ -197,7 +197,7 @@ class XmlTokenizer extends Tokenizer {
       // XML comment
       if (matchesAt(text, pos, '<!--')) {
         final endIdx = text.indexOf('-->', pos + 4);
-        if (endIdx == -1 || endIdx + 3 > startByte) {
+        if (endIdx == -1 || endIdx + 3 > start) {
           state = Multiline.blockComment;
           pos += 4;
         } else {
@@ -210,7 +210,7 @@ class XmlTokenizer extends Tokenizer {
       // CDATA section
       if (matchesAt(text, pos, '<![CDATA[')) {
         final endIdx = text.indexOf(']]>', pos + 9);
-        if (endIdx == -1 || endIdx + 3 > startByte) {
+        if (endIdx == -1 || endIdx + 3 > start) {
           state = const Multiline('CDATA');
           pos += 9;
         } else {
@@ -226,10 +226,10 @@ class XmlTokenizer extends Tokenizer {
     return state;
   }
 
-  int _findCommentEnd(String text, int pos, int endByte) {
+  int _findCommentEnd(String text, int pos, int end) {
     final endIdx = text.indexOf('-->', pos);
-    if (endIdx == -1 || endIdx + 3 > endByte) {
-      return endByte;
+    if (endIdx == -1 || endIdx + 3 > end) {
+      return end;
     }
     return endIdx + 3;
   }
@@ -238,10 +238,10 @@ class XmlTokenizer extends Tokenizer {
     return endPos >= 3 && text.substring(endPos - 3, endPos) == '-->';
   }
 
-  int _findCdataEnd(String text, int pos, int endByte) {
+  int _findCdataEnd(String text, int pos, int end) {
     final endIdx = text.indexOf(']]>', pos);
-    if (endIdx == -1 || endIdx + 3 > endByte) {
-      return endByte;
+    if (endIdx == -1 || endIdx + 3 > end) {
+      return end;
     }
     return endIdx + 3;
   }
@@ -250,18 +250,18 @@ class XmlTokenizer extends Tokenizer {
     return endPos >= 3 && text.substring(endPos - 3, endPos) == ']]>';
   }
 
-  int _findPiEnd(String text, int pos, int endByte) {
+  int _findPiEnd(String text, int pos, int end) {
     final endIdx = text.indexOf('?>', pos);
-    if (endIdx == -1 || endIdx + 2 > endByte) {
-      return endByte;
+    if (endIdx == -1 || endIdx + 2 > end) {
+      return end;
     }
     return endIdx + 2;
   }
 
-  int _findDoctypeEnd(String text, int pos, int endByte) {
+  int _findDoctypeEnd(String text, int pos, int end) {
     // DOCTYPE can contain internal subset in brackets
     var depth = 0;
-    while (pos < endByte) {
+    while (pos < end) {
       final c = text[pos];
       if (c == '[') {
         depth++;
@@ -272,6 +272,6 @@ class XmlTokenizer extends Tokenizer {
       }
       pos++;
     }
-    return endByte;
+    return end;
   }
 }

@@ -83,11 +83,11 @@ class CTokenizer extends ScanningTokenizer {
   static final _identifier = RegExp(r'\b[a-zA-Z_][a-zA-Z0-9_]*\b');
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
+  Multiline? scanMultiline(String text, int from, int start) {
     var pos = from;
     Multiline? state;
 
-    while (pos < startByte) {
+    while (pos < start) {
       if (isWhitespace(text, pos)) {
         pos++;
         continue;
@@ -96,14 +96,14 @@ class CTokenizer extends ScanningTokenizer {
       // Line comment - skip to end of line
       if (matchesAt(text, pos, '//')) {
         final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? startByte : nlPos + 1;
+        pos = nlPos == -1 ? start : nlPos + 1;
         continue;
       }
 
       // Block comment
       if (matchesAt(text, pos, '/*')) {
         final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline.blockComment;
           pos += 2;
         } else {
@@ -115,10 +115,10 @@ class CTokenizer extends ScanningTokenizer {
 
       // Skip preprocessor directives with line continuation
       if (text.codeUnitAt(pos) == 0x23 /* # */ && isLineStart(text, pos)) {
-        while (pos < startByte) {
+        while (pos < start) {
           final nlPos = text.indexOf('\n', pos);
           if (nlPos == -1) {
-            pos = startByte;
+            pos = start;
             break;
           }
           // Check for line continuation
@@ -151,10 +151,10 @@ class CTokenizer extends ScanningTokenizer {
   }
 
   @override
-  int multilineEnd(String text, int pos, int endByte, Multiline state) {
+  int multilineEnd(String text, int pos, int end, Multiline state) {
     final endIdx = text.indexOf('*/', pos);
-    if (endIdx == -1 || endIdx + 2 > endByte) {
-      return endByte;
+    if (endIdx == -1 || endIdx + 2 > end) {
+      return end;
     }
     return endIdx + 2;
   }
@@ -163,19 +163,19 @@ class CTokenizer extends ScanningTokenizer {
   TokenMatch? matchToken(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     List<Token> tokens,
   ) {
     // Line comment
     if (matchesAt(text, pos, '//')) {
-      return lineComment(text, pos, endByte);
+      return lineComment(text, pos, rangeEnd);
     }
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
       final endIdx = text.indexOf('*/', pos + 2);
       if (endIdx == -1) {
-        return TokenMatch(Token(.blockComment, pos, endByte), endByte);
+        return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
       }
       final end = endIdx + 2;
       return TokenMatch(Token(.blockComment, pos, end), end);
@@ -184,10 +184,10 @@ class CTokenizer extends ScanningTokenizer {
     // Preprocessor directive
     if (text.codeUnitAt(pos) == 0x23 /* # */ && isLineStart(text, pos)) {
       var end = pos;
-      while (end < endByte) {
+      while (end < rangeEnd) {
         final nlPos = text.indexOf('\n', end);
         if (nlPos == -1) {
-          end = endByte;
+          end = rangeEnd;
           break;
         }
         // Check for line continuation

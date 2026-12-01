@@ -192,8 +192,8 @@ class Highlighter {
     }
 
     // Get tokens that overlap this text range
-    final textEndByte = start + text.length;
-    final tokens = _getOverlappingTokens(start, textEndByte);
+    final textEnd = start + text.length;
+    final tokens = _getOverlappingTokens(start, textEnd);
 
     if (tokens.isEmpty &&
         selectionRanges.isEmpty &&
@@ -216,7 +216,7 @@ class Highlighter {
         0,
         textLen,
       );
-      final tokenEnd = (token.end >= textEndByte ? textLen : token.end - start)
+      final tokenEnd = (token.end >= textEnd ? textLen : token.end - start)
           .clamp(0, textLen);
 
       // Skip invalid tokens (can happen with stale LSP semantic tokens)
@@ -279,7 +279,7 @@ class Highlighter {
   void _writeWithSelections(
     StringBuffer buffer,
     String text,
-    int byteOffset,
+    int offset,
     int tabWidth,
     List<(int, int)> selectionRanges,
     String? selBg,
@@ -298,17 +298,17 @@ class Highlighter {
     }
 
     // Check if any part of this text is in a selection or secondary cursor
-    final textEnd = byteOffset + text.length;
+    final textEnd = offset + text.length;
     var anySelection = false;
     var anySecondaryCursor = false;
     for (final (selStart, selEnd) in selectionRanges) {
-      if (selStart < textEnd && selEnd > byteOffset) {
+      if (selStart < textEnd && selEnd > offset) {
         anySelection = true;
         break;
       }
     }
     for (final (curStart, curEnd) in secondaryCursorRanges) {
-      if (curStart < textEnd && curEnd > byteOffset) {
+      if (curStart < textEnd && curEnd > offset) {
         anySecondaryCursor = true;
         break;
       }
@@ -322,13 +322,13 @@ class Highlighter {
 
     // Need to handle character-by-character for selection/cursor boundaries
     var pos = 0;
-    var currentByte = byteOffset;
+    var currentOffset = offset;
 
     while (pos < text.length) {
       // Check if current offset is in any secondary cursor (takes precedence)
       var nowInSecondaryCursor = false;
       for (final (curStart, curEnd) in secondaryCursorRanges) {
-        if (currentByte >= curStart && currentByte < curEnd) {
+        if (currentOffset >= curStart && currentOffset < curEnd) {
           nowInSecondaryCursor = true;
           break;
         }
@@ -338,7 +338,7 @@ class Highlighter {
       var nowInSelection = false;
       if (!nowInSecondaryCursor) {
         for (final (selStart, selEnd) in selectionRanges) {
-          if (currentByte >= selStart && currentByte < selEnd) {
+          if (currentOffset >= selStart && currentOffset < selEnd) {
             nowInSelection = true;
             break;
           }
@@ -347,11 +347,11 @@ class Highlighter {
 
       // Find extent of current run (same selection/cursor state)
       var runEnd = pos + 1;
-      var runByte = currentByte + 1;
+      var runOffset = currentOffset + 1;
       while (runEnd < text.length) {
         var nextInSecondaryCursor = false;
         for (final (curStart, curEnd) in secondaryCursorRanges) {
-          if (runByte >= curStart && runByte < curEnd) {
+          if (runOffset >= curStart && runOffset < curEnd) {
             nextInSecondaryCursor = true;
             break;
           }
@@ -359,7 +359,7 @@ class Highlighter {
         var nextInSelection = false;
         if (!nextInSecondaryCursor) {
           for (final (selStart, selEnd) in selectionRanges) {
-            if (runByte >= selStart && runByte < selEnd) {
+            if (runOffset >= selStart && runOffset < selEnd) {
               nextInSelection = true;
               break;
             }
@@ -370,7 +370,7 @@ class Highlighter {
           break;
         }
         runEnd++;
-        runByte++;
+        runOffset++;
       }
 
       // Write this run with appropriate styling
@@ -384,7 +384,7 @@ class Highlighter {
       _writeStyled(buffer, runText, tabWidth, bg: bg, color: syntaxColor);
 
       pos = runEnd;
-      currentByte = runByte;
+      currentOffset = runOffset;
     }
   }
 

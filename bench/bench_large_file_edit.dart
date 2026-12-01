@@ -29,11 +29,11 @@ void main(List<String> args) {
   }
 
   final lineCount = text.split('\n').length - 1; // -1 for trailing newline
-  final byteCount = text.length;
+  final codeUnits = text.length;
 
   print('Source: $source');
   print('Lines: $lineCount');
-  print('Bytes: $byteCount');
+  print('Code units: $codeUnits');
   print('');
 
   const iterations = 100;

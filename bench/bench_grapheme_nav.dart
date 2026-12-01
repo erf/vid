@@ -11,7 +11,9 @@ void main() {
 
   // Generate test text with Japanese characters (multi-byte UTF-8)
   final text = _generateJapaneseText(10000);
-  print('Text: ${text.length} bytes, ${text.characters.length} graphemes\n');
+  print(
+    'Text: ${text.length} code units, ${text.characters.length} graphemes\n',
+  );
 
   // Test at different positions
   print('=== nextGrapheme at START of file ===');

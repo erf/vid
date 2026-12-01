@@ -155,11 +155,11 @@ class SwiftTokenizer extends ScanningTokenizer {
   static final _attribute = RegExp(r'@[a-zA-Z_][a-zA-Z0-9_]*');
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
+  Multiline? scanMultiline(String text, int from, int start) {
     var pos = from;
     Multiline? state;
 
-    while (pos < startByte) {
+    while (pos < start) {
       if (isWhitespace(text, pos)) {
         pos++;
         continue;
@@ -168,14 +168,14 @@ class SwiftTokenizer extends ScanningTokenizer {
       // Line comment - skip to end of line
       if (matchesAt(text, pos, '//')) {
         final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? startByte : nlPos + 1;
+        pos = nlPos == -1 ? start : nlPos + 1;
         continue;
       }
 
       // Nested block comment - Swift supports nested /* */ comments
       if (matchesAt(text, pos, '/*')) {
         final endPos = _findNestedBlockCommentEnd(text, pos + 2);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline.blockComment;
           pos += 2;
         } else {
@@ -190,7 +190,7 @@ class SwiftTokenizer extends ScanningTokenizer {
         final delim = '"""';
         final searchStart = pos + 3;
         final endPos = _findMultilineStringEnd(text, searchStart, delim);
-        if (endPos == -1 || endPos >= startByte) {
+        if (endPos == -1 || endPos >= start) {
           state = Multiline(delim, isRaw: false);
           pos = searchStart;
         } else {
@@ -240,12 +240,12 @@ class SwiftTokenizer extends ScanningTokenizer {
   TokenMatch? matchToken(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     List<Token> tokens,
   ) {
     // Line comment
     if (matchesAt(text, pos, '//')) {
-      return lineComment(text, pos, endByte);
+      return lineComment(text, pos, rangeEnd);
     }
 
     // Block comment (nested)
@@ -253,14 +253,14 @@ class SwiftTokenizer extends ScanningTokenizer {
       final endIdx = _findNestedBlockCommentEnd(text, pos + 2);
       if (endIdx == -1) {
         // Unclosed - goes to end of range
-        return TokenMatch(Token(.blockComment, pos, endByte), endByte);
+        return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
       }
       return TokenMatch(Token(.blockComment, pos, endIdx), endIdx);
     }
 
     // Multi-line string literals
     if (matchesAt(text, pos, '"""')) {
-      return _matchMultilineString(text, pos, endByte, '"""');
+      return _matchMultilineString(text, pos, rangeEnd, '"""');
     }
 
     // Regular double-quoted strings
@@ -312,7 +312,7 @@ class SwiftTokenizer extends ScanningTokenizer {
   TokenMatch _matchMultilineString(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     String delim,
   ) {
     final searchStart = pos + 3;
@@ -320,7 +320,7 @@ class SwiftTokenizer extends ScanningTokenizer {
 
     if (endIdx == -1) {
       // Unclosed - goes to end of range
-      return TokenMatch(Token(.string, pos, endByte), endByte);
+      return TokenMatch(Token(.string, pos, rangeEnd), rangeEnd);
     }
 
     final end = endIdx + 3;
@@ -328,15 +328,15 @@ class SwiftTokenizer extends ScanningTokenizer {
   }
 
   @override
-  int multilineEnd(String text, int pos, int endByte, Multiline state) {
+  int multilineEnd(String text, int pos, int end, Multiline state) {
     if (state.isComment) {
       final idx = _findNestedBlockCommentEnd(text, pos);
-      if (idx == -1) return endByte;
-      return idx > endByte ? endByte : idx;
+      if (idx == -1) return end;
+      return idx > end ? end : idx;
     } else {
       final idx = _findMultilineStringEnd(text, pos, state.delimiter!);
-      if (idx == -1) return endByte;
-      return idx + 3 > endByte ? endByte : idx + 3;
+      if (idx == -1) return end;
+      return idx + 3 > end ? end : idx + 3;
     }
   }
 

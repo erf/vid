@@ -57,11 +57,11 @@ class LuaTokenizer extends ScanningTokenizer {
       state.isRaw ? TokenType.blockComment : TokenType.string;
 
   @override
-  Multiline? scanMultiline(String text, int from, int startByte) {
+  Multiline? scanMultiline(String text, int from, int rangeStart) {
     // Scan code from the start, skipping short strings and line comments,
-    // and report an unclosed long comment/string that spans startByte.
+    // and report an unclosed long comment/string that spans rangeStart.
     var pos = from;
-    while (pos < startByte && pos < text.length) {
+    while (pos < rangeStart && pos < text.length) {
       final c = text.codeUnitAt(pos);
 
       // Comments: long --[[ ... ]] / --[=[ ... ]=], or line -- ...
@@ -70,7 +70,7 @@ class LuaTokenizer extends ScanningTokenizer {
         if (level != null) {
           final delimiter = _longBracketClose(level);
           final closePos = text.indexOf(delimiter, pos + 2 + level.length);
-          if (closePos == -1 || closePos >= startByte) {
+          if (closePos == -1 || closePos >= rangeStart) {
             // isRaw=true marks a block comment (Lua-specific convention)
             return Multiline(delimiter, isRaw: true);
           }
@@ -104,7 +104,7 @@ class LuaTokenizer extends ScanningTokenizer {
         if (level != null) {
           final delimiter = _longBracketClose(level);
           final closePos = text.indexOf(delimiter, pos + level.length);
-          if (closePos == -1 || closePos >= startByte) {
+          if (closePos == -1 || closePos >= rangeStart) {
             return Multiline(delimiter);
           }
           pos = closePos + delimiter.length;
@@ -121,7 +121,7 @@ class LuaTokenizer extends ScanningTokenizer {
   TokenMatch? matchToken(
     String text,
     int pos,
-    int endByte,
+    int rangeEnd,
     List<Token> tokens,
   ) {
     // Single-line comment: --
@@ -135,7 +135,7 @@ class LuaTokenizer extends ScanningTokenizer {
           if (closePos == -1) {
             // Unclosed block comment - extends to end
             // Use isRaw=true to indicate block comment
-            return TokenMatch(Token(.blockComment, pos, endByte), endByte);
+            return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
           }
           final tokenEnd = closePos + delimiter.length;
           return TokenMatch(Token(.blockComment, pos, tokenEnd), tokenEnd);
@@ -154,7 +154,7 @@ class LuaTokenizer extends ScanningTokenizer {
         final closePos = text.indexOf(delimiter, pos + level.length);
         if (closePos == -1) {
           // Unclosed - extends to end
-          return TokenMatch(Token(.string, pos, endByte), endByte);
+          return TokenMatch(Token(.string, pos, rangeEnd), rangeEnd);
         }
         final tokenEnd = closePos + delimiter.length;
         return TokenMatch(Token(.string, pos, tokenEnd), tokenEnd);
@@ -199,18 +199,18 @@ class LuaTokenizer extends ScanningTokenizer {
   }
 
   @override
-  int multilineEnd(String text, int pos, int endByte, Multiline state) {
+  int multilineEnd(String text, int pos, int end, Multiline state) {
     // For Lua, we store the actual delimiter for both strings and comments
     // isRaw=true indicates block comment, isRaw=false indicates string
     final delimiter = state.delimiter;
     if (delimiter == null) {
       // Fallback for legacy null delimiter (simple block comment)
       final closePos = text.indexOf(']]', pos);
-      if (closePos == -1 || closePos >= endByte) return endByte;
+      if (closePos == -1 || closePos >= end) return end;
       return closePos + 2;
     }
     final closePos = text.indexOf(delimiter, pos);
-    if (closePos == -1 || closePos >= endByte) return endByte;
+    if (closePos == -1 || closePos >= end) return end;
     return closePos + delimiter.length;
   }
 
