@@ -28,7 +28,7 @@ class LspConfig {
 /// Search order (first found wins):
 /// 1. `./.vid-lsp.yaml` (local project config)
 /// 2. `$XDG_CONFIG_HOME/vid/lsp_servers.yaml`
-/// 3. `$HOME/.config/vid/lsp_servers.yaml`
+///    (default `~/.config/vid/lsp_servers.yaml`)
 ///
 /// Falls back to hardcoded defaults if no config file is found.
 class LspConfigLoader {
@@ -41,12 +41,6 @@ class LspConfigLoader {
   /// Returns the list of config file paths to search, in priority order.
   static List<String> get configPaths =>
       XdgPaths.configFilePaths(configFileName, localConfigFileName);
-
-  /// Returns the default user config directory path.
-  static String get defaultConfigDir => XdgPaths.appConfigDir;
-
-  /// Returns the default user LSP config file path.
-  static String get defaultConfigPath => '$defaultConfigDir/$configFileName';
 
   /// Loads LSP configuration synchronously.
   /// Returns [LspConfig] with defaults if no config file is found.

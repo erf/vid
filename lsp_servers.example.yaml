@@ -2,9 +2,8 @@
 #
 # This file configures Language Server Protocol (LSP) support.
 # Copy this file to one of these locations:
-#   - ./lsp_servers.yaml (project-local)
-#   - $XDG_CONFIG_HOME/vid/lsp_servers.yaml
-#   - ~/.config/vid/lsp_servers.yaml
+#   - ./.vid-lsp.yaml (project-local)
+#   - $XDG_CONFIG_HOME/vid/lsp_servers.yaml (default ~/.config/vid/lsp_servers.yaml)
 
 # Global toggle to enable/disable all LSP functionality
 enabled: true

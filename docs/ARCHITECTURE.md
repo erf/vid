@@ -32,8 +32,8 @@ popup menus provide file browsing, buffer switching, theme selection,
 diagnostics lists, and reference navigation.
 
 Configuration is loaded from YAML files, checked in order: local project
-dotfiles, `$XDG_CONFIG_HOME/vid/`, and `~/.config/vid/`. Separate files
-configure editor settings and LSP servers.
+dotfiles, then `$XDG_CONFIG_HOME/vid/` (default `~/.config/vid/`).
+Separate files configure editor settings and LSP servers.
 
 ## Core data model
 

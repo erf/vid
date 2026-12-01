@@ -1,115 +1,36 @@
 import 'dart:io';
 
-/// XDG Base Directory specification utilities.
+/// vid's directories under the XDG Base Directory specification.
 ///
-/// Provides standard paths for config, state, and data directories
-/// following the XDG Base Directory specification.
+/// Each is null when neither the XDG variable nor `HOME` is set, so callers
+/// skip reading or writing rather than falling back to the working directory.
 class XdgPaths {
-  /// The application directory name.
   static const appName = 'vid';
 
-  /// Environment variable names
-  static const _envHome = 'HOME';
-  static const _envXdgConfigHome = 'XDG_CONFIG_HOME';
-  static const _envXdgStateHome = 'XDG_STATE_HOME';
-  static const _envXdgDataHome = 'XDG_DATA_HOME';
+  /// `$XDG_CONFIG_HOME/vid`, or `~/.config/vid`.
+  static String? get configDir => _appDir('XDG_CONFIG_HOME', '.config');
 
-  /// Common environment variable getters
-  static String? get _home => Platform.environment[_envHome];
-  static String? get _xdgConfigHome => Platform.environment[_envXdgConfigHome];
-  static String? get _xdgStateHome => Platform.environment[_envXdgStateHome];
-  static String? get _xdgDataHome => Platform.environment[_envXdgDataHome];
+  /// `$XDG_STATE_HOME/vid`, or `~/.local/state/vid`.
+  static String? get stateDir => _appDir('XDG_STATE_HOME', '.local/state');
 
-  /// Returns the XDG config home directory.
-  /// Falls back to `~/.config` if XDG_CONFIG_HOME is not set.
-  static String get configHome {
-    final xdgConfigHome = _xdgConfigHome;
-    if (xdgConfigHome != null && xdgConfigHome.isNotEmpty) {
-      return xdgConfigHome;
-    }
-    final home = _home;
-    if (home != null && home.isNotEmpty) {
-      return '$home/.config';
-    }
-    return '.';
+  static String? _appDir(String xdgVar, String homeRelative) {
+    final env = Platform.environment;
+    final xdg = env[xdgVar];
+    if (xdg != null && xdg.isNotEmpty) return '$xdg/$appName';
+    final home = env['HOME'];
+    if (home != null && home.isNotEmpty) return '$home/$homeRelative/$appName';
+    return null;
   }
 
-  /// Returns the XDG state home directory.
-  /// Falls back to `~/.local/state` if XDG_STATE_HOME is not set.
-  static String get stateHome {
-    final xdgStateHome = _xdgStateHome;
-    if (xdgStateHome != null && xdgStateHome.isNotEmpty) {
-      return xdgStateHome;
-    }
-    final home = _home;
-    if (home != null && home.isNotEmpty) {
-      return '$home/.local/state';
-    }
-    return '.';
-  }
-
-  /// Returns the XDG data home directory.
-  /// Falls back to `~/.local/share` if XDG_DATA_HOME is not set.
-  static String get dataHome {
-    final xdgDataHome = _xdgDataHome;
-    if (xdgDataHome != null && xdgDataHome.isNotEmpty) {
-      return xdgDataHome;
-    }
-    final home = _home;
-    if (home != null && home.isNotEmpty) {
-      return '$home/.local/share';
-    }
-    return '.';
-  }
-
-  /// Returns the application config directory (`$configHome/vid`).
-  static String get appConfigDir => '$configHome/$appName';
-
-  /// Returns the application state directory (`$stateHome/vid`).
-  static String get appStateDir => '$stateHome/$appName';
-
-  /// Returns the application data directory (`$dataHome/vid`).
-  static String get appDataDir => '$dataHome/$appName';
-
-  /// Ensures a directory exists, creating it if necessary.
-  /// Returns the directory path.
-  static String ensureDir(String path) {
-    final dir = Directory(path);
-    if (!dir.existsSync()) {
-      dir.createSync(recursive: true);
-    }
-    return path;
-  }
-
-  /// Returns a list of config file paths to search, in priority order.
+  /// Config file paths to search, in priority order:
   ///
   /// 1. `./[localFileName]` (local project config, hidden dotfile)
-  /// 2. `$XDG_CONFIG_HOME/vid/[globalFileName]`
-  /// 3. `~/.config/vid/[globalFileName]`
-  ///
-  /// If [localFileName] is not provided, [globalFileName] is used for all paths.
+  /// 2. `[configDir]/[globalFileName]`
   static List<String> configFilePaths(
-    String globalFileName, [
-    String? localFileName,
-  ]) {
-    localFileName ??= globalFileName;
-    final paths = <String>[];
-
-    // 1. Local project config (hidden dotfile)
-    paths.add('${Directory.current.path}/$localFileName');
-
-    // 2. XDG_CONFIG_HOME (explicit)
-    final xdgConfigHome = _xdgConfigHome;
-    if (xdgConfigHome != null && xdgConfigHome.isNotEmpty) {
-      paths.add('$xdgConfigHome/$appName/$globalFileName');
-    }
-
-    // 3. HOME/.config (fallback for XDG)
-    final home = _home;
-    if (home != null && home.isNotEmpty) {
-      paths.add('$home/.config/$appName/$globalFileName');
-    }
-
-    return paths;
-  }
+    String globalFileName,
+    String localFileName,
+  ) => [
+    '${Directory.current.path}/$localFileName',
+    if (configDir case final dir?) '$dir/$globalFileName',
+  ];
 }

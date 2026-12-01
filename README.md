@@ -31,8 +31,7 @@ See [build.sh](build.sh).
 `vid` loads configuration from YAML files at these locations (in order):
 
 1. `./` — local project config (hidden dotfiles)
-2. `$XDG_CONFIG_HOME/vid/`
-3. `~/.config/vid/`
+2. `$XDG_CONFIG_HOME/vid/` (default `~/.config/vid/`)
 
 Two config files are supported:
 

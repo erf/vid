@@ -12,13 +12,20 @@ import 'xdg_paths.dart';
 class CursorPositions {
   final _positions = <String, int>{};
 
-  /// File the positions are stored in.
-  final String path;
+  /// File the positions are stored in; null (nothing persisted) when there is
+  /// no state dir.
+  final String? path;
 
-  CursorPositions([String? path])
-    : path = path ?? '${XdgPaths.appStateDir}/cursor_positions';
+  CursorPositions([String? path]) : path = path ?? _defaultPath;
+
+  static String? get _defaultPath => switch (XdgPaths.stateDir) {
+    final dir? => '$dir/cursor_positions',
+    null => null,
+  };
 
   void load() {
+    final path = this.path;
+    if (path == null) return;
     final file = File(path);
     if (!file.existsSync()) return;
     try {
@@ -34,6 +41,8 @@ class CursorPositions {
   }
 
   void save() {
+    final path = this.path;
+    if (path == null) return;
     try {
       final file = File(path)..parent.createSync(recursive: true);
       file.writeAsStringSync(
