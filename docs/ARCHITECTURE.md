@@ -56,7 +56,7 @@ configure editor settings and LSP servers.
   range. Multiple selections drive Kakoune-style multi-cursor editing;
   overlapping selections are merged automatically.
 
-- **`Editor`** (`lib/editor.dart`, ~1000 lines) — top-level coordinator. Owns
+- **`Editor`** (`lib/editor.dart`, ~700 lines) — top-level coordinator. Owns
   `_buffers`, the active buffer index, `Config`, `Renderer`, `Highlighter`,
   the `FeatureRegistry`, the popup state, the jump list, and yank buffer.
   Routes input through `bindings.dart` and dispatches the resulting
@@ -95,7 +95,7 @@ configure editor settings and LSP servers.
 
 Rendering is split across focused modules so each concern is isolated:
 
-- `lib/renderer.dart` (~900 lines) — top-level frame composition; owns the
+- `lib/renderer.dart` (~850 lines) — top-level frame composition; owns the
   layout pipeline, line wrapping (`_layoutLineWrapped` / `_renderLineWrapped`,
   parameterized by an optional `breakat` for word wrap), and scroll/viewport
   math.
@@ -105,8 +105,12 @@ Rendering is split across focused modules so each concern is isolated:
 - `lib/message_renderer.dart` — transient message overlay.
 - `lib/popup/popup_renderer.dart` — popup window rendering and a
   `PopupHit` sealed type returned by `hitTest()` for mouse routing.
-- `lib/highlighting/` — `Highlighter` orchestrates regex tokenizers per
-  language plus LSP semantic tokens; themes in `theme.dart`.
+- `lib/highlighting/` — `Highlighter` picks a tokenizer by file extension
+  and overlays LSP semantic tokens; themes in `theme.dart` (colored themes
+  are built with `Theme.palette`). Most tokenizers extend
+  `ScanningTokenizer`, which owns the scan loop; each implements
+  `matchToken`, `multilineEnd` and `scanMultiline`. `Tokenizer.findMultiline`
+  memoizes multiline state per line start, so redraws don't rescan the file.
 
 ## Features
 
@@ -120,6 +124,7 @@ abstract class Feature {
   void onFileOpen(FileBuffer file) {}
   void onBufferSwitch(FileBuffer previous, FileBuffer next) {}
   void onBufferClose(FileBuffer file) {}
+  void onFileSave(FileBuffer file) {}
   void onTextChange(FileBuffer file, int start, int end,
                     String newText, String oldText) {}
 }
@@ -136,19 +141,28 @@ final lsp = editor.featureRegistry?.get<LspFeature>();
 clients keyed by server config. Per-URI caches live in
 `lib/features/lsp/lsp_caches.dart`:
 
-- `LspDiagnosticsCache` — diagnostics + first-error formatter.
+- `LspDiagnosticsCache` — diagnostics per file.
 - `LspSemanticTokensCache` — current + previous tokens, debounce timers,
   and the line-shift invalidation logic for incremental edits.
 - `LspCodeActionsCache` — lines-with-code-actions + per-URI debounce timers.
 - `LspDocumentTracker` — open-document → server map and version counter.
+
+LSP requests about the cursor start from `lspTarget(editor, file)`, which
+resolves the server and position (or shows why LSP can't be used). Build
+file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
+`applyWorkspaceEdit`, and navigate with `jumpToPosition`
+(`lib/features/lsp/lsp_position.dart`). `LspProtocol` requests throw
+`LspException` on server errors.
 
 ## Critical invariants
 
 1. **Text always ends with `\n`** — enforced by `FileBuffer`. All edits must
    preserve this; tests that set `f.text` must include the trailing newline.
 2. **Byte offsets, not char indices** — `cursor`, `viewport`, line `start`/`end`
-   are UTF-8 byte offsets, not character or grapheme indices. Use
-   `string_ext.dart` helpers for tab expansion and `originalSlice`. Convert
+   are offsets into the Dart `String` (UTF-16 code units, which is also what
+   LSP positions use), not character or grapheme indices. Use the
+   `string_ext.dart` helpers for tab expansion and grapheme stepping
+   (`nextGraphemeAt`/`prevGraphemeAt`). Convert
    between offsets and (line, column) via `FileBuffer`:
    - `lineNumber(offset)` — binary search, O(log n).
    - `lineOffset(lineNum)` — `lines[lineNum].start`, O(1).
@@ -183,8 +197,9 @@ clients keyed by server config. Per-URI caches live in
 - **New feature** — extend `Feature`, add to the list in `Editor._initFeatures`.
 - **New ex-command** — add to `lib/line_edit/` and the command map in
   `bindings.dart`.
-- **New language tokenizer** — add under `lib/highlighting/languages/` and
-  wire into `Highlighter`.
+- **New language tokenizer** — add under `lib/highlighting/languages/`
+  (usually extending `ScanningTokenizer`) and register its extensions in
+  `Highlighter._tokenizers`.
 
 ## Conventions
 
