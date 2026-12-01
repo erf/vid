@@ -16,6 +16,7 @@ import 'languages/typescript_tokenizer.dart';
 import 'languages/xml_tokenizer.dart';
 import 'languages/yaml_tokenizer.dart';
 import 'token.dart';
+import 'tokenizer.dart';
 
 /// Main syntax highlighter that tokenizes text and applies styling.
 ///
@@ -26,22 +27,54 @@ import 'token.dart';
 /// When both are available, LSP tokens overlay regex tokens.
 class Highlighter {
   Theme theme;
-  final _bashTokenizer = BashTokenizer();
-  final _cTokenizer = CTokenizer();
-  final _cssTokenizer = CssTokenizer();
-  final _dartTokenizer = DartTokenizer();
-  final _goTokenizer = GoTokenizer();
-  final _javascriptTokenizer = JavaScriptTokenizer();
-  final _jsonTokenizer = JsonTokenizer();
-  final _luaTokenizer = LuaTokenizer();
-  final _markdownTokenizer = MarkdownTokenizer();
-  final _swiftTokenizer = SwiftTokenizer();
-  final _typescriptTokenizer = TypeScriptTokenizer();
-  final _xmlTokenizer = XmlTokenizer();
-  final _yamlTokenizer = YamlTokenizer();
 
-  /// Regex-based tokens for current visible range.
-  List<Token> _regexTokens = [];
+  /// Tokenizers by file extension (one instance per language).
+  static final Map<String, Tokenizer> _tokenizers = () {
+    final js = JavaScriptTokenizer();
+    final ts = TypeScriptTokenizer();
+    final xml = XmlTokenizer();
+    final bash = BashTokenizer();
+    final markdown = MarkdownTokenizer();
+    final yaml = YamlTokenizer();
+    final c = CTokenizer();
+    return <String, Tokenizer>{
+      'bash': bash,
+      'sh': bash,
+      'zsh': bash,
+      'c': c,
+      'h': c,
+      'css': CssTokenizer(),
+      'dart': DartTokenizer(),
+      'go': GoTokenizer(),
+      'js': js,
+      'mjs': js,
+      'cjs': js,
+      'jsx': js,
+      'lua': LuaTokenizer(),
+      'md': markdown,
+      'markdown': markdown,
+      'swift': SwiftTokenizer(),
+      'ts': ts,
+      'mts': ts,
+      'tsx': ts,
+      'yaml': yaml,
+      'yml': yaml,
+      'json': JsonTokenizer(),
+      for (final ext in [
+        'xml',
+        'html',
+        'htm',
+        'xhtml',
+        'svg',
+        'xsl',
+        'xslt',
+        'plist',
+        'xcworkspacedata',
+        'xcscheme',
+      ])
+        ext: xml,
+    };
+  }();
 
   /// Merged tokens (regex + semantic overlay) for the current visible range.
   /// Precomputed by [tokenizeRange] so [style] is a fast range lookup.
@@ -51,37 +84,12 @@ class Highlighter {
 
   set themeType(ThemeType type) => theme = type.theme;
 
-  /// Detect language from file extension.
-  String? detectLanguage(String? path) {
+  /// The tokenizer for [path]'s extension, or null if unsupported.
+  Tokenizer? _tokenizerFor(String? path) {
     if (path == null) return null;
     final dot = path.lastIndexOf('.');
     if (dot == -1) return null;
-    final ext = path.substring(dot + 1).toLowerCase();
-    return switch (ext) {
-      'bash' || 'sh' || 'zsh' => 'bash',
-      'c' || 'h' => 'c',
-      'css' => 'css',
-      'dart' => 'dart',
-      'go' => 'go',
-      'js' || 'mjs' || 'cjs' || 'jsx' => 'javascript',
-      'lua' => 'lua',
-      'md' || 'markdown' => 'markdown',
-      'swift' => 'swift',
-      'ts' || 'mts' || 'tsx' => 'typescript',
-      'yaml' || 'yml' => 'yaml',
-      'json' => 'json',
-      'xml' ||
-      'html' ||
-      'htm' ||
-      'xhtml' ||
-      'svg' ||
-      'xsl' ||
-      'xslt' ||
-      'plist' ||
-      'xcworkspacedata' ||
-      'xcscheme' => 'xml',
-      _ => null,
-    };
+    return _tokenizers[path.substring(dot + 1).toLowerCase()];
   }
 
   /// Tokenize a range of the document using regex-based tokenization.
@@ -99,29 +107,12 @@ class Highlighter {
     List<LineInfo>? lines,
     List<SemanticToken>? semanticTokens,
   }) {
-    final lang = detectLanguage(path);
-    if (lang == null) {
-      _regexTokens = [];
+    final tokenizer = _tokenizerFor(path);
+    if (tokenizer == null) {
       _mergedTokens = [];
       return;
     }
-
-    _regexTokens = switch (lang) {
-      'bash' => _bashTokenizer.tokenize(text, start, end),
-      'c' => _cTokenizer.tokenize(text, start, end),
-      'css' => _cssTokenizer.tokenize(text, start, end),
-      'dart' => _dartTokenizer.tokenize(text, start, end),
-      'go' => _goTokenizer.tokenize(text, start, end),
-      'javascript' => _javascriptTokenizer.tokenize(text, start, end),
-      'lua' => _luaTokenizer.tokenize(text, start, end),
-      'markdown' => _markdownTokenizer.tokenize(text, start, end),
-      'swift' => _swiftTokenizer.tokenize(text, start, end),
-      'typescript' => _typescriptTokenizer.tokenize(text, start, end),
-      'yaml' => _yamlTokenizer.tokenize(text, start, end),
-      'json' => _jsonTokenizer.tokenize(text, start, end),
-      'xml' => _xmlTokenizer.tokenize(text, start, end),
-      _ => [],
-    };
+    final regexTokens = tokenizer.tokenize(text, start, end);
 
     // Precompute merged tokens: convert LSP semantic tokens (UTF-16
     // positions) to byte offsets once, then overlay them on regex tokens.
@@ -133,8 +124,8 @@ class Highlighter {
       end,
     );
     _mergedTokens = converted.isNotEmpty
-        ? _mergeTokens(_regexTokens, converted, start, end)
-        : _regexTokens;
+        ? _mergeTokens(regexTokens, converted, start, end)
+        : regexTokens;
   }
 
   /// Convert LSP semantic tokens to text-offset [Token]s for [start, end).
@@ -302,13 +293,7 @@ class Highlighter {
 
     if (!hasSelections && !hasSecondaryCursors) {
       // No selection or cursor highlighting needed
-      if (syntaxColor != null) {
-        buffer.write(syntaxColor);
-        buffer.write(_expandTabs(text, tabWidth));
-        theme.resetCode(buffer);
-      } else {
-        buffer.write(_expandTabs(text, tabWidth));
-      }
+      _writeStyled(buffer, text, tabWidth, color: syntaxColor);
       return;
     }
 
@@ -331,13 +316,7 @@ class Highlighter {
 
     if (!anySelection && !anySecondaryCursor) {
       // No selection or secondary cursor overlap, write normally
-      if (syntaxColor != null) {
-        buffer.write(syntaxColor);
-        buffer.write(_expandTabs(text, tabWidth));
-        theme.resetCode(buffer);
-      } else {
-        buffer.write(_expandTabs(text, tabWidth));
-      }
+      _writeStyled(buffer, text, tabWidth, color: syntaxColor);
       return;
     }
 
@@ -396,30 +375,36 @@ class Highlighter {
 
       // Write this run with appropriate styling
       final runText = text.substring(pos, runEnd);
-      if (nowInSecondaryCursor) {
-        // Secondary cursor takes precedence - use distinct cursor color
-        buffer.write(secondaryCursorBg);
-        if (syntaxColor != null) buffer.write(syntaxColor);
-        buffer.write(_expandTabs(runText, tabWidth));
-        theme.resetCode(buffer);
-      } else if (nowInSelection) {
-        buffer.write(selBg);
-        if (syntaxColor != null) buffer.write(syntaxColor);
-        buffer.write(_expandTabs(runText, tabWidth));
-        theme.resetCode(buffer);
-      } else {
-        if (syntaxColor != null) {
-          buffer.write(syntaxColor);
-          buffer.write(_expandTabs(runText, tabWidth));
-          theme.resetCode(buffer);
-        } else {
-          buffer.write(_expandTabs(runText, tabWidth));
-        }
-      }
+      // Secondary cursor takes precedence over selection
+      final bg = nowInSecondaryCursor
+          ? secondaryCursorBg
+          : nowInSelection
+          ? selBg
+          : null;
+      _writeStyled(buffer, runText, tabWidth, bg: bg, color: syntaxColor);
 
       pos = runEnd;
       currentByte = runByte;
     }
+  }
+
+  /// Write [text] (tabs expanded) with optional background [bg] and
+  /// foreground [color], resetting styles afterwards when any was applied.
+  void _writeStyled(
+    StringBuffer buffer,
+    String text,
+    int tabWidth, {
+    String? bg,
+    String? color,
+  }) {
+    if (bg == null && color == null) {
+      buffer.write(_expandTabs(text, tabWidth));
+      return;
+    }
+    if (bg != null) buffer.write(bg);
+    if (color != null) buffer.write(color);
+    buffer.write(_expandTabs(text, tabWidth));
+    theme.resetCode(buffer);
   }
 
   /// Expand tabs to spaces.
