@@ -25,17 +25,10 @@ class GutterSign {
   /// The type of sign to display.
   final GutterSignType type;
 
-  /// Optional message associated with this sign (e.g., diagnostic message).
-  final String? message;
-
   /// Whether code actions are available on this line (combined indicator).
   final bool hasCodeAction;
 
-  const GutterSign({
-    required this.type,
-    this.message,
-    this.hasCodeAction = false,
-  });
+  const GutterSign({required this.type, this.hasCodeAction = false});
 
   /// Get the character to display for this sign type.
   /// Shows '!' when diagnostic has code actions available.
@@ -85,18 +78,6 @@ class GutterSigns {
 
   /// Get the sign for a line, if any.
   GutterSign? operator [](int lineNum) => _signs[lineNum];
-
-  /// Check if there are any signs.
-  bool get isEmpty => _signs.isEmpty;
-
-  /// Check if there are any signs.
-  bool get isNotEmpty => _signs.isNotEmpty;
-
-  /// Get all signs (for iteration).
-  Map<int, GutterSign> get all => _signs;
-
-  /// Clear all signs.
-  void clear() => _signs.clear();
 }
 
 /// Renders the line-number / sign gutter and the end-of-line newline symbol.

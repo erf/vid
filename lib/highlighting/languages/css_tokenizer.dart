@@ -307,16 +307,6 @@ class CssTokenizer extends Tokenizer {
         );
       }
 
-      // Important flag
-      if (word == 'important' &&
-          pos > 0 &&
-          text.codeUnitAt(pos - 1) == 0x21 /* ! */ ) {
-        return _TokenMatch(
-          Token(TokenType.keyword, pos - 1, idMatch.end),
-          idMatch.end,
-        );
-      }
-
       // Plain identifier (element selector, etc.)
       return _TokenMatch(Token(TokenType.plain, pos, idMatch.end), idMatch.end);
     }

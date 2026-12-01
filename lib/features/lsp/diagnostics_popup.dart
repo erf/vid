@@ -104,12 +104,7 @@ class DiagnosticsPopup {
     String? filePath,
   ) {
     return diagnostics.map((diag) {
-      final prefix = switch (diag.severity) {
-        DiagnosticSeverity.error => 'E',
-        DiagnosticSeverity.warning => 'W',
-        DiagnosticSeverity.information => 'I',
-        DiagnosticSeverity.hint => 'H',
-      };
+      final prefix = diag.severity.label[0];
 
       // Truncate message if too long
       var message = diag.message;

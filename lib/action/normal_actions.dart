@@ -17,13 +17,6 @@ import '../selection.dart';
 import 'action_base.dart';
 import 'insert_actions.dart';
 
-/// Utility methods for normal actions.
-class NormalActionsUtils {
-  /// Toggle the case of a single grapheme. Re-exports the operator helper
-  /// so existing call sites keep their import surface.
-  static String toggleCase(String s) => toggleCaseOfGrapheme(s);
-}
-
 /// Find number match at or after cursor position in line.
 RegExpMatch? _findNumberMatch(String lineText, int cursorInLine) {
   final matches = Regex.number.allMatches(lineText);
@@ -85,9 +78,7 @@ class ToggleCaseUnderCursor extends Action {
         continue;
       }
       final original = f.text.substring(start, end);
-      final replacement = original.characters
-          .map(NormalActionsUtils.toggleCase)
-          .join();
+      final replacement = original.characters.map(toggleCaseOfGrapheme).join();
       // Cursor lands at the end of the replacement (vim's `~` advances).
       if (i == 0) primaryItemIndex = items.length;
       items.add(CursorEdit.atEnd(TextEdit(start, end, replacement)));

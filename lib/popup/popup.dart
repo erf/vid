@@ -10,39 +10,10 @@ class PopupItem<T> {
   /// Optional secondary text (e.g., file path, description).
   final String? detail;
 
-  /// Optional icon/prefix character.
-  final String? icon;
-
   /// The value associated with this item.
   final T value;
 
-  /// Whether this item represents a directory (for file browser).
-  final bool isDirectory;
-
-  const PopupItem({
-    required this.label,
-    this.detail,
-    this.icon,
-    required this.value,
-    this.isDirectory = false,
-  });
-
-  /// Create a copy with modified fields.
-  PopupItem<T> copyWith({
-    String? label,
-    String? detail,
-    String? icon,
-    T? value,
-    bool? isDirectory,
-  }) {
-    return PopupItem<T>(
-      label: label ?? this.label,
-      detail: detail ?? this.detail,
-      icon: icon ?? this.icon,
-      value: value ?? this.value,
-      isDirectory: isDirectory ?? this.isDirectory,
-    );
-  }
+  const PopupItem({required this.label, this.detail, required this.value});
 }
 
 /// Callback when an item is selected.
@@ -384,26 +355,5 @@ class PopupState<T> {
     return allItems
         .where((item) => item.label.toLowerCase().contains(lowerFilter))
         .toList();
-  }
-
-  /// Refresh items (e.g., after directory change in file browser).
-  PopupState<T> refreshItems(List<PopupItem<T>> newItems) {
-    final filteredItems = filterText.isEmpty
-        ? newItems
-        : (customFilter != null
-              ? customFilter!(newItems, filterText)
-              : newItems
-                    .where(
-                      (item) => item.label.toLowerCase().contains(
-                        filterText.toLowerCase(),
-                      ),
-                    )
-                    .toList());
-    return copyWith(
-      allItems: newItems,
-      items: filteredItems,
-      selectedIndex: 0,
-      scrollOffset: 0,
-    );
   }
 }

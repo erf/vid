@@ -1,7 +1,5 @@
 import 'highlighting/theme.dart';
 
-import 'package:yaml/yaml.dart';
-
 /// Text wrapping mode for the editor.
 enum WrapMode {
   /// No wrapping - lines extend beyond the viewport.
@@ -243,9 +241,6 @@ class Config {
   /// Parses a YAML value into a `Set<String>`, or null if not present.
   /// Accepts YAML lists only. Returns null for invalid/missing input.
   static Set<String>? _parseStringSet(dynamic value) {
-    if (value is YamlList) {
-      return value.map((e) => e.toString()).toSet();
-    }
     if (value is List) {
       return value.map((e) => e.toString()).toSet();
     }

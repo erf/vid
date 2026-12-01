@@ -45,32 +45,19 @@ class LspFeature extends Feature {
 
   LspFeature(super.editor);
 
-  /// Get client for a specific file extension.
-  LspClient? getClientForExtension(String ext) {
-    final config = LspServerRegistry.getForExtension(ext);
-    if (config == null) return null;
-    final key = _serverKeyForConfig(config);
-    return _clients[key];
+  /// Server key for the server handling [path]'s extension, if any.
+  String? _serverKeyForPath(String path) {
+    final config = LspServerRegistry.getForExtension(path.split('.').last);
+    return config == null ? null : _serverKeyForConfig(config);
   }
 
   /// Get client for a specific file path.
-  LspClient? getClientForPath(String path) {
-    final ext = path.split('.').last;
-    return getClientForExtension(ext);
-  }
+  LspClient? getClientForPath(String path) => _clients[_serverKeyForPath(path)];
 
   /// Get protocol for a specific file path.
-  LspProtocol? getProtocolForPath(String path) {
-    final ext = path.split('.').last;
-    final config = LspServerRegistry.getForExtension(ext);
-    if (config == null) return null;
-    final key = _serverKeyForConfig(config);
-    return _protocols[key];
-  }
+  LspProtocol? getProtocolForPath(String path) =>
+      _protocols[_serverKeyForPath(path)];
 
-  /// Legacy accessors for compatibility (returns first connected client).
-  LspClient? get client => _clients.values.firstOrNull;
-  LspProtocol? get protocol => _protocols.values.firstOrNull;
   bool get isConnected => _clients.values.any((c) => c.isConnected);
 
   /// Whether semantic tokens are available for a given file.
@@ -145,9 +132,6 @@ class LspFeature extends Feature {
       _codeActionsCache.getLines(uri);
 
   /// Get first error diagnostic message for display.
-  String? getFirstErrorMessage(String? uri) =>
-      _diagnosticsCache.firstErrorMessage(uri);
-
   @override
   void onInit() {
     _startLspServers();
@@ -196,7 +180,7 @@ class LspFeature extends Feature {
     // Check if already open (might have been opened while waiting for server)
     if (_documents.isOpen(uri)) return;
 
-    final languageId = languageIdFromPath(file.absolutePath!);
+    final languageId = LspServerRegistry.languageIdFromPath(file.absolutePath!);
     _documents.open(uri, serverKey);
     protocol.didOpen(uri, languageId, 1, file.text);
 
@@ -693,7 +677,7 @@ class LspFeature extends Feature {
   }
 
   void _handleDiagnostics(Map<String, dynamic> params) {
-    final uri = getDiagnosticsUri(params);
+    final uri = params['uri'] as String?;
     if (uri == null) return;
 
     final diags = parseDiagnostics(params);

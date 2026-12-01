@@ -120,10 +120,8 @@ class PopupRenderer {
         }
 
         // Build item content
-        final iconStr = item.icon != null ? '${item.icon} ' : '';
-        final labelStr = item.label;
         final detailStr = item.detail != null ? ' ${item.detail}' : '';
-        var content = '$iconStr$labelStr$detailStr';
+        var content = '${item.label}$detailStr';
 
         // Truncate if needed and pad to width
         if (content.length > contentWidth) {

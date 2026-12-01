@@ -3,6 +3,7 @@
 // Compares current implementations against hypothetical "no fast path"
 // versions to determine if the ASCII check pays for itself.
 
+import 'package:characters/characters.dart';
 import 'package:vid/file_buffer/file_buffer.dart';
 import 'package:vid/grapheme/unicode.dart';
 import 'package:vid/string_ext.dart';
@@ -10,7 +11,7 @@ import 'package:vid/string_ext.dart';
 // --- Hypothetical no-fast-path versions ---
 
 int renderLengthSlow(String s, int tabWidth) =>
-    s.ch.fold(0, (prev, curr) => prev + curr.charWidth(tabWidth));
+    s.characters.fold(0, (prev, curr) => prev + curr.charWidth(tabWidth));
 
 String visibleLineSlow(String s, int scrollOffset, int viewportWidth) {
   var col = 0;
@@ -18,7 +19,7 @@ String visibleLineSlow(String s, int scrollOffset, int viewportWidth) {
   var needSpace = false;
 
   if (scrollOffset > 0) {
-    for (final char in s.ch) {
+    for (final char in s.characters) {
       final w = char.charWidth();
       if (col + w > scrollOffset) {
         needSpace = (col < scrollOffset);
@@ -29,7 +30,7 @@ String visibleLineSlow(String s, int scrollOffset, int viewportWidth) {
     }
   }
 
-  final rest = s.ch.skip(skipCount + (needSpace ? 1 : 0));
+  final rest = s.characters.skip(skipCount + (needSpace ? 1 : 0));
   var total = needSpace ? 1 : 0;
   final taken = rest.takeWhile((char) {
     total += char.charWidth();

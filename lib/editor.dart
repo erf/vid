@@ -52,8 +52,6 @@ class Editor {
   /// Whether the current message is untimed (should clear on next input).
   var _messageUntimed = false;
 
-  String? logPath;
-  File? logFile;
   FeatureRegistry? featureRegistry;
 
   /// Convenience getter for the LSP feature.
@@ -222,9 +220,6 @@ class Editor {
   /// Get count of buffers with unsaved changes
   int get unsavedBufferCount => _bufferManager.unsavedCount;
 
-  /// Get list of buffer info for display
-  List<String> get bufferList => _bufferManager.list;
-
   void _initTerminal(String? path) {
     terminal.rawMode = true;
     terminal.flowControl = false;
@@ -377,11 +372,7 @@ class Editor {
       final hasAction = linesWithCodeActions.contains(diag.startLine);
       signs.add(
         diag.startLine,
-        GutterSign(
-          type: signType,
-          message: diag.message,
-          hasCodeAction: hasAction,
-        ),
+        GutterSign(type: signType, hasCodeAction: hasAction),
       );
     }
 
@@ -389,13 +380,7 @@ class Editor {
     for (final line in linesWithCodeActions) {
       // Only add if no diagnostic already covers this line
       if (!diagnostics.any((d) => d.startLine == line)) {
-        signs.add(
-          line,
-          GutterSign(
-            type: GutterSignType.codeAction,
-            message: 'Code action available',
-          ),
-        );
+        signs.add(line, GutterSign(type: GutterSignType.codeAction));
       }
     }
 
@@ -460,11 +445,6 @@ class Editor {
   }
 
   void input(String str) {
-    if (logPath != null) {
-      logFile ??= File(logPath!);
-      logFile?.writeAsStringSync(str, mode: FileMode.append);
-    }
-
     // Clear untimed messages (like diagnostics) from PREVIOUS input
     // This must happen before processing new input so messages shown
     // during this input cycle aren't immediately cleared.

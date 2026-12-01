@@ -31,21 +31,18 @@ extension FileBufferNav on FileBuffer {
 
   /// Find byte offset of line start - O(log n) lookup
   int lineStart(int offset) {
-    if (lines.isEmpty) return 0;
     int lineNum = lineNumber(offset);
     return lines[lineNum].start;
   }
 
   /// Find byte offset of line end (the \n character, or text.length) - O(log n)
   int lineEnd(int offset) {
-    if (lines.isEmpty) return text.length;
     int lineNum = lineNumber(offset);
     return lines[lineNum].end;
   }
 
   /// Get the text of the line containing offset (excluding \n) - O(log n)
   String lineText(int offset) {
-    if (lines.isEmpty) return '';
     int lineNum = lineNumber(offset);
     return lineTextAt(lineNum);
   }

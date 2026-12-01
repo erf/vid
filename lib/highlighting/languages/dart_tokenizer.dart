@@ -146,7 +146,6 @@ class DartTokenizer extends Tokenizer {
   }
 
   @override
-  @override
   Multiline? findMultiline(String text, int startByte) {
     // Look for unclosed /* or """ or ''' before startByte
     var pos = 0;
@@ -327,21 +326,20 @@ class DartTokenizer extends Tokenizer {
     String delim, {
     required bool raw,
   }) {
-    final start = raw ? pos : pos;
     final searchStart = pos + (raw ? 4 : 3);
     final endIdx = _findStringEnd(text, searchStart, delim, raw);
 
     if (endIdx == -1) {
       // Unclosed - goes to end of range
       return _TokenMatch(
-        Token(.string, start, endByte),
+        Token(.string, pos, endByte),
         endByte,
         Multiline(delim, isRaw: raw),
       );
     }
 
     final end = endIdx + 3;
-    return _TokenMatch(Token(.string, start, end), end, null);
+    return _TokenMatch(Token(.string, pos, end), end, null);
   }
 
   int _findMultilineEnd(String text, int pos, int endByte, Multiline state) {

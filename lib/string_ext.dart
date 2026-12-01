@@ -4,9 +4,6 @@ import 'package:termio/termio.dart';
 import 'grapheme/unicode.dart';
 
 extension StringExt on String {
-  /// Shorthand for characters (Characters(this))
-  Characters get ch => characters;
-
   /// A [RegExp] that matches this string literally, with all regex
   /// metacharacters escaped. Use for user-provided search strings.
   RegExp get literal => RegExp(RegExp.escape(this));

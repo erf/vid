@@ -109,13 +109,10 @@ class ShowLineDiagnostic extends Action {
 
     // Show the most severe diagnostic message
     final diag = lineDiags.first;
-    final prefix = switch (diag.severity) {
-      DiagnosticSeverity.error => 'Error',
-      DiagnosticSeverity.warning => 'Warning',
-      DiagnosticSeverity.information => 'Info',
-      DiagnosticSeverity.hint => 'Hint',
-    };
-    e.showMessage(.info('$prefix: ${diag.message}'), timed: false);
+    e.showMessage(
+      .info('${diag.severity.label}: ${diag.message}'),
+      timed: false,
+    );
   }
 }
 
@@ -160,18 +157,5 @@ class JumpForward extends Action {
     if (!e.jumpForward()) {
       e.showMessage(.info('No next location'));
     }
-  }
-}
-
-/// LSP-related utility actions.
-class LspActions {
-  /// Show LSP status.
-  static void showStatus(Editor e, FileBuffer f) {
-    final lsp = e.lsp;
-    if (lsp == null) {
-      e.showMessage(.info('LSP: not loaded'));
-      return;
-    }
-    lsp.showStatus(e);
   }
 }

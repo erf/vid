@@ -35,9 +35,6 @@ class Selection {
   /// Create a new selection with a different cursor position.
   Selection withCursor(int newCursor) => Selection(anchor, newCursor);
 
-  /// Create a new selection with a different anchor position.
-  Selection withAnchor(int newAnchor) => Selection(newAnchor, cursor);
-
   /// Create a collapsed selection at the cursor position.
   Selection collapse() => Selection.collapsed(cursor);
 

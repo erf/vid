@@ -23,17 +23,6 @@ class LspDiagnosticsCache {
   void clear() {
     _diagnostics.clear();
   }
-
-  /// Get first error diagnostic message for display (formatted as
-  /// `L<line>: <message>`), or null if none.
-  String? firstErrorMessage(String? uri) {
-    final diags = get(uri);
-    if (diags.isEmpty) return null;
-    final errors = diags.where((d) => d.severity == DiagnosticSeverity.error);
-    if (errors.isEmpty) return null;
-    final first = errors.first;
-    return 'L${first.startLine + 1}: ${first.message}';
-  }
 }
 
 /// Caches the semantic tokens displayed per file URI, plus pending-request

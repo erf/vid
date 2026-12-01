@@ -48,16 +48,6 @@ class LspServerConfig {
   /// Check if this server handles a given language ID.
   bool handlesLanguageId(String langId) =>
       languageIds.contains(langId.toLowerCase());
-
-  /// Check if the server executable is available on the system.
-  Future<bool> isAvailable() async {
-    try {
-      final result = await Process.run('which', [executable]);
-      return result.exitCode == 0;
-    } catch (_) {
-      return false;
-    }
-  }
 }
 
 /// Registry of available language server configurations.
@@ -75,7 +65,6 @@ class LspServerRegistry {
   LspServerRegistry._(this._config);
 
   /// Gets the singleton instance, initializing with defaults if needed.
-  /// For async initialization, call [initializeAsync] first.
   static LspServerRegistry get instance {
     _instance ??= LspServerRegistry._(LspConfigLoader.load());
     return _instance!;
@@ -83,21 +72,6 @@ class LspServerRegistry {
 
   /// Whether LSP support is enabled globally.
   static bool get enabled => instance._config.enabled;
-
-  /// Initializes the registry synchronously.
-  /// Call this at startup to load configuration.
-  static void initialize() {
-    _instance ??= LspServerRegistry._(LspConfigLoader.load());
-  }
-
-  /// Initializes the registry asynchronously.
-  /// Preferred for startup to avoid blocking.
-  static Future<void> initializeAsync() async {
-    if (_instance == null) {
-      final config = await LspConfigLoader.loadAsync();
-      _instance = LspServerRegistry._(config);
-    }
-  }
 
   /// Initializes the registry with a pre-loaded config.
   /// Used for parallel loading of configs.
@@ -156,19 +130,6 @@ class LspServerRegistry {
     }
 
     return known ?? 'plaintext';
-  }
-
-  /// Detect which server to use based on project files in a directory.
-  static LspServerConfig? detectForProject(String rootPath) {
-    final dir = Directory(rootPath);
-    if (!dir.existsSync()) return null;
-
-    for (final server in instance._servers.values) {
-      if (_hasProjectMarker(dir, rootPath, server.projectMarkers)) {
-        return server;
-      }
-    }
-    return null;
   }
 
   /// Get all servers that might be relevant for files in a directory.

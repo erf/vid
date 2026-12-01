@@ -23,9 +23,6 @@ class LspClient {
   /// Semantic token type legend from server capabilities.
   List<String> _semanticTokenTypes = [];
 
-  /// Semantic token modifier legend from server capabilities.
-  List<String> _semanticTokenModifiers = [];
-
   /// Whether the server supports `textDocument/semanticTokens/full/delta`.
   var _supportsSemanticTokensDelta = false;
 
@@ -51,24 +48,16 @@ class LspClient {
   /// Semantic token type legend for decoding responses.
   List<String> get semanticTokenTypes => _semanticTokenTypes;
 
-  /// Semantic token modifier legend for decoding responses.
-  List<String> get semanticTokenModifiers => _semanticTokenModifiers;
-
   /// Whether the server supports semantic token delta requests.
   bool get supportsSemanticTokensDelta => _supportsSemanticTokensDelta;
 
   /// Whether the server supports incremental text document sync.
   bool get supportsIncrementalSync => _supportsIncrementalSync;
 
-  /// Start the LSP server process and initialize the connection.
-  ///
-  /// If [config] is provided, uses that server configuration.
-  /// Otherwise, attempts to detect the appropriate server for the project.
-  Future<bool> start(String rootPath, {LspServerConfig? config}) async {
-    _serverConfig = config ?? LspServerRegistry.detectForProject(rootPath);
-
-    // Don't start LSP if no matching server config for this project
-    if (_serverConfig == null) return false;
+  /// Start the LSP server process for [config] and initialize the
+  /// connection.
+  Future<bool> start(String rootPath, {required LspServerConfig config}) async {
+    _serverConfig = config;
 
     try {
       _process = await Process.start(
@@ -106,7 +95,7 @@ class LspClient {
     }
   }
 
-  /// Extract semantic token type/modifier legends from initialize response.
+  /// Extract the semantic token type legend from the initialize response.
   void _extractSemanticTokenLegend(Map<String, dynamic> result) {
     try {
       final capabilities = result['result']?['capabilities'];
@@ -124,11 +113,6 @@ class LspClient {
       final types = legend['tokenTypes'];
       if (types is List) {
         _semanticTokenTypes = types.cast<String>();
-      }
-
-      final modifiers = legend['tokenModifiers'];
-      if (modifiers is List) {
-        _semanticTokenModifiers = modifiers.cast<String>();
       }
     } catch (_) {
       // Ignore parsing errors

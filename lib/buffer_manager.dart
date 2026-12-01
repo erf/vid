@@ -163,14 +163,4 @@ class BufferManager {
 
   /// Get count of buffers with unsaved changes
   int get unsavedCount => _buffers.where((b) => b.modified).length;
-
-  /// Get list of buffer info for display
-  List<String> get list => _buffers.asMap().entries.map((e) {
-    final idx = e.key;
-    final buf = e.value;
-    final current = idx == _currentIndex ? '%' : ' ';
-    final modified = buf.modified ? '+' : ' ';
-    final name = buf.relativePath ?? '[No Name]';
-    return '${idx + 1}$current$modified "$name"';
-  }).toList();
 }

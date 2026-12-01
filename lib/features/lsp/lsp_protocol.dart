@@ -1,7 +1,6 @@
 import '../../highlighting/token.dart';
 
 import 'lsp_client.dart';
-import 'lsp_server_config.dart';
 
 /// High-level LSP protocol operations built on LspClient.
 class LspProtocol {
@@ -580,13 +579,17 @@ String fileUri(String path) => Uri.file(path).toString();
 
 /// Diagnostic severity levels from LSP.
 enum DiagnosticSeverity {
-  error(1),
-  warning(2),
-  information(3),
-  hint(4);
+  error(1, 'Error'),
+  warning(2, 'Warning'),
+  information(3, 'Info'),
+  hint(4, 'Hint');
 
   final int value;
-  const DiagnosticSeverity(this.value);
+
+  /// Display label ('Error', 'Warning', ...); first letter is the short form.
+  final String label;
+
+  const DiagnosticSeverity(this.value, this.label);
 
   static DiagnosticSeverity fromValue(int? value) => DiagnosticSeverity.values
       .firstWhere((s) => s.value == value, orElse: () => .error);
@@ -630,15 +633,6 @@ class LspDiagnostic {
       source: json['source'] as String?,
     );
   }
-
-  String get severityString {
-    return switch (severity) {
-      DiagnosticSeverity.error => 'error',
-      DiagnosticSeverity.warning => 'warning',
-      DiagnosticSeverity.information => 'info',
-      DiagnosticSeverity.hint => 'hint',
-    };
-  }
 }
 
 /// Parse diagnostics from a textDocument/publishDiagnostics notification.
@@ -674,15 +668,6 @@ List<int> applySemanticTokenEdits(List<int> previous, List<dynamic> edits) {
   return data;
 }
 
-String? getDiagnosticsUri(Map<String, dynamic> params) {
-  return params['uri'] as String?;
-}
-
-/// Detect language ID from file extension.
-/// Delegates to [LspServerRegistry.languageIdFromPath].
-String languageIdFromPath(String path) =>
-    LspServerRegistry.languageIdFromPath(path);
-
 /// A semantic token from LSP with absolute position.
 class SemanticToken {
   /// 0-based line number.
@@ -713,46 +698,6 @@ class SemanticToken {
       'SemanticToken($type, L$line:$character, len=$length, mod=$modifiers)';
 }
 
-/// Completion item kind from LSP spec.
-enum CompletionItemKind {
-  text(1),
-  method(2),
-  function_(3),
-  constructor(4),
-  field(5),
-  variable(6),
-  class_(7),
-  interface(8),
-  module(9),
-  property(10),
-  unit(11),
-  value_(12),
-  enum_(13),
-  keyword(14),
-  snippet(15),
-  color(16),
-  file(17),
-  reference(18),
-  folder(19),
-  enumMember(20),
-  constant(21),
-  struct(22),
-  event(23),
-  operator_(24),
-  typeParameter(25);
-
-  final int code;
-  const CompletionItemKind(this.code);
-
-  static CompletionItemKind? fromValue(int? value) {
-    if (value == null) return null;
-    return CompletionItemKind.values.cast<CompletionItemKind?>().firstWhere(
-      (k) => k?.code == value,
-      orElse: () => null,
-    );
-  }
-}
-
 /// A completion item from LSP.
 class LspCompletionItem {
   /// The label shown in the completion list.
@@ -764,32 +709,13 @@ class LspCompletionItem {
   /// The text to insert (defaults to label if not set).
   final String? insertText;
 
-  /// The kind of completion item.
-  final CompletionItemKind? kind;
-
-  /// Sort text used for ordering items.
-  final String? sortText;
-
-  /// Filter text used for filtering items.
-  final String? filterText;
-
-  LspCompletionItem({
-    required this.label,
-    this.detail,
-    this.insertText,
-    this.kind,
-    this.sortText,
-    this.filterText,
-  });
+  LspCompletionItem({required this.label, this.detail, this.insertText});
 
   factory LspCompletionItem.fromJson(Map<String, dynamic> json) {
     return LspCompletionItem(
       label: json['label'] as String,
       detail: json['detail'] as String?,
       insertText: json['insertText'] as String?,
-      kind: CompletionItemKind.fromValue(json['kind'] as int?),
-      sortText: json['sortText'] as String?,
-      filterText: json['filterText'] as String?,
     );
   }
 }
@@ -859,13 +785,6 @@ class WorkspaceEdit {
 
   const WorkspaceEdit({required this.changes});
 
-  /// Total number of edits across all files.
-  int get totalEdits =>
-      changes.values.fold(0, (sum, edits) => sum + edits.length);
-
-  /// Number of files affected.
-  int get fileCount => changes.length;
-
   /// Whether this edit is empty (no changes).
   bool get isEmpty => changes.isEmpty;
 
@@ -923,16 +842,12 @@ class LspCodeAction {
   /// Command to execute (alternative to edit).
   final LspCommand? command;
 
-  /// Original data for lazy resolution.
-  final Map<String, dynamic>? data;
-
   const LspCodeAction({
     required this.title,
     this.kind,
     this.isPreferred = false,
     this.edit,
     this.command,
-    this.data,
   });
 
   factory LspCodeAction.fromJson(Map<String, dynamic> json) {
@@ -965,35 +880,19 @@ class LspCodeAction {
       isPreferred: json['isPreferred'] as bool? ?? false,
       edit: edit,
       command: command,
-      data: json['data'] as Map<String, dynamic>?,
     );
   }
-
-  /// Whether this is a quick fix action.
-  bool get isQuickFix => kind?.startsWith('quickfix') ?? false;
-
-  /// Whether this is a refactor action.
-  bool get isRefactor => kind?.startsWith('refactor') ?? false;
-
-  /// Whether this is a source action (organize imports, etc.).
-  bool get isSource => kind?.startsWith('source') ?? false;
 }
 
 /// A command to execute on the server.
 class LspCommand {
-  final String title;
   final String command;
   final List<dynamic>? arguments;
 
-  const LspCommand({
-    required this.title,
-    required this.command,
-    this.arguments,
-  });
+  const LspCommand({required this.command, this.arguments});
 
   factory LspCommand.fromJson(Map<String, dynamic> json) {
     return LspCommand(
-      title: json['title'] as String? ?? '',
       command: json['command'] as String,
       arguments: json['arguments'] as List<dynamic>?,
     );
@@ -1068,36 +967,6 @@ enum SymbolKind {
     SymbolKind.event => '◆',
     SymbolKind.operator_ => '▪',
     SymbolKind.typeParameter => '○',
-  };
-
-  /// Short label for this symbol kind.
-  String get label => switch (this) {
-    SymbolKind.file => 'file',
-    SymbolKind.module => 'module',
-    SymbolKind.namespace => 'namespace',
-    SymbolKind.package => 'package',
-    SymbolKind.class_ => 'class',
-    SymbolKind.method => 'method',
-    SymbolKind.property => 'property',
-    SymbolKind.field => 'field',
-    SymbolKind.constructor => 'constructor',
-    SymbolKind.enum_ => 'enum',
-    SymbolKind.interface => 'interface',
-    SymbolKind.function_ => 'function',
-    SymbolKind.variable => 'variable',
-    SymbolKind.constant => 'constant',
-    SymbolKind.string => 'string',
-    SymbolKind.number => 'number',
-    SymbolKind.boolean => 'boolean',
-    SymbolKind.array => 'array',
-    SymbolKind.object => 'object',
-    SymbolKind.key => 'key',
-    SymbolKind.null_ => 'null',
-    SymbolKind.enumMember => 'enumMember',
-    SymbolKind.struct => 'struct',
-    SymbolKind.event => 'event',
-    SymbolKind.operator_ => 'operator',
-    SymbolKind.typeParameter => 'typeParam',
   };
 }
 

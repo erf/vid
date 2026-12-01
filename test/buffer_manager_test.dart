@@ -125,16 +125,6 @@ void main() {
     expect(m.unsavedCount, 1);
   });
 
-  test('list marks current and modified buffers', () {
-    m.add(FileBuffer(text: 'b\n', absolutePath: '/tmp/b.txt'));
-    m.buffers[1].text = 'changed\n';
-    m.buffers[1].pushUndo(UndoGroup([]), 100); // make modified
-    final list = m.list;
-    expect(list[0], startsWith('1% '));
-    expect(list[1], startsWith('2 +'));
-    expect(list[1], contains('b.txt'));
-  });
-
   group('load', () {
     late Directory tmp;
 

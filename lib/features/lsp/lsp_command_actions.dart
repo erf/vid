@@ -5,6 +5,7 @@ import '../../line_edit/line_edit_base.dart';
 import 'diagnostics_popup.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
+import 'lsp_server_config.dart';
 import 'rename_popup.dart';
 import 'symbols_popup.dart';
 
@@ -204,7 +205,7 @@ bool shouldFormatOnSave(Editor e, FileBuffer f) {
   final langs = e.config.formatOnSaveLanguages;
   if (langs.isEmpty) return true; // empty = format all languages
 
-  final languageId = languageIdFromPath(path);
+  final languageId = LspServerRegistry.languageIdFromPath(path);
   return langs.contains(languageId);
 }
 
