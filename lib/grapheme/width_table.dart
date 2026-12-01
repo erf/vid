@@ -11,6 +11,9 @@
 // 2-stage lookup of terminal cell width per code point.
 // width = widthStage2[widthStage1[cp >> 8] + (cp & 0xFF)]
 
+// Keep the hand-packed tables as generated.
+// dart format off
+
 const widthStage1 = [
   0, 256, 256, 512, 768, 1024, 1280, 1536, 1792, 2048, 2304, 2560, 2816, 3072, 3328, 3584,
   3840, 4096, 256, 4352, 256, 256, 256, 4608, 4864, 5120, 5376, 5632, 5888, 6144, 256, 256,

@@ -118,6 +118,9 @@ Future<void> main() async {
 //
 // 2-stage lookup of terminal cell width per code point.
 // width = widthStage2[widthStage1[cp >> 8] + (cp & 0xFF)]
+
+// Keep the hand-packed tables as generated.
+// dart format off
 ''');
   out.writeln('const widthStage1 = [');
   _writeInts(out, stage1);
