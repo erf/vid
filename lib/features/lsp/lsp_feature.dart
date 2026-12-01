@@ -6,6 +6,7 @@ import '../../file_buffer/file_buffer.dart';
 import '../../message.dart';
 import 'lsp_caches.dart';
 import 'lsp_client.dart';
+import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 import 'lsp_server_config.dart';
 
@@ -154,14 +155,14 @@ class LspFeature extends Feature {
 
   @override
   void onQuit() {
-    _stopAllLspServers();
+    _stopAllLspServers(immediate: true);
   }
 
   @override
   void onFileOpen(FileBuffer file) {
     if (file.absolutePath == null) return;
 
-    final uri = _fileUri(file.absolutePath!);
+    final uri = fileUri(file.absolutePath!);
     if (_documents.isOpen(uri)) return;
 
     final ext = file.absolutePath!.split('.').last;
@@ -207,7 +208,7 @@ class LspFeature extends Feature {
   void onBufferClose(FileBuffer file) {
     if (file.absolutePath == null) return;
 
-    final uri = _fileUri(file.absolutePath!);
+    final uri = fileUri(file.absolutePath!);
     final serverKey = _documents.serverFor(uri);
     if (serverKey == null) return;
 
@@ -220,6 +221,16 @@ class LspFeature extends Feature {
   }
 
   @override
+  void onFileSave(FileBuffer file) {
+    final path = file.absolutePath;
+    if (path == null) return;
+    final uri = fileUri(path);
+    final serverKey = _documents.serverFor(uri);
+    if (serverKey == null) return;
+    _protocols[serverKey]?.didSave(uri);
+  }
+
+  @override
   void onTextChange(
     FileBuffer file,
     int start,
@@ -229,7 +240,7 @@ class LspFeature extends Feature {
   ) {
     if (file.absolutePath == null) return;
 
-    final uri = _fileUri(file.absolutePath!);
+    final uri = fileUri(file.absolutePath!);
 
     // Ensure document is open
     if (!_documents.isOpen(uri)) {
@@ -321,7 +332,7 @@ class LspFeature extends Feature {
       return;
     }
 
-    final uri = _fileUri(file.absolutePath!);
+    final uri = fileUri(file.absolutePath!);
 
     // Calculate line and character from cursor offset
     final line = file.lineNumber(file.cursor);
@@ -341,18 +352,17 @@ class LspFeature extends Feature {
       final loc = locations.first;
       final targetPath = loc.filePath;
 
-      // Check if it's the same file
-      if (targetPath == file.absolutePath) {
-        _jumpToLocation(file, loc.line, loc.character);
-        file.centerViewport(editor.terminal);
-        editor.requestDraw();
-      } else {
-        editor.loadFile(targetPath);
-        final targetFile = editor.file;
-        _jumpToLocation(targetFile, loc.line, loc.character);
-        targetFile.centerViewport(editor.terminal);
-        editor.requestDraw();
+      if (targetPath != file.absolutePath) {
+        final result = editor.loadFile(targetPath);
+        if (result.hasError) {
+          editor.showMessage(Message.error(result.error!));
+          return;
+        }
       }
+      final targetFile = editor.file;
+      _jumpToLocation(targetFile, loc.line, loc.character);
+      targetFile.centerViewport(editor.terminal);
+      editor.requestDraw();
     } catch (e) {
       editor.showMessage(Message.error('LSP error: $e'));
     }
@@ -371,7 +381,7 @@ class LspFeature extends Feature {
       return;
     }
 
-    final uri = _fileUri(file.absolutePath!);
+    final uri = fileUri(file.absolutePath!);
 
     final line = file.lineNumber(file.cursor);
     final lineStart = file.lineOffset(line);
@@ -412,7 +422,7 @@ class LspFeature extends Feature {
       return [];
     }
 
-    final uri = _fileUri(file.absolutePath!);
+    final uri = fileUri(file.absolutePath!);
 
     final line = file.lineNumber(file.cursor);
     final lineStart = file.lineOffset(line);
@@ -447,7 +457,7 @@ class LspFeature extends Feature {
       return [];
     }
 
-    final uri = _fileUri(file.absolutePath!);
+    final uri = fileUri(file.absolutePath!);
 
     try {
       final symbols = await protocol.documentSymbol(uri);
@@ -493,18 +503,14 @@ class LspFeature extends Feature {
   Future<void> restart(Editor editor) async {
     editor.showMessage(Message.info('Restarting LSP servers...'));
 
-    _stopAllLspServers();
+    await _stopAllLspServers();
     _documents.clear();
     _diagnosticsCache.clear();
     _codeActionsCache.cancelAllTimers();
     _semanticTokensCache.clearAll();
 
+    // Starts servers and re-opens all buffers.
     await _startLspServers();
-
-    // Re-open all buffers
-    for (final buffer in editor.buffers) {
-      onFileOpen(buffer);
-    }
 
     final count = _clients.length;
     if (count > 0) {
@@ -597,7 +603,7 @@ class LspFeature extends Feature {
       return _clients[serverKey]!.isConnected;
     }
 
-    final client = LspClient();
+    final client = LspClient()..requestHandler = _handleServerRequest;
     final protocol = LspProtocol(client);
 
     _clients[serverKey] = client;
@@ -622,22 +628,45 @@ class LspFeature extends Feature {
     return success;
   }
 
+  /// Handle server→client requests (currently `workspace/applyEdit`, used
+  /// by servers that apply code action / command results themselves).
+  Object? _handleServerRequest(String method, Map<String, dynamic>? params) {
+    if (method != 'workspace/applyEdit') return null;
+    final edit = params?['edit'];
+    if (edit is! Map<String, dynamic>) return {'applied': false};
+    final result = applyWorkspaceEdit(editor, WorkspaceEdit.fromJson(edit));
+    if (!result.success) {
+      editor.showMessage(Message.error(result.error!));
+    }
+    editor.requestDraw();
+    return {'applied': result.success, 'failureReason': ?result.error};
+  }
+
   /// Get a unique key for a server config.
   String _serverKeyForConfig(LspServerConfig config) {
     return config.executable;
   }
 
-  void _stopAllLspServers() {
+  /// Stop all servers. With [immediate], kill them synchronously (used on
+  /// quit, where the process exits right after); otherwise shut them down
+  /// gracefully and wait.
+  Future<void> _stopAllLspServers({bool immediate = false}) async {
     for (final sub in _notificationSubs.values) {
       sub.cancel();
     }
     _notificationSubs.clear();
 
-    for (final client in _clients.values) {
-      client.stop();
-    }
+    final clients = _clients.values.toList();
     _clients.clear();
     _protocols.clear();
+
+    if (immediate) {
+      for (final client in clients) {
+        client.terminate();
+      }
+    } else {
+      await Future.wait(clients.map((c) => c.dispose()));
+    }
   }
 
   void _handleNotification(String serverKey, LspNotification notification) {
@@ -682,7 +711,7 @@ class LspFeature extends Feature {
   bool _isCurrentFile(String uri) {
     final path = editor.file.absolutePath;
     if (path == null) return false;
-    if (uri == 'file://$path') return true;
+    if (uri == fileUri(path)) return true;
     try {
       return Uri.parse(uri).toFilePath() == path;
     } catch (_) {
@@ -761,6 +790,4 @@ class LspFeature extends Feature {
     }
     editor.requestDraw();
   }
-
-  String _fileUri(String path) => Uri.file(path).toString();
 }

@@ -187,7 +187,8 @@ class Config {
       syntaxHighlighting: _parseBool(map['syntaxHighlighting']),
       semanticHighlighting: _parseBool(map['semanticHighlighting']),
       syntaxTheme: _parseEnum(map['syntaxTheme'], ThemeType.values),
-      themeExplicitlySet: map['syntaxTheme'] != null,
+      themeExplicitlySet:
+          _parseEnum(map['syntaxTheme'], ThemeType.values) != null,
       preferredLightTheme: _parseEnum(
         map['preferredLightTheme'],
         ThemeType.values,
@@ -226,11 +227,15 @@ class Config {
     return null;
   }
 
+  /// Parse an enum by name, ignoring case and separators, so both
+  /// `rosePineDawn` and the display form `rosepine-dawn` are accepted.
   static T? _parseEnum<T extends Enum>(dynamic value, List<T> values) {
-    if (value is String) {
-      for (final v in values) {
-        if (v.name.toLowerCase() == value.toLowerCase()) return v;
-      }
+    if (value is! String) return null;
+    String normalize(String s) =>
+        s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final key = normalize(value);
+    for (final v in values) {
+      if (normalize(v.name) == key) return v;
     }
     return null;
   }

@@ -138,14 +138,14 @@ const motionCommands = <String, Command>{
   'gE': MotionCommand(Motion(.wordCapEndPrev, inclusive: true)),
   '#': MotionCommand(Motion(.sameWordPrev)),
   '*': MotionCommand(Motion(.sameWordNext)),
-  '^': MotionCommand(Motion(.firstNonBlank, linewise: true)),
+  '^': MotionCommand(Motion(.firstNonBlank)),
   '\$': MotionCommand(Motion(.lineEnd, inclusive: true)),
   'gg': MotionCommand(Motion(.fileStart, linewise: true)),
   'G': MotionCommand(Motion(.fileEnd, linewise: true)),
   'f': MotionCommand(Motion(.findNextChar, inclusive: true)),
-  'F': MotionCommand(Motion(.findPrevChar, inclusive: true)),
+  'F': MotionCommand(Motion(.findPrevChar)),
   't': MotionCommand(Motion(.findTillNextChar, inclusive: true)),
-  'T': MotionCommand(Motion(.findTillPrevChar, inclusive: true)),
+  'T': MotionCommand(Motion(.findTillPrevChar)),
   '{': MotionCommand(Motion(.paragraphPrev)),
   '}': MotionCommand(Motion(.paragraphNext)),
   '(': MotionCommand(Motion(.sentencePrev)),
@@ -295,14 +295,12 @@ const lineEditSearchBindings = <String, Command>{
   Keys.backspace: ActionCommand(.lineEditBackspace),
   Keys.newline: ActionCommand(.lineEditExecuteSearch),
 };
-const lineEditSearchFallback = InputCommand(LineEditInputActions.input);
 
 const lineEditSearchBackwardBindings = <String, Command>{
   Keys.escape: ModeCommand(.normal),
   Keys.backspace: ActionCommand(.lineEditBackspace),
   Keys.newline: ActionCommand(.lineEditExecuteSearchBackward),
 };
-const lineEditSearchBackwardFallback = InputCommand(LineEditInputActions.input);
 
 const popupBindings = <String, Command>{
   Keys.escape: ActionCommand(.popupCancel),
@@ -399,11 +397,11 @@ final keyBindings = <Mode, ModeBindings<Command>>{
   ),
   .search: ModeBindings(
     lineEditSearchBindings,
-    fallback: lineEditSearchFallback,
+    fallback: lineEditInputFallback,
   ),
   .searchBackward: ModeBindings(
     lineEditSearchBackwardBindings,
-    fallback: lineEditSearchBackwardFallback,
+    fallback: lineEditInputFallback,
   ),
   .popup: ModeBindings(popupBindings, fallback: popupFallback),
   .visual: ModeBindings({

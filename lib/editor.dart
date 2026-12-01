@@ -318,6 +318,10 @@ class Editor {
   void draw() {
     _drawScheduled = false;
 
+    // Keep popup scrolling in sync with the rows actually drawn (the
+    // terminal may have been resized).
+    popup = popup?.withVisibleRows(renderer.popupRenderer.visibleRows(popup!));
+
     // Get diagnostic count and semantic tokens for current file from LSP
     var diagnosticCount = 0;
     List<SemanticToken>? semanticTokens;
@@ -326,7 +330,7 @@ class Editor {
     if (lspFeature != null &&
         lspFeature.isConnected &&
         file.absolutePath != null) {
-      final uri = 'file://${file.absolutePath}';
+      final uri = fileUri(file.absolutePath!);
       final diagnostics = lspFeature.getDiagnostics(uri);
       final linesWithCodeActions = lspFeature.getLinesWithCodeActions(uri);
       diagnosticCount = diagnostics.length;
@@ -401,7 +405,9 @@ class Editor {
   /// Show a popup menu.
   void showPopup<T>(PopupState<T> popupState) {
     _popupPreviousMode = file.mode;
-    popup = popupState;
+    popup = popupState.withVisibleRows(
+      renderer.popupRenderer.visibleRows(popupState),
+    );
     file.setMode(this, .popup);
     requestDraw();
   }
@@ -629,12 +635,14 @@ class Editor {
       for (var i = 0; i < count; i++) {
         end = motion.fn(this, file, end);
       }
-      if (motion.inclusive && end < file.text.length) {
-        if (linewise || file.text[end] != '\n') {
-          end = file.nextGrapheme(end);
+      var range = Range(start, end).norm;
+      // Inclusive motions include the character at the far end of the range,
+      // whichever direction the motion moved.
+      if (motion.inclusive && range.end < file.text.length) {
+        if (linewise || file.text[range.end] != '\n') {
+          range = Range(range.start, file.nextGrapheme(range.end));
         }
       }
-      var range = Range(start, end).norm;
       if (linewise) {
         range = _expandToFullLines(range);
       }

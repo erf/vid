@@ -467,4 +467,46 @@ void main() {
       expect(sels[1].cursor, 6);
     });
   });
+
+  group('final newline protection', () {
+    test('dd then undo on single-line buffer restores text', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\n';
+      f.cursor = 0;
+      e.input('dd');
+      e.input('u');
+      expect(f.text, 'abc\n');
+    });
+
+    test('dG then undo restores text', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\ndef\n';
+      f.cursor = 0;
+      e.input('dG');
+      e.input('u');
+      expect(f.text, 'abc\ndef\n');
+    });
+
+    test('deleting the final newline is a no-op without undo entry', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\n';
+      f.cursor = 3;
+      f.deleteAt(3, config: e.config);
+      expect(f.text, 'abc\n');
+      expect(f.undoList, isEmpty);
+      expect(f.modified, false);
+    });
+  });
 }

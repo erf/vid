@@ -114,4 +114,30 @@ void main() {
     e.input('n');
     expect(f.cursor, 16); // Third 'aaa'
   });
+
+  test('dF deletes back to and including the char (exclusive of cursor)', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'abxcdef\n';
+    f.cursor = 5;
+    f.edit.findStr = 'x';
+    e.input('dF');
+    expect(f.text, 'abef\n');
+  });
+
+  test('dT deletes back to after the char', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'abxcdef\n';
+    f.cursor = 5;
+    f.edit.findStr = 'x';
+    e.input('dT');
+    expect(f.text, 'abxef\n');
+  });
 }

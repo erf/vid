@@ -1191,4 +1191,68 @@ void main() {
       expect(f.text, 'aa bb cc\naa bb\n');
     });
   });
+
+  test('r on empty line does not join lines', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'a\n\nb\n';
+    f.cursor = 2;
+    e.input('rx');
+    expect(f.text, 'a\n\nb\n');
+  });
+
+  test('ctrl-a respects count', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'x 5\n';
+    f.cursor = 0;
+    e.input('3\x01');
+    expect(f.text, 'x 8\n');
+  });
+
+  test('ctrl-a on huge number does not throw', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'x 99999999999999999999\n';
+    f.cursor = 0;
+    e.input('\x01');
+    expect(f.text, 'x 99999999999999999999\n');
+  });
+
+  test('paste of emoji puts cursor on emoji start', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'x\n';
+    f.cursor = 0;
+    e.input('a😀\x1b');
+    e.input('yl');
+    e.input('p');
+    expect(f.text, 'x😀😀\n');
+    expect(f.cursor, 3);
+  });
+
+  test('command-line backspace removes a whole grapheme', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'x\n';
+    f.cursor = 0;
+    e.input(':ab👍🏽');
+    e.input('\x7f');
+    expect(f.input.lineEdit, 'ab');
+  });
 }

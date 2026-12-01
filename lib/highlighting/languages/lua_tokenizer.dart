@@ -91,59 +91,63 @@ class LuaTokenizer extends Tokenizer {
 
   @override
   Multiline? findMultiline(String text, int startByte) {
-    // Search backwards for unclosed [[ or --[[
-    // This is a simplified heuristic - scan from beginning to startByte
-
+    // Scan code from the start, skipping short strings and line comments,
+    // and report an unclosed long comment/string that spans startByte.
     var pos = 0;
-    Multiline? state;
-
     while (pos < startByte && pos < text.length) {
-      // Check for long comment --[[ or --[=[
-      // (Check comments first since they start with -- before the bracket)
-      if (matchesAt(text, pos, '--[')) {
+      final c = text.codeUnitAt(pos);
+
+      // Comments: long --[[ ... ]] / --[=[ ... ]=], or line -- ...
+      if (matchesAt(text, pos, '--')) {
         final level = _matchLongBracketOpen(text, pos + 2);
         if (level != null) {
           final delimiter = _longBracketClose(level);
           final closePos = text.indexOf(delimiter, pos + 2 + level.length);
           if (closePos == -1 || closePos >= startByte) {
-            // Use isRaw=true to indicate block comment (Lua-specific convention)
-            state = Multiline(delimiter, isRaw: true);
-          } else {
-            pos = closePos + delimiter.length;
-            state = null;
-            continue;
+            // isRaw=true marks a block comment (Lua-specific convention)
+            return Multiline(delimiter, isRaw: true);
           }
+          pos = closePos + delimiter.length;
+          continue;
         }
+        final lineEnd = text.indexOf('\n', pos);
+        if (lineEnd == -1) return null;
+        pos = lineEnd + 1;
+        continue;
       }
 
-      // Check for long bracket string start [[ or [=[ etc.
-      // (Only if not preceded by --)
-      if (text.codeUnitAt(pos) == 0x5B && !_isPrecededByDoubleDash(text, pos)) {
+      // Short strings '...' / "..." (single line, backslash escapes)
+      if (c == 0x22 || c == 0x27) {
+        pos++;
+        while (pos < text.length) {
+          final d = text.codeUnitAt(pos);
+          if (d == 0x5C) {
+            pos += 2;
+            continue;
+          }
+          pos++;
+          if (d == c || d == 0x0A) break;
+        }
+        continue;
+      }
+
+      // Long strings [[ ... ]] / [=[ ... ]=]
+      if (c == 0x5B) {
         final level = _matchLongBracketOpen(text, pos);
         if (level != null) {
           final delimiter = _longBracketClose(level);
           final closePos = text.indexOf(delimiter, pos + level.length);
           if (closePos == -1 || closePos >= startByte) {
-            state = Multiline(delimiter);
-          } else {
-            pos = closePos + delimiter.length;
-            state = null;
-            continue;
+            return Multiline(delimiter);
           }
+          pos = closePos + delimiter.length;
+          continue;
         }
       }
 
       pos++;
     }
-
-    return state;
-  }
-
-  /// Check if position is preceded by --
-  bool _isPrecededByDoubleDash(String text, int pos) {
-    return pos >= 2 &&
-        text.codeUnitAt(pos - 1) == 0x2D &&
-        text.codeUnitAt(pos - 2) == 0x2D;
+    return null;
   }
 
   _MatchResult? _matchToken(String text, int pos, int endByte) {

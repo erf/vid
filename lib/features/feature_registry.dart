@@ -44,6 +44,12 @@ class FeatureRegistry {
     }
   }
 
+  void notifyFileSave(FileBuffer file) {
+    for (final feature in _features) {
+      feature.onFileSave(file);
+    }
+  }
+
   void notifyTextChange(
     FileBuffer file,
     int start,

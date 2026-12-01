@@ -17,6 +17,9 @@ abstract class Feature {
 
   void onBufferClose(FileBuffer file) {}
 
+  /// Called after a buffer was written to disk.
+  void onFileSave(FileBuffer file) {}
+
   /// Called when text changes in a buffer.
   /// [start] and [end] are byte offsets in the old text.
   /// [newText] is the replacement text.

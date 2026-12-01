@@ -142,7 +142,13 @@ class BashTokenizer extends Tokenizer {
   );
   static final _number = RegExp(r'\b(?:0x[0-9a-fA-F]+|0[0-7]*|[0-9]+)\b');
   static final _identifier = RegExp(r'[a-zA-Z_][a-zA-Z0-9_]*');
-  static final _hereDocStart = RegExp(r"<<-?\s*'?(\w+)'?");
+
+  /// `<<WORD`, `<<-WORD`, `<<'WORD'`, `<<"WORD"`. Excludes here-strings
+  /// (`<<<`) and arithmetic shifts like `1<<2` (delimiter must start with a
+  /// letter or underscore and not follow a digit).
+  static final _hereDocStart = RegExp(
+    r"""(?<![<\d])<<(?!<)-?\s*(['"]?)([A-Za-z_]\w*)\1""",
+  );
 
   @override
   List<Token> tokenize(String text, int start, int end) {
@@ -322,9 +328,9 @@ class BashTokenizer extends Tokenizer {
 
       // Check for here-doc start on this line
       final lineText = text.substring(pos, lineEnd);
-      final match = _hereDocStart.firstMatch(lineText);
-      if (match != null && !insideHereDoc) {
-        currentDelimiter = match.group(1);
+      final delimiter = insideHereDoc ? null : _hereDocDelimiter(lineText);
+      if (delimiter != null) {
+        currentDelimiter = delimiter;
         insideHereDoc = true;
         pos = lineEnd + 1;
         continue;
@@ -346,6 +352,35 @@ class BashTokenizer extends Tokenizer {
       return Multiline(currentDelimiter);
     }
 
+    return null;
+  }
+
+  /// Here-doc delimiter started on [line], ignoring `<<` inside quotes or
+  /// after a comment `#`.
+  String? _hereDocDelimiter(String line) {
+    String? quote;
+    for (var i = 0; i < line.length; i++) {
+      final c = line[i];
+      if (quote != null) {
+        if (c == '\\' && quote == '"') {
+          i++;
+        } else if (c == quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (c == '\\') {
+        i++;
+      } else if (c == '"' || c == "'") {
+        quote = c;
+      } else if (c == '#' &&
+          (i == 0 || line[i - 1] == ' ' || line[i - 1] == '\t')) {
+        return null; // rest of line is a comment
+      } else if (c == '<') {
+        final match = _hereDocStart.matchAsPrefix(line, i);
+        if (match != null) return match.group(2);
+      }
+    }
     return null;
   }
 }

@@ -5,6 +5,7 @@ import '../selection.dart';
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../line_info.dart';
+import '../string_ext.dart';
 import 'action_base.dart';
 
 enum VisualEscape {
@@ -90,9 +91,7 @@ class SelectWordUnderCursor extends Action {
 
     // Create selection from word range
     // anchor at start, cursor at end-1 (last char of word)
-    final newCursor = wordRange.end > wordRange.start
-        ? wordRange.end - 1
-        : wordRange.start;
+    final newCursor = f.text.lastGraphemeIn(wordRange.start, wordRange.end);
     f.selections[0] = Selection(wordRange.start, newCursor);
     f.setMode(e, .visual);
   }
@@ -114,12 +113,12 @@ class SelectAllMatchesOfSelection extends Action {
       if (wordRange.start == wordRange.end) return; // Empty word
       sel = Selection(
         wordRange.start,
-        wordRange.end > wordRange.start ? wordRange.end - 1 : wordRange.start,
+        f.text.lastGraphemeIn(wordRange.start, wordRange.end),
       );
     }
 
     // Get the selected text
-    final selectedText = f.text.substring(sel.start, sel.end + 1);
+    final selectedText = f.text.substring(sel.start, f.nextGrapheme(sel.end));
     if (selectedText.isEmpty) return;
 
     // Find all matches using literal string (escaped for regex)
@@ -145,13 +144,17 @@ class SelectNextMatch extends Action {
     final sel = f.selections.first;
 
     // Get the selected text
-    final selectedText = f.text.substring(sel.start, sel.end + 1);
+    final selectedText = f.text.substring(sel.start, f.nextGrapheme(sel.end));
     if (selectedText.isEmpty) return;
 
     final pattern = RegExp(RegExp.escape(selectedText));
 
     // Search after current selection first
-    Selection? newSel = _findNextMatch(f.text, pattern, sel.end + 1);
+    Selection? newSel = _findNextMatch(
+      f.text,
+      pattern,
+      f.nextGrapheme(sel.end),
+    );
 
     // Wrap around: search from beginning if not found
     newSel ??= _findNextMatch(f.text, pattern, 0, sel.start);
@@ -185,8 +188,7 @@ class SelectNextMatch extends Action {
     // If until is specified, only accept matches that start before it
     if (until != null && matchStart >= until) return null;
 
-    final cursor = matchEnd > matchStart ? matchEnd - 1 : matchStart;
-    return Selection(matchStart, cursor);
+    return Selection(matchStart, text.lastGraphemeIn(matchStart, matchEnd));
   }
 }
 

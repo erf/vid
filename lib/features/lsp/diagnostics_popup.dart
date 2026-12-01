@@ -33,7 +33,7 @@ class DiagnosticsPopup {
       return;
     }
 
-    final uri = 'file://${file.absolutePath}';
+    final uri = fileUri(file.absolutePath!);
     final diagnostics = lsp.getDiagnostics(uri);
 
     if (diagnostics.isEmpty) {
@@ -67,7 +67,7 @@ class DiagnosticsPopup {
     for (final buffer in editor.buffers) {
       if (buffer.absolutePath == null) continue;
 
-      final uri = 'file://${buffer.absolutePath}';
+      final uri = fileUri(buffer.absolutePath!);
       final diagnostics = lsp.getDiagnostics(uri);
 
       if (diagnostics.isNotEmpty) {

@@ -456,4 +456,28 @@ void main() {
     expect(f.text, 'AbC DeF\n');
     expect(f.mode, Mode.normal);
   });
+
+  test('d^ is charwise', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = '  abc\nxyz\n';
+    f.cursor = 4;
+    e.input('d^');
+    expect(f.text, '  c\nxyz\n');
+  });
+
+  test('dge includes both ends', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'foo bar\n';
+    f.cursor = 5;
+    e.input('dge');
+    expect(f.text, 'for\n');
+  });
 }

@@ -24,21 +24,29 @@ extension FileBufferText on FileBuffer {
     assert(start >= 0, 'start must be non-negative');
     assert(start <= text.length, 'start must be within text bounds');
 
-    // no-op: empty range with empty replacement
-    if (start == end && newText.isEmpty) return;
+    final actualEnd = protectedEnd(start, end);
 
-    // protect final newline when deleting to end (unless preceded by newline)
-    final len = text.length;
-    var actualEnd = end;
-    if (end >= len && (start == 0 || text[start - 1] != '\n')) {
-      actualEnd = len - 1;
-    }
+    // no-op: empty range with empty replacement
+    if (start == actualEnd && newText.isEmpty) return;
 
     if (undo && config != null) {
       addUndo(start: start, end: actualEnd, newText: newText, config: config);
     }
 
     updateText(start, actualEnd, newText);
+  }
+
+  /// The end offset [replace] actually uses for a range ending at [end].
+  ///
+  /// Protects the final newline when the range reaches the end of the text,
+  /// unless [start] is itself at a line start (then the preceding newline
+  /// becomes the new final newline).
+  int protectedEnd(int start, int end) {
+    final len = text.length;
+    if (end >= len && (start == 0 || text[start - 1] != '\n')) {
+      return len - 1;
+    }
+    return end;
   }
 
   /// add an undo operation (wraps single TextOp in a list for unified undo)

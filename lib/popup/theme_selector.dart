@@ -8,8 +8,9 @@ class ThemeSelector {
   static void show(Editor editor) {
     final items = _listThemes(editor);
 
-    // Pre-select current theme
-    final selectedIndex = editor.config.syntaxTheme.index;
+    // Pre-select current theme; restore it if the popup is cancelled
+    final original = editor.config.syntaxTheme;
+    final selectedIndex = original.index;
 
     editor.showPopup(
       PopupState.create(
@@ -17,7 +18,10 @@ class ThemeSelector {
         items: items,
         onSelect: (item) => _onSelect(editor, item),
         onHighlight: (item) => _onHighlight(editor, item),
-        onCancel: () => editor.closePopup(),
+        onCancel: () {
+          editor.setTheme(original);
+          editor.closePopup();
+        },
       ).copyWith(selectedIndex: selectedIndex),
     );
   }

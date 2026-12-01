@@ -76,12 +76,27 @@ extension FileBufferIo on FileBuffer {
       return ErrorOr.error('Error saving file: \'$path\'');
     }
     setSavepoint();
+    e.featureRegistry?.notifyFileSave(this);
     e.terminal.write(Ansi.setTitle('vid $path'));
     return ErrorOr.value(true);
   }
 
+  /// Read one UTF-8 encoded character from stdin (blocking).
   String readNextChar() {
-    return utf8.decode([stdin.readByteSync()]);
+    final first = stdin.readByteSync();
+    final bytes = [first];
+    // Continuation byte count from the UTF-8 lead byte.
+    final extra = first >= 0xF0
+        ? 3
+        : first >= 0xE0
+        ? 2
+        : first >= 0xC0
+        ? 1
+        : 0;
+    for (var i = 0; i < extra; i++) {
+      bytes.add(stdin.readByteSync());
+    }
+    return utf8.decode(bytes, allowMalformed: true);
   }
 
   /// Convert a path to absolute path, resolving symlinks and normalizing.

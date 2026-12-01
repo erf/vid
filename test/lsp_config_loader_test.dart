@@ -285,8 +285,8 @@ servers:
       expect(LspServerRegistry.languageIdFromPath('main.dart'), equals('dart'));
       expect(LspServerRegistry.languageIdFromPath('test.lua'), equals('lua'));
       expect(LspServerRegistry.languageIdFromPath('main.c'), equals('c'));
-      // cpp files return 'c' because clangd's first languageId is 'c'
-      expect(LspServerRegistry.languageIdFromPath('main.cpp'), equals('c'));
+      // clangd handles both; the per-extension id is used
+      expect(LspServerRegistry.languageIdFromPath('main.cpp'), equals('cpp'));
       expect(
         LspServerRegistry.languageIdFromPath('main.swift'),
         equals('swift'),
@@ -304,10 +304,10 @@ servers:
     });
 
     test('languageIdFromPath returns typescript server language IDs', () {
-      // TypeScript server handles these extensions
+      // TypeScript server handles these extensions with per-extension ids
       expect(
         LspServerRegistry.languageIdFromPath('script.js'),
-        equals('typescript'),
+        equals('javascript'),
       );
       expect(
         LspServerRegistry.languageIdFromPath('app.ts'),
@@ -315,11 +315,11 @@ servers:
       );
       expect(
         LspServerRegistry.languageIdFromPath('component.tsx'),
-        equals('typescript'),
+        equals('typescriptreact'),
       );
       expect(
         LspServerRegistry.languageIdFromPath('component.jsx'),
-        equals('typescript'),
+        equals('javascriptreact'),
       );
     });
 

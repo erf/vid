@@ -51,4 +51,30 @@ void main() {
     e.input('/world\n');
     expect(f.cursor, 6); // 'world' starts at byte offset 6
   });
+
+  test(':s with g and replacement containing pattern terminates', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'a a\n';
+    f.cursor = 0;
+    e.input(':s/a/ba/g\n');
+    expect(f.text, 'ba ba\n');
+    e.input('u');
+    expect(f.text, 'a a\n');
+  });
+
+  test(':s without pattern shows usage and does not throw', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'abc\n';
+    f.cursor = 0;
+    e.input(':s\n');
+    expect(f.text, 'abc\n');
+  });
 }

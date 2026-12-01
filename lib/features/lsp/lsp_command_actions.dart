@@ -154,7 +154,7 @@ Future<FormatResult> formatBuffer(
     return FormatResult.noLsp;
   }
 
-  final uri = 'file://$path';
+  final uri = fileUri(path);
 
   try {
     final lspEdits = await protocol.formatting(
@@ -168,20 +168,12 @@ Future<FormatResult> formatBuffer(
       return FormatResult.noChanges;
     }
 
-    // Convert LSP edits to our TextEdit format
-    final edits = <TextEdit>[];
-    for (final lspEdit in lspEdits) {
-      final startOffset = lspPositionToOffset(
-        f,
-        lspEdit.range.startLine,
-        lspEdit.range.startChar,
-      );
-      final endOffset = lspPositionToOffset(
-        f,
-        lspEdit.range.endLine,
-        lspEdit.range.endChar,
-      );
-      edits.add(TextEdit(startOffset, endOffset, lspEdit.newText));
+    final edits = lspEditsToTextEdits(f, lspEdits);
+    if (edits == null) {
+      if (showMessages) {
+        e.showMessage(Message.error('Format failed: invalid edit range'));
+      }
+      return FormatResult.error;
     }
 
     // Apply edits to buffer

@@ -3,6 +3,7 @@ import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../motion/motion.dart';
 import '../regex.dart';
+import '../string_ext.dart';
 import 'action_base.dart';
 import '../line_edit/line_edit_actions.dart';
 
@@ -24,7 +25,10 @@ class LineEditBackspace extends Action {
     if (lineEdit.isEmpty) {
       f.setMode(e, .normal);
     } else {
-      f.input.lineEdit = lineEdit.substring(0, lineEdit.length - 1);
+      f.input.lineEdit = lineEdit.substring(
+        0,
+        lineEdit.prevGraphemeAt(lineEdit.length),
+      );
     }
   }
 }

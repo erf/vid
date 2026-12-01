@@ -176,10 +176,10 @@ class WordEndMotion extends MotionAction {
     final matches = pattern.allMatches(f.text, offset);
     if (matches.isEmpty) return offset;
     final match = matches.firstWhere(
-      (m) => offset < m.end - 1,
+      (m) => offset < f.prevGrapheme(m.end),
       orElse: () => matches.first,
     );
-    return match.end - 1; // Position ON the last char
+    return f.prevGrapheme(match.end); // Position ON the last char
   }
 }
 
@@ -199,7 +199,7 @@ class WordEndPrevMotion extends MotionAction {
         endBefore: offset,
       );
       final lastMatch = matches.lastOrNull;
-      if (lastMatch != null) return lastMatch.end - 1;
+      if (lastMatch != null) return f.prevGrapheme(lastMatch.end);
 
       // No match found - expand search or give up
       if (searchStart == 0) return offset;

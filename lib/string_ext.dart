@@ -11,6 +11,27 @@ extension StringExt on String {
   /// metacharacters escaped. Use for user-provided search strings.
   RegExp get literal => RegExp(RegExp.escape(this));
 
+  /// Offset of the grapheme cluster after the one starting at [offset].
+  int nextGraphemeAt(int offset) {
+    if (offset >= length) return offset;
+    final range = CharacterRange.at(this, offset);
+    if (!range.moveNext()) return offset;
+    return offset + range.current.length;
+  }
+
+  /// Offset of the grapheme cluster before [offset] (0 at start).
+  int prevGraphemeAt(int offset) {
+    if (offset <= 0) return 0;
+    final range = CharacterRange.at(this, offset);
+    if (!range.moveBack()) return 0;
+    return range.stringBeforeLength;
+  }
+
+  /// Offset of the last grapheme of a non-empty match ending at [end], or
+  /// [start] for an empty match.
+  int lastGraphemeIn(int start, int end) =>
+      end > start ? prevGraphemeAt(end) : start;
+
   /// replace all tabs with spaces
   String tabsToSpaces(int tabWidth) => replaceAll(Keys.tab, ' ' * tabWidth);
 

@@ -223,7 +223,7 @@ class ChangeNumber extends Action {
 
   @override
   void call(Editor e, FileBuffer f) {
-    final count = change.value;
+    final delta = change.value * (f.edit.count ?? 1);
 
     // Only operate on collapsed selections (cursors)
     if (!f.selections.every((s) => s.isCollapsed)) return;
@@ -240,8 +240,9 @@ class ChangeNumber extends Action {
       final m = _findNumberMatch(lineText, cursorInLine);
       if (m == null) continue;
 
-      final num = int.parse(m.group(1)!);
-      final newNumStr = (num + count).toString();
+      final num = int.tryParse(m.group(1)!);
+      if (num == null) continue;
+      final newNumStr = (num + delta).toString();
       final matchStart = lineStartOffset + m.start;
       final matchEnd = lineStartOffset + m.end;
 

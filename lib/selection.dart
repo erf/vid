@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'regex_ext.dart';
+import 'string_ext.dart';
 
 /// A selection in a buffer, defined by an anchor and cursor position.
 ///
@@ -86,10 +87,8 @@ List<Selection> selectAllMatches(
 }) {
   final matches = pattern.allMatchesInRange(text, start: start, end: end);
   return matches.map((m) {
-    // For non-empty matches, cursor is on last char (end - 1)
-    // For empty matches, create collapsed selection
-    final cursor = m.end > m.start ? m.end - 1 : m.start;
-    return Selection(m.start, cursor);
+    // Cursor on the last grapheme; collapsed for empty matches.
+    return Selection(m.start, text.lastGraphemeIn(m.start, m.end));
   }).toList();
 }
 

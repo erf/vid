@@ -147,7 +147,9 @@ class MarkdownTokenizer extends Tokenizer {
 
           // Look for closing fence
           final closePos = _findCodeFenceEndSimple(text, searchStart, fence);
-          if (closePos == -1 || closePos >= startByte) {
+          // closePos is the start of the line after the closing fence, so a
+          // fence closing right before startByte leaves us outside the block.
+          if (closePos == -1 || closePos > startByte) {
             state = Multiline(fence);
             pos = searchStart;
           } else {

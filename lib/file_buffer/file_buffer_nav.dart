@@ -108,21 +108,11 @@ extension FileBufferNav on FileBuffer {
 
   /// Move to next grapheme cluster, returns new byte offset
   /// Returns same offset if already at end of text
-  int nextGrapheme(int offset) {
-    if (offset >= text.length) return offset;
-    final range = CharacterRange.at(text, offset);
-    if (!range.moveNext()) return offset;
-    return offset + range.current.length;
-  }
+  int nextGrapheme(int offset) => text.nextGraphemeAt(offset);
 
   /// Move to previous grapheme cluster, returns new byte offset
   /// Returns 0 if already at start
-  int prevGrapheme(int offset) {
-    if (offset <= 0) return 0;
-    final range = CharacterRange.at(text, offset);
-    if (!range.moveBack()) return 0;
-    return range.stringBeforeLength;
-  }
+  int prevGrapheme(int offset) => text.prevGraphemeAt(offset);
 
   /// Clamp cursor to valid position in text.
   /// Ensures cursor is at start of a grapheme cluster and not on a newline (in normal mode)

@@ -85,7 +85,7 @@ class ShowLineDiagnostic extends Action {
       return;
     }
 
-    final uri = 'file://${f.absolutePath}';
+    final uri = fileUri(f.absolutePath!);
     final diagnostics = lsp.getDiagnostics(uri);
 
     if (diagnostics.isEmpty) {

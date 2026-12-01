@@ -27,18 +27,19 @@ class MoveHalfPage extends Action {
     if (direction == .down && cursorLine >= f.totalLines - 1) return;
     if (direction == .up && cursorLine <= 0) return;
 
-    // Calculate current cursor column for preservation
-    final cursorCol = f.cursor - f.lines[cursorLine].start;
-
     // Calculate new cursor line (clamped to valid range)
     final newCursorLine = (cursorLine + direction.value * halfPage).clamp(
       0,
       f.totalLines - 1,
     );
 
-    // Move cursor, preserving column
-    final lineInfo = f.lines[newCursorLine];
-    f.cursor = min(lineInfo.start + cursorCol, lineInfo.end);
+    // Move cursor, preserving the visual column (tab- and grapheme-aware)
+    final tabWidth = e.config.tabWidth;
+    f.cursor = f.offsetAtVisualColumn(
+      line: newCursorLine,
+      column: f.visualColumn(f.cursor, tabWidth),
+      tabWidth: tabWidth,
+    );
     f.clampCursor();
 
     // Scroll viewport by same amount (clamped to valid range)

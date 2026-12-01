@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:termio/termio.dart';
 
 import '../config.dart';
@@ -38,14 +40,25 @@ class PopupRenderer {
 
   PopupRenderer({required this.terminal, required this.highlighter});
 
+  /// Horizontal margin: ~12% on each side, so the popup takes ~76% width.
+  int get _horizontalMargin => (terminal.width * 0.12).round().clamp(6, 24);
+
+  /// Vertical margin: ~12% on top and bottom.
+  int get _verticalMargin => (terminal.height * 0.12).round().clamp(3, 12);
+
+  /// Number of item rows [draw] shows for [popup] at the current terminal
+  /// size (popup height minus header, and filter row if shown).
+  int visibleRows(PopupState popup) {
+    final popupHeight = terminal.height - (_verticalMargin * 2);
+    return max(1, popupHeight - (popup.showFilter ? 3 : 2));
+  }
+
   /// Draw popup menu overlay into [buffer].
   void draw(StringBuffer buffer, PopupState popup, Config config) {
     popupRowMap.clear();
 
-    // Use percentage-based margins for better scaling
-    // ~12% margin on each side, so popup takes ~76% of terminal
-    final horizontalMargin = (terminal.width * 0.12).round().clamp(6, 24);
-    final verticalMargin = (terminal.height * 0.12).round().clamp(3, 12);
+    final horizontalMargin = _horizontalMargin;
+    final verticalMargin = _verticalMargin;
 
     // Calculate popup size with margins
     var popupWidth = terminal.width - (horizontalMargin * 2);
@@ -57,8 +70,7 @@ class PopupRenderer {
     final popupHeight = terminal.height - (verticalMargin * 2);
     const innerPadding = 1; // Space inside popup on left and right
     final contentWidth = popupWidth - (innerPadding * 2);
-    final maxVisible =
-        popupHeight - (popup.showFilter ? 3 : 2); // Account for header + footer
+    final maxVisible = visibleRows(popup);
     final items = popup.items;
 
     // Center the popup

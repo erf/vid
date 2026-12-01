@@ -2,6 +2,7 @@ import '../../editor.dart';
 import '../../file_buffer/file_buffer.dart';
 import '../../message.dart';
 import '../../popup/popup.dart';
+import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 
 /// Symbol location value for popup items.
@@ -100,23 +101,9 @@ class SymbolsPopup {
     FileBuffer file,
     SymbolLocation loc,
   ) {
-    // Calculate byte offset from line and character
-    final lineStart = file.lineOffset(loc.line);
-    final lineEnd = file.lineEnd(lineStart);
-    final lineText = file.text.substring(lineStart, lineEnd);
-
-    // Convert character offset to byte offset within the line
-    var byteOffset = 0;
-    var charCount = 0;
-    final codeUnits = lineText.codeUnits;
-    for (var i = 0; i < codeUnits.length && charCount < loc.character; i++) {
-      byteOffset++;
-      // Count UTF-16 code units (what LSP uses as "character")
-      charCount++;
-    }
-
-    final targetOffset = lineStart + byteOffset;
-    file.cursor = targetOffset.clamp(0, file.text.length - 1);
+    final offset = lspPositionToOffset(file, loc.line, loc.character);
+    if (offset >= 0) file.cursor = offset;
+    file.clampCursor();
 
     // Center the view on the symbol
     file.centerViewport(editor.terminal);

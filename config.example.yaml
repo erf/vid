@@ -83,7 +83,8 @@ showDiagnosticSigns: true
 formatOnSave: false
 
 # Languages to format on save (empty list = format all languages)
-# Uses language IDs: dart, typescript, javascript, python, rust, go, etc.
+# Uses LSP language IDs: dart, typescript, typescriptreact (.tsx), javascript,
+# javascriptreact (.jsx), c, cpp, python, rust, go, etc.
 # YAML list format: [dart, typescript] or leave empty for all
 # formatOnSaveLanguages: [dart, typescript]
 formatOnSaveLanguages: []

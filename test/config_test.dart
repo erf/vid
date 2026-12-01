@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:vid/config.dart';
+import 'package:vid/highlighting/theme.dart';
 
 void main() {
   group('Config.fromMap', () {
@@ -42,6 +43,23 @@ void main() {
         });
         expect(config.formatOnSaveLanguages, {'dart', '123', 'true', 'python'});
       });
+    });
+  });
+
+  group('theme names', () {
+    test('accepts enum and display names', () {
+      expect(
+        Config.fromMap({'syntaxTheme': 'rosePineDawn'}).syntaxTheme,
+        ThemeType.rosePineDawn,
+      );
+      expect(
+        Config.fromMap({'syntaxTheme': 'rosepine-dawn'}).syntaxTheme,
+        ThemeType.rosePineDawn,
+      );
+    });
+    test('invalid theme is not treated as explicitly set', () {
+      final config = Config.fromMap({'syntaxTheme': 'nope'});
+      expect(config.themeExplicitlySet, false);
     });
   });
 }

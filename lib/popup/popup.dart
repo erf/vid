@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:characters/characters.dart';
 
 /// A generic popup menu item.
@@ -261,13 +263,22 @@ class PopupState<T> {
     return scrollViewport(-halfPage);
   }
 
+  /// Set the number of visible rows (as drawn) and adjust [scrollOffset] so
+  /// the selected item is visible.
+  PopupState<T> withVisibleRows(int rows) {
+    final maxScroll = max(0, items.length - rows);
+    var scroll = scrollOffset.clamp(0, maxScroll);
+    if (selectedIndex < scroll) scroll = selectedIndex;
+    if (selectedIndex >= scroll + rows) scroll = selectedIndex - rows + 1;
+    if (rows == maxVisibleItems && scroll == scrollOffset) return this;
+    return copyWith(maxVisibleItems: rows, scrollOffset: scroll);
+  }
+
   /// Scroll viewport by delta lines.
   PopupState<T> scrollViewport(int delta) {
     if (items.isEmpty) return this;
 
-    final maxScroll = items.length - maxVisibleItems;
-    if (maxScroll <= 0) return this; // All items fit in view
-
+    final maxScroll = max(0, items.length - maxVisibleItems);
     final newScroll = (scrollOffset + delta).clamp(0, maxScroll);
     final newIndex = (selectedIndex + delta).clamp(0, items.length - 1);
 

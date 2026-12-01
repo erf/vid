@@ -45,7 +45,7 @@ class RenamePopup {
       return;
     }
 
-    final uri = 'file://${file.absolutePath}';
+    final uri = fileUri(file.absolutePath!);
 
     // Calculate line and character from cursor offset
     final line = file.lineNumber(file.cursor);
@@ -268,72 +268,16 @@ class RenamePopup {
       }
 
       // Apply the workspace edit
-      final result = await _applyWorkspaceEdit(editor, workspaceEdit);
+      final result = applyWorkspaceEdit(editor, workspaceEdit);
 
       if (result.success) {
-        final fileText = result.fileCount == 1 ? 'file' : 'files';
-        editor.showMessage(
-          Message.info(
-            'Renamed: ${result.editCount} occurrences in ${result.fileCount} $fileText',
-          ),
-        );
+        editor.showMessage(Message.info('Renamed: ${result.summary}'));
       } else {
         editor.showMessage(Message.error(result.error ?? 'Rename failed'));
       }
     } catch (e) {
       editor.showMessage(Message.error('Rename failed: $e'));
     }
-  }
-
-  /// Apply workspace edit across potentially multiple files.
-  static Future<_ApplyResult> _applyWorkspaceEdit(
-    Editor editor,
-    WorkspaceEdit workspaceEdit,
-  ) async {
-    var totalEdits = 0;
-    var filesChanged = 0;
-
-    for (final entry in workspaceEdit.changes.entries) {
-      final fileUri = entry.key;
-      final lspEdits = entry.value;
-
-      if (lspEdits.isEmpty) continue;
-
-      // Convert URI to path
-      final filePath = Uri.parse(fileUri).toFilePath();
-
-      // Load the file without switching to it
-      final loadResult = editor.loadFile(filePath, switchTo: false);
-      if (loadResult.hasError) {
-        return _ApplyResult.failure('Failed to load $filePath');
-      }
-
-      final buffer = loadResult.value!;
-
-      // Convert LSP edits to our TextEdit format
-      final edits = <TextEdit>[];
-      for (final lspEdit in lspEdits) {
-        final startOffset = lspPositionToOffset(
-          buffer,
-          lspEdit.range.startLine,
-          lspEdit.range.startChar,
-        );
-        final endOffset = lspPositionToOffset(
-          buffer,
-          lspEdit.range.endLine,
-          lspEdit.range.endChar,
-        );
-        edits.add(TextEdit(startOffset, endOffset, lspEdit.newText));
-      }
-
-      // Apply edits to buffer
-      applyEdits(buffer, edits, editor.config);
-
-      totalEdits += edits.length;
-      filesChanged++;
-    }
-
-    return _ApplyResult.success(totalEdits, filesChanged);
   }
 
   /// Get word at cursor position.
@@ -366,21 +310,4 @@ class RenamePopup {
         (code >= 0x61 && code <= 0x7A) || // a-z
         code == 0x5F; // _
   }
-}
-
-/// Result of applying workspace edit.
-class _ApplyResult {
-  final bool success;
-  final int editCount;
-  final int fileCount;
-  final String? error;
-
-  _ApplyResult.success(this.editCount, this.fileCount)
-    : success = true,
-      error = null;
-
-  _ApplyResult.failure(this.error)
-    : success = false,
-      editCount = 0,
-      fileCount = 0;
 }

@@ -199,9 +199,9 @@ class LspProtocol {
 
     // Can be Location, Location[], or LocationLink[]
     if (resultData is List) {
-      return resultData.map((loc) => _parseLocation(loc)).toList();
+      return resultData.map(_parseLocation).nonNulls.toList();
     } else if (resultData is Map) {
-      return [_parseLocation(resultData)];
+      return [?_parseLocation(resultData)];
     }
     return [];
   }
@@ -226,7 +226,7 @@ class LspProtocol {
 
     // Returns Location[] or null
     if (resultData is List) {
-      return resultData.map((loc) => _parseLocation(loc)).toList();
+      return resultData.map(_parseLocation).nonNulls.toList();
     }
     return [];
   }
@@ -524,8 +524,8 @@ class LspProtocol {
     );
   }
 
-  LspLocation _parseLocation(dynamic loc) {
-    if (loc is! Map) return LspLocation.empty();
+  LspLocation? _parseLocation(dynamic loc) {
+    if (loc is! Map) return null;
 
     // Handle LocationLink format
     if (loc.containsKey('targetUri')) {
@@ -537,7 +537,7 @@ class LspProtocol {
     // Handle Location format
     final uri = loc['uri'] as String?;
     final range = loc['range'];
-    if (uri == null) return LspLocation.empty();
+    if (uri == null) return null;
     return _locationFromUriAndRange(uri, range);
   }
 
@@ -563,11 +563,6 @@ class LspLocation {
 
   LspLocation({required this.uri, required this.line, required this.character});
 
-  factory LspLocation.empty() => LspLocation(uri: '', line: 0, character: 0);
-
-  bool get isEmpty => uri.isEmpty;
-  bool get isNotEmpty => uri.isNotEmpty;
-
   /// Convert file:// URI to file path.
   String get filePath {
     if (uri.startsWith('file://')) {
@@ -576,6 +571,12 @@ class LspLocation {
     return uri;
   }
 }
+
+/// Convert an absolute file path to a `file://` URI (percent-encoded).
+///
+/// Always use this rather than string interpolation so URIs match those the
+/// server echoes back (e.g. for paths with spaces or non-ASCII characters).
+String fileUri(String path) => Uri.file(path).toString();
 
 /// Diagnostic severity levels from LSP.
 enum DiagnosticSeverity {

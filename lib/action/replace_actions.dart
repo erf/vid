@@ -9,8 +9,8 @@ class ReplaceActions {
   /// Cursor stays in place (vim behavior).
   static void replaceSingle(Editor e, FileBuffer f, String s) {
     f.setMode(e, .normal);
-    // Check if text is empty (just a trailing newline)
-    if (f.text.length <= 1) return;
+    // Nothing to replace on an empty line (cursor on the newline)
+    if (f.text[f.cursor] == '\n') return;
     f.replaceAt(f.cursor, s, config: e.config);
     // Cursor stays in place for single 'r' command
   }

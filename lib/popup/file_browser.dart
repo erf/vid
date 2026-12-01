@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import '../editor.dart';
@@ -11,106 +10,101 @@ class FileBrowser {
   static void show(Editor editor, [String? path]) {
     final rootPath = _resolvePath(path);
 
+    // The scan belongs to this popup instance: it stops as soon as the popup
+    // is closed or replaced. Popup copies keep the same callbacks, so the
+    // cancel closure identifies the instance.
+    void onCancel() => editor.closePopup();
+    bool isActive() => editor.popup?.onCancel == onCancel;
+
     // Show popup immediately with "Scanning..." message
     editor.showPopup(
       PopupState.create(
         title: 'Files (scanning...)',
         items: <PopupItem<String>>[],
         onSelect: (item) => _onSelect(editor, item),
-        onCancel: () {
-          _cancelScan = true;
-          editor.closePopup();
-        },
+        onCancel: onCancel,
         customFilter: (items, filter) => _fuzzyFilter(items, filter),
       ),
     );
 
-    // Start async scanning
-    _scanFilesAsync(editor, rootPath);
+    _scanFilesAsync(editor, rootPath, isActive);
   }
 
-  /// Flag to cancel ongoing scan.
-  static var _cancelScan = false;
-
   /// Scan files asynchronously and update popup progressively.
-  static Future<void> _scanFilesAsync(Editor editor, String rootPath) async {
-    _cancelScan = false;
+  static Future<void> _scanFilesAsync(
+    Editor editor,
+    String rootPath,
+    bool Function() isActive,
+  ) async {
     final items = <PopupItem<String>>[];
     final rootLen = rootPath.length + 1;
     var lastUpdateCount = 0;
-    var scanComplete = false;
-    final maxFiles = editor.config.fileBrowserMaxFiles;
-    final maxDepth = editor.config.fileBrowserMaxDepth;
+    final config = editor.config;
+    final maxFiles = config.fileBrowserMaxFiles;
+    final maxDepth = config.fileBrowserMaxDepth;
+
+    bool done() => !isActive() || items.length >= maxFiles;
 
     Future<void> scanDir(Directory dir, int depth) async {
-      if (_cancelScan || items.length >= maxFiles) return;
-      if (depth > maxDepth) return;
+      if (done() || depth > maxDepth) return;
 
+      final List<FileSystemEntity> entries;
       try {
-        final entries = dir.listSync()..sort(_compareEntries);
-        for (final entry in entries) {
-          if (_cancelScan || items.length >= maxFiles) return;
+        entries = await dir.list().toList()
+          ..sort(_compareEntries);
+      } catch (_) {
+        return; // Skip directories we can't read
+      }
 
-          final name = entry.path.split(Platform.pathSeparator).last;
+      for (final entry in entries) {
+        if (done()) return;
 
-          // Skip hidden files/directories unless configured to show them
-          if (!editor.config.fileBrowserShowHidden && name.startsWith('.')) {
-            continue;
-          }
+        final name = entry.path.split(Platform.pathSeparator).last;
 
-          if (entry is Directory) {
-            // Skip excluded directories
-            if (editor.config.fileBrowserExcludeDirs.contains(name)) continue;
-            await scanDir(entry, depth + 1);
-          } else if (entry is File) {
-            final relativePath = entry.path.length > rootLen
-                ? entry.path.substring(rootLen)
-                : name;
+        // Skip hidden files/directories unless configured to show them
+        if (!config.fileBrowserShowHidden && name.startsWith('.')) continue;
 
-            items.add(PopupItem(label: relativePath, value: entry.path));
+        if (entry is Directory) {
+          if (config.fileBrowserExcludeDirs.contains(name)) continue;
+          await scanDir(entry, depth + 1);
+        } else if (entry is File) {
+          final relativePath = entry.path.length > rootLen
+              ? entry.path.substring(rootLen)
+              : name;
+          items.add(PopupItem(label: relativePath, value: entry.path));
 
-            // Update popup every 100 files for progressive loading
-            if (items.length - lastUpdateCount >= 100) {
-              lastUpdateCount = items.length;
-              _updatePopup(editor, items, scanComplete);
-              // Yield to allow UI updates
-              await Future.delayed(Duration.zero);
-            }
+          // Update popup periodically for progressive loading
+          if (items.length - lastUpdateCount >= _updateEvery) {
+            lastUpdateCount = items.length;
+            _updatePopup(editor, items, complete: false);
           }
         }
-      } catch (e) {
-        // Skip directories we can't read
       }
     }
 
     await scanDir(Directory(rootPath), 0);
-    scanComplete = true;
-
-    if (!_cancelScan) {
-      _updatePopup(editor, items, scanComplete);
-    }
+    if (isActive()) _updatePopup(editor, items, complete: true);
   }
+
+  /// Number of new files between progressive popup updates.
+  static const _updateEvery = 100;
 
   /// Update the popup with current items.
   static void _updatePopup(
     Editor editor,
-    List<PopupItem<String>> items,
-    bool complete,
-  ) {
-    if (editor.popup == null) return;
+    List<PopupItem<String>> items, {
+    required bool complete,
+  }) {
+    final current = editor.popup;
+    if (current is! PopupState<String>) return;
 
-    final currentPopup = editor.popup as PopupState<String>;
-    final title = complete ? 'Files' : 'Files (scanning...)';
-
-    final newPopup = currentPopup.copyWith(
-      title: title,
+    editor.popup = current.copyWith(
+      title: complete ? 'Files' : 'Files (scanning...)',
       allItems: List.of(items),
-      items: currentPopup.filterText.isEmpty
+      items: current.filterText.isEmpty
           ? List.of(items)
-          : _fuzzyFilter(List.of(items), currentPopup.filterText),
+          : _fuzzyFilter(List.of(items), current.filterText),
     );
-
-    editor.popup = newPopup;
     editor.requestDraw();
   }
 

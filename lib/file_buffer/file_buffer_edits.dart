@@ -94,8 +94,10 @@ List<TextOp> applyEdits(
   // Apply each edit in reverse order, collecting TextOps
   final textOps = <TextOp>[];
   for (final edit in sorted) {
-    // Capture the text being replaced before applying
-    final prevText = buffer.text.substring(edit.start, edit.end);
+    // Capture the text being replaced before applying (using the same end
+    // that replace() will use, so undo restores exactly what was removed).
+    final end = buffer.protectedEnd(edit.start, edit.end);
+    final prevText = buffer.text.substring(edit.start, end);
 
     // Apply without creating individual undo entry
     buffer.replace(edit.start, edit.end, edit.newText, undo: false);

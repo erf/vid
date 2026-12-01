@@ -144,16 +144,18 @@ class LspServerRegistry {
   /// Falls back to common language mappings for non-LSP languages.
   static String languageIdFromPath(String path) {
     final ext = path.split('.').last.toLowerCase();
+    final known = LspServerDefaults.fallbackLanguageIds[ext];
 
-    // Check registered LSP servers first
+    // Prefer the per-extension id when the server handles it (a server may
+    // cover several languages, e.g. c/cpp or typescript/javascript).
     for (final server in instance._servers.values) {
       if (server.extensions.contains(ext)) {
-        return server.languageIds.first;
+        if (known != null && server.languageIds.contains(known)) return known;
+        if (server.languageIds.isNotEmpty) return server.languageIds.first;
       }
     }
 
-    // Fallback for languages without LSP config
-    return LspServerDefaults.fallbackLanguageIds[ext] ?? 'plaintext';
+    return known ?? 'plaintext';
   }
 
   /// Detect which server to use based on project files in a directory.

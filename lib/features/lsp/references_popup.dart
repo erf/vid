@@ -136,7 +136,7 @@ class ReferencesPopup {
     _jumpToLocation(
       editor,
       LspLocation(
-        uri: 'file://${item.value.filePath}',
+        uri: fileUri(item.value.filePath),
         line: item.value.line,
         character: item.value.character,
       ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../features/lsp/lsp_feature.dart';
+import '../features/lsp/lsp_protocol.dart';
 import '../popup/popup.dart';
 import 'action_base.dart';
 
@@ -47,13 +48,16 @@ class ShowCompletion extends Action {
     int wordEnd,
     LspFeature lsp,
   ) async {
-    final uri = 'file://${f.absolutePath}';
+    final path = f.absolutePath!;
+    final uri = fileUri(path);
     final line = f.lineNumber(f.cursor);
     final lineStart = f.lineStart(f.cursor);
     final char = f.cursor - lineStart;
 
     try {
-      final items = await lsp.protocol?.completion(uri, line, char);
+      final items = await lsp
+          .getProtocolForPath(path)
+          ?.completion(uri, line, char);
 
       // Check we're still in insert mode after async call
       if (f.mode != .insert) return;

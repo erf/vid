@@ -284,24 +284,30 @@ class CmdSubstitute extends LineEditAction {
 
   @override
   void call(Editor e, FileBuffer f, List<String> args) {
-    List<String> parts = args.first.split('/');
-    String pattern = parts[1];
-    String replacement = parts.length >= 3 ? parts[2] : '';
-    bool global = parts.length >= 4 && parts[3] == 'g';
-
+    final parts = args.first.split('/');
     f.setMode(e, .normal);
-    final regex = RegExp(RegExp.escape(pattern));
-    while (true) {
-      Match? match = regex.firstMatch(f.text);
-      if (match == null) {
-        break;
-      }
-      f.replace(match.start, match.end, replacement, config: e.config);
-      f.cursor = match.start;
-      f.clampCursor();
-      if (!global) {
-        break;
-      }
+    if (parts.length < 2 || parts[1].isEmpty) {
+      e.showMessage(.error('Usage: :s/pattern/replacement/[g]'));
+      return;
     }
+    final pattern = parts[1];
+    final replacement = parts.length >= 3 ? parts[2] : '';
+    final global = parts.length >= 4 && parts[3] == 'g';
+
+    final regex = RegExp(RegExp.escape(pattern));
+    final matches = global
+        ? regex.allMatches(f.text).toList()
+        : [?regex.firstMatch(f.text)];
+    if (matches.isEmpty) {
+      e.showMessage(.error('Pattern not found: $pattern'));
+      return;
+    }
+
+    // One batch = one undo entry; matches never overlap.
+    applyEdits(f, [
+      for (final m in matches) TextEdit(m.start, m.end, replacement),
+    ], e.config);
+    f.cursor = matches.first.start;
+    f.clampCursor();
   }
 }

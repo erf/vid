@@ -2,6 +2,7 @@ import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../operator/operator_actions.dart';
 import '../selection.dart';
+import '../string_ext.dart';
 import '../yank_buffer.dart';
 import 'action_base.dart';
 
@@ -22,7 +23,9 @@ void _pasteAtCursors(
     final text = yank.textForCursor(i, n);
     final edit = TextEdit.insert(pos, text);
     items.add(
-      cursorAtEnd ? CursorEdit.atEnd(edit, -1) : CursorEdit.atStart(edit),
+      cursorAtEnd
+          ? CursorEdit(edit, text.prevGraphemeAt(text.length))
+          : CursorEdit.atStart(edit),
     );
   }
 

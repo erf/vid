@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'lsp_server_config.dart';
 
@@ -11,10 +12,12 @@ class LspClient {
   final _pendingRequests = <int, Completer<Map<String, dynamic>>>{};
   final _notificationController = StreamController<LspNotification>.broadcast();
   var _nextId = 1;
-  var _buffer = StringBuffer();
+
+  /// Raw bytes received but not yet parsed. Content-Length counts UTF-8
+  /// bytes, so framing must happen before decoding.
+  var _pending = Uint8List(0);
   int? _contentLength;
   var _initialized = false;
-  String? _rootPath;
   LspServerConfig? _serverConfig;
 
   /// Semantic token type legend from server capabilities.
@@ -28,6 +31,10 @@ class LspClient {
 
   /// Whether the server supports incremental text sync.
   var _supportsIncrementalSync = false;
+
+  /// Handles server→client requests not handled by the client itself (e.g.
+  /// `workspace/applyEdit`). Returns the response `result`.
+  Object? Function(String method, Map<String, dynamic>? params)? requestHandler;
 
   /// Stream of notifications from the server (diagnostics, log messages, etc.)
   Stream<LspNotification> get notifications => _notificationController.stream;
@@ -58,7 +65,6 @@ class LspClient {
   /// If [config] is provided, uses that server configuration.
   /// Otherwise, attempts to detect the appropriate server for the project.
   Future<bool> start(String rootPath, {LspServerConfig? config}) async {
-    _rootPath = rootPath;
     _serverConfig = config ?? LspServerRegistry.detectForProject(rootPath);
 
     // Don't start LSP if no matching server config for this project
@@ -74,9 +80,7 @@ class LspClient {
         mode: ProcessStartMode.detachedWithStdio,
       );
 
-      _process!.stdout
-          .transform(utf8.decoder)
-          .listen(_onData, onError: _onError, onDone: _onDone);
+      _process!.stdout.listen(addBytes, onError: _onError, onDone: _onDone);
 
       _process!.stderr.transform(utf8.decoder).listen((data) {
         // LSP servers may log to stderr - ignore or log
@@ -93,11 +97,11 @@ class LspClient {
         sendNotification('initialized', {});
         return true;
       }
+      _killProcess();
       return false;
     } catch (e) {
-      _notificationController.add(
-        LspNotification('error', {'message': 'Failed to start LSP: $e'}),
-      );
+      _killProcess();
+      _notify(LspNotification('error', {'message': 'Failed to start LSP: $e'}));
       return false;
     }
   }
@@ -154,32 +158,42 @@ class LspClient {
     }
   }
 
-  /// Stop the LSP server process.
+  /// Stop the LSP server process: shutdown request, exit notification,
+  /// then kill. Pending requests fail with an error.
   Future<void> stop() async {
     if (_process != null) {
-      // Send shutdown request
       try {
         await sendRequest('shutdown', null, timeout: Duration(seconds: 2));
       } catch (_) {}
-      // Send exit notification
       sendNotification('exit', null);
       await Future.delayed(Duration(milliseconds: 100));
-      _process?.kill();
-      _process = null;
     }
+    _killProcess();
+  }
+
+  /// Exit immediately: send the exit notification and kill the process
+  /// without waiting for a shutdown response. Used when the editor quits.
+  void terminate() {
+    sendNotification('exit', null);
+    _killProcess();
+  }
+
+  /// Kill the process (if any) and reset connection state.
+  void _killProcess() {
+    _process?.kill();
+    _process = null;
     _initialized = false;
-    _pendingRequests.clear();
-    _buffer.clear();
+    _failPending('LSP connection closed');
+    _pending = Uint8List(0);
     _contentLength = null;
   }
 
-  /// Restart the LSP server.
-  Future<bool> restart() async {
-    await stop();
-    if (_rootPath != null) {
-      return start(_rootPath!);
+  void _failPending(String reason) {
+    final pending = _pendingRequests.values.toList();
+    _pendingRequests.clear();
+    for (final completer in pending) {
+      if (!completer.isCompleted) completer.completeError(reason);
     }
-    return false;
   }
 
   /// Send a request and wait for response.
@@ -318,6 +332,7 @@ class LspClient {
           },
         },
         'workspace': {
+          'applyEdit': true,
           'workspaceFolders': true,
           'didChangeConfiguration': {'dynamicRegistration': false},
         },
@@ -329,49 +344,65 @@ class LspClient {
   }
 
   void _send(Map<String, dynamic> message) {
-    final json = jsonEncode(message);
-    final bytes = utf8.encode(json);
-    final header = 'Content-Length: ${bytes.length}\r\n\r\n';
-    _process?.stdin.write(header);
-    _process?.stdin.write(json);
+    final body = utf8.encode(jsonEncode(message));
+    final header = ascii.encode('Content-Length: ${body.length}\r\n\r\n');
+    _process?.stdin.add(header);
+    _process?.stdin.add(body);
   }
 
-  void _onData(String data) {
-    _buffer.write(data);
+  /// Feed raw bytes from the server's stdout. Public for testing framing.
+  void addBytes(List<int> data) {
+    if (_pending.isEmpty) {
+      _pending = Uint8List.fromList(data);
+    } else {
+      _pending =
+          (BytesBuilder(copy: false)
+                ..add(_pending)
+                ..add(data))
+              .takeBytes();
+    }
     _processBuffer();
+  }
+
+  /// Index of the `\r\n\r\n` header terminator in [_pending], or -1.
+  int _headerEnd() {
+    final b = _pending;
+    for (var i = 0; i + 3 < b.length; i++) {
+      if (b[i] == 13 && b[i + 1] == 10 && b[i + 2] == 13 && b[i + 3] == 10) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   void _processBuffer() {
     while (true) {
-      final content = _buffer.toString();
-
       // Parse Content-Length header if we don't have it
       if (_contentLength == null) {
-        final headerEnd = content.indexOf('\r\n\r\n');
+        final headerEnd = _headerEnd();
         if (headerEnd == -1) return; // Wait for complete header
 
-        final header = content.substring(0, headerEnd);
+        final header = latin1.decode(
+          Uint8List.sublistView(_pending, 0, headerEnd),
+        );
+        _pending = Uint8List.sublistView(_pending, headerEnd + 4);
         final match = RegExp(r'Content-Length:\s*(\d+)').firstMatch(header);
-        if (match == null) {
-          // Invalid header, skip
-          _buffer = StringBuffer(content.substring(headerEnd + 4));
-          continue;
-        }
+        if (match == null) continue; // Invalid header, skip
         _contentLength = int.parse(match.group(1)!);
-        _buffer = StringBuffer(content.substring(headerEnd + 4));
       }
 
-      // Check if we have complete content
-      final remaining = _buffer.toString();
-      if (remaining.length < _contentLength!) return;
+      // Wait until the full body (in bytes) has arrived
+      final length = _contentLength!;
+      if (_pending.length < length) return;
 
-      // Extract message
-      final messageStr = remaining.substring(0, _contentLength!);
-      _buffer = StringBuffer(remaining.substring(_contentLength!));
+      final body = Uint8List.sublistView(_pending, 0, length);
+      _pending = Uint8List.sublistView(_pending, length);
       _contentLength = null;
 
       try {
-        final message = jsonDecode(messageStr) as Map<String, dynamic>;
+        final message = jsonDecode(
+          utf8.decode(body, allowMalformed: true),
+        ) as Map<String, dynamic>;
         _handleMessage(message);
       } catch (e) {
         // Invalid JSON, skip
@@ -400,7 +431,7 @@ class LspClient {
         _handleServerRequest(message['id'], method, params);
       } else {
         // Notification
-        _notificationController.add(LspNotification(method, params ?? {}));
+        _notify(LspNotification(method, params ?? {}));
       }
     }
   }
@@ -410,22 +441,14 @@ class LspClient {
     String method,
     Map<String, dynamic>? params,
   ) {
-    // Some servers send requests we need to respond to
-    Map<String, dynamic>? result;
-
-    switch (method) {
-      case 'workspace/configuration':
-        // Return empty config
-        result = {};
-        break;
-      case 'client/registerCapability':
-        result = null; // Acknowledge
-        break;
-      default:
-        // Unknown request, send null result
-        result = null;
-    }
-
+    final result = switch (method) {
+      // One (empty) value per requested configuration item.
+      'workspace/configuration' => [
+        for (final _ in (params?['items'] as List?) ?? const []) null,
+      ],
+      // client/registerCapability and unknown requests: acknowledge.
+      _ => requestHandler?.call(method, params),
+    };
     _sendResponse(id, result);
   }
 
@@ -435,24 +458,26 @@ class LspClient {
   }
 
   void _onError(dynamic error) {
-    _notificationController.add(
-      LspNotification('error', {'message': 'LSP stream error: $error'}),
-    );
+    _notify(LspNotification('error', {'message': 'LSP stream error: $error'}));
   }
 
   void _onDone() {
     _initialized = false;
     _process = null;
-    for (final completer in _pendingRequests.values) {
-      completer.completeError('LSP connection closed');
-    }
-    _pendingRequests.clear();
-    _notificationController.add(LspNotification('disconnected', {}));
+    _failPending('LSP connection closed');
+    _notify(LspNotification('disconnected', {}));
   }
 
-  void dispose() {
-    stop();
-    _notificationController.close();
+  void _notify(LspNotification notification) {
+    if (!_notificationController.isClosed) {
+      _notificationController.add(notification);
+    }
+  }
+
+  /// Stop the server and close the notification stream.
+  Future<void> dispose() async {
+    await stop();
+    await _notificationController.close();
   }
 }
 
