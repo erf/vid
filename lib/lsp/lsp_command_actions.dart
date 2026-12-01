@@ -1,7 +1,7 @@
-import '../../editor.dart';
-import '../../file_buffer/file_buffer.dart';
-import '../../message.dart';
-import '../../line_edit/line_edit_base.dart';
+import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
+import '../message.dart';
+import '../line_edit/line_edit_base.dart';
 import 'diagnostics_popup.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../../file_buffer/file_buffer.dart';
+import '../file_buffer/file_buffer.dart';
 import 'lsp_protocol.dart';
 
 /// Caches LSP diagnostics per file URI.

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:test/test.dart';
-import 'package:vid/features/lsp/lsp_client.dart';
-import 'package:vid/features/lsp/lsp_position.dart';
-import 'package:vid/features/lsp/lsp_protocol.dart';
+import 'package:vid/lsp/lsp_client.dart';
+import 'package:vid/lsp/lsp_position.dart';
+import 'package:vid/lsp/lsp_protocol.dart';
 import 'package:vid/file_buffer/file_buffer.dart';
 
 List<int> frame(Map<String, dynamic> message) {

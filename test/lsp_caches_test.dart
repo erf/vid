@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
-import 'package:vid/features/lsp/lsp_caches.dart';
-import 'package:vid/features/lsp/lsp_protocol.dart';
+import 'package:vid/lsp/lsp_caches.dart';
+import 'package:vid/lsp/lsp_protocol.dart';
 import 'package:vid/file_buffer/file_buffer.dart';
 import 'package:vid/highlighting/token.dart';
 

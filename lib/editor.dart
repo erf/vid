@@ -13,15 +13,14 @@ import 'command.dart';
 import 'config.dart';
 import 'edit_operation.dart';
 import 'error_or.dart';
-import 'features/cursor_position/cursor_position_feature.dart';
-import 'features/feature_registry.dart';
-import 'features/lsp/lsp_feature.dart';
-import 'features/lsp/lsp_protocol.dart';
+import 'cursor_positions.dart';
 import 'file_buffer/file_buffer.dart';
 import 'gutter.dart';
 import 'highlighting/highlighter.dart';
 import 'highlighting/theme.dart';
 import 'jump_list.dart';
+import 'lsp/lsp.dart';
+import 'lsp/lsp_protocol.dart';
 import 'message.dart';
 import 'modes.dart';
 import 'motion/motion.dart';
@@ -50,10 +49,11 @@ class Editor {
   /// Whether the current message is untimed (should clear on next input).
   var _messageUntimed = false;
 
-  FeatureRegistry? featureRegistry;
+  /// LSP clients. Set in [init]; null in tests that skip it.
+  Lsp? lsp;
 
-  /// Convenience getter for the LSP feature.
-  LspFeature? get lsp => featureRegistry?.get<LspFeature>();
+  /// Remembered cursor positions. Set in [init]; null in tests that skip it.
+  CursorPositions? _cursorPositions;
 
   late final Highlighter _highlighter;
   late final Renderer renderer;
@@ -81,7 +81,7 @@ class Editor {
     _bufferManager.current = buffer;
   }
 
-  List<FileBuffer> get buffers => _bufferManager.buffers; // Expose for features
+  List<FileBuffer> get buffers => _bufferManager.buffers;
   int get bufferCount => _bufferManager.count;
   int get currentBufferIndex => _bufferManager.currentIndex;
 
@@ -96,10 +96,12 @@ class Editor {
       workingDirectory: workingDirectory,
       onAttach: _attachBuffer,
       onActivated: _onBufferActivated,
-      onBufferSwitch: (oldBuffer, newBuffer) =>
-          featureRegistry?.notifyBufferSwitch(oldBuffer, newBuffer),
-      onOpened: (buffer) => featureRegistry?.notifyFileOpen(buffer),
-      onClosing: (buffer) => featureRegistry?.notifyBufferClose(buffer),
+      onBufferSwitch: (oldBuffer, _) => _cursorPositions?.remember(oldBuffer),
+      onOpened: _onFileOpen,
+      onClosing: (buffer) {
+        _cursorPositions?.remember(buffer);
+        lsp?.onBufferClose(buffer);
+      },
       onEmpty: quit,
     );
     _bufferManager.add(
@@ -115,8 +117,13 @@ class Editor {
 
   void _attachBuffer(FileBuffer buffer) {
     buffer.addListener((buf, start, end, newText, oldText) {
-      featureRegistry?.notifyTextChange(buf, start, end, newText, oldText);
+      lsp?.onTextChange(buf, start, end, newText, oldText);
     });
+  }
+
+  void _onFileOpen(FileBuffer buffer) {
+    _cursorPositions?.restore(buffer, terminal);
+    lsp?.onFileOpen(buffer);
   }
 
   /// Initialize the editor with command-line arguments.
@@ -133,7 +140,7 @@ class Editor {
       if (loadResult.hasError) return ErrorOr.error(loadResult.error!);
     }
     _initTerminal(fileArgs.firstOrNull?.path);
-    _initFeatures();
+    _initServices();
     _applyLineArgs(fileArgs);
 
     draw();
@@ -162,15 +169,12 @@ class Editor {
     return ErrorOr.value(null);
   }
 
-  void _initFeatures() {
-    featureRegistry = FeatureRegistry([
-      CursorPositionFeature(this),
-      LspFeature(this),
-    ]);
-    featureRegistry?.notifyInit();
+  void _initServices() {
+    _cursorPositions = CursorPositions()..load();
+    lsp = Lsp(this)..onInit();
 
     for (final buffer in buffers) {
-      featureRegistry?.notifyFileOpen(buffer);
+      _onFileOpen(buffer);
     }
   }
 
@@ -251,7 +255,10 @@ class Editor {
   }
 
   void quit() {
-    featureRegistry?.notifyQuit();
+    _cursorPositions
+      ?..remember(file)
+      ..save();
+    lsp?.onQuit();
 
     terminal.write(
       Ansi.bracketedPasteMode(false),
@@ -319,12 +326,12 @@ class Editor {
     var diagnosticCount = 0;
     List<SemanticToken>? semanticTokens;
     GutterSigns? gutterSigns;
-    final lspFeature = lsp;
+    final lsp = this.lsp;
     final path = file.absolutePath;
-    if (lspFeature != null && lspFeature.isConnected && path != null) {
+    if (lsp != null && lsp.isConnected && path != null) {
       final uri = fileUri(path);
-      final diagnostics = lspFeature.getDiagnostics(uri);
-      final linesWithCodeActions = lspFeature.getLinesWithCodeActions(uri);
+      final diagnostics = lsp.getDiagnostics(uri);
+      final linesWithCodeActions = lsp.getLinesWithCodeActions(uri);
       diagnosticCount = diagnostics.length;
 
       // Build gutter signs from diagnostics and code actions
@@ -334,8 +341,8 @@ class Editor {
       }
 
       // Get cached semantic tokens if available
-      if (config.semanticHighlighting && lspFeature.supportsSemanticTokens) {
-        semanticTokens = lspFeature.getSemanticTokens(uri);
+      if (config.semanticHighlighting && lsp.supportsSemanticTokensFor(path)) {
+        semanticTokens = lsp.getSemanticTokens(uri);
       }
     }
 

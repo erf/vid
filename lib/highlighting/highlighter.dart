@@ -1,4 +1,4 @@
-import '../features/lsp/lsp_protocol.dart';
+import '../lsp/lsp_protocol.dart';
 import '../line_info.dart';
 import 'theme.dart';
 

@@ -1,4 +1,4 @@
-import '../../highlighting/token.dart';
+import '../highlighting/token.dart';
 
 import 'lsp_client.dart';
 

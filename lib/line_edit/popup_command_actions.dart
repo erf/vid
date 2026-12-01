@@ -1,5 +1,5 @@
 import '../editor.dart';
-import '../features/lsp/references_popup.dart';
+import '../lsp/references_popup.dart';
 import '../file_buffer/file_buffer.dart';
 import '../popup/file_browser.dart';
 import '../popup/help_popup.dart';

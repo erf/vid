@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'config.dart';
-import 'features/lsp/lsp_config_loader.dart';
-import 'features/lsp/lsp_server_config.dart';
+import 'lsp/lsp_config_loader.dart';
+import 'lsp/lsp_server_config.dart';
 import 'xdg_paths.dart';
 
 import 'package:yaml/yaml.dart';

@@ -7,7 +7,7 @@ import 'config.dart';
 import 'file_buffer/file_buffer.dart';
 import 'gutter.dart';
 import 'highlighting/highlighter.dart';
-import 'features/lsp/lsp_protocol.dart';
+import 'lsp/lsp_protocol.dart';
 import 'message.dart';
 import 'message_renderer.dart';
 import 'popup/popup.dart';

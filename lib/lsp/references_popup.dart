@@ -1,8 +1,8 @@
-import '../../editor.dart';
-import '../../file_buffer/file_buffer.dart';
-import '../../message.dart';
-import '../../popup/popup.dart';
-import 'lsp_feature.dart';
+import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
+import '../message.dart';
+import '../popup/popup.dart';
+import 'lsp.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 

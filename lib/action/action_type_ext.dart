@@ -10,7 +10,7 @@ import 'history_actions.dart';
 import 'popup_actions.dart';
 import 'replace_actions.dart';
 import 'selection_actions.dart';
-import '../features/lsp/lsp_actions.dart';
+import '../lsp/lsp_actions.dart';
 import 'action_type.dart';
 
 extension ActionTypeExt on ActionType {

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
-import '../features/lsp/lsp_feature.dart';
-import '../features/lsp/lsp_protocol.dart';
+import '../lsp/lsp.dart';
+import '../lsp/lsp_protocol.dart';
 import '../popup/popup.dart';
 import 'action_base.dart';
 import '../regex.dart';
@@ -14,7 +14,7 @@ class ShowCompletion extends Action {
 
   @override
   void call(Editor e, FileBuffer f) {
-    final lsp = e.featureRegistry?.get<LspFeature>();
+    final lsp = e.lsp;
     if (lsp == null || !lsp.isConnected || f.absolutePath == null) {
       e.showMessage(.info('LSP not connected'));
       return;
@@ -47,7 +47,7 @@ class ShowCompletion extends Action {
     FileBuffer f,
     int wordStart,
     int wordEnd,
-    LspFeature lsp,
+    Lsp lsp,
   ) async {
     final path = f.absolutePath!;
     final uri = fileUri(path);

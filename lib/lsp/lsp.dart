@@ -1,20 +1,18 @@
 import 'dart:async';
 
-import '../../editor.dart';
-import '../feature.dart';
-import '../../file_buffer/file_buffer.dart';
-import '../../message.dart';
+import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
+import '../message.dart';
 import 'lsp_caches.dart';
 import 'lsp_client.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 import 'lsp_server_config.dart';
 
-/// Helper class to hold LSP range positions for incremental sync.
 /// The LSP server for a file plus the cursor position, as needed by
 /// requests like definition, hover, references and rename.
 typedef LspTarget = ({
-  LspFeature lsp,
+  Lsp lsp,
   LspProtocol protocol,
   String uri,
   int line,
@@ -49,8 +47,10 @@ LspTarget? lspTarget(Editor editor, FileBuffer file) {
   );
 }
 
-/// Feature that manages multiple LSP clients for different languages.
-class LspFeature extends Feature {
+/// Manages multiple LSP clients for different languages.
+class Lsp {
+  final Editor editor;
+
   /// Map of server key to LSP client (e.g., 'dart' -> LspClient).
   final Map<String, LspClient> _clients = {};
 
@@ -72,7 +72,7 @@ class LspFeature extends Feature {
   /// Semantic-token cache (current + previous + debounce timers), per file URI.
   final _semanticTokensCache = LspSemanticTokensCache();
 
-  LspFeature(super.editor);
+  Lsp(this.editor);
 
   /// Server key for the server handling [path]'s extension, if any.
   String? _serverKeyForPath(String path) {
@@ -96,12 +96,6 @@ class LspFeature extends Feature {
     if (client == null || !client.isConnected) return false;
     if (!client.supportsSemanticTokens) return false;
     return !(client.serverConfig?.disableSemanticTokens ?? false);
-  }
-
-  /// Legacy accessor - checks current file.
-  bool get supportsSemanticTokens {
-    final path = editor.file.absolutePath;
-    return supportsSemanticTokensFor(path);
   }
 
   /// Get cached semantic tokens for a file.
@@ -160,18 +154,14 @@ class LspFeature extends Feature {
   Set<int> getLinesWithCodeActions(String? uri) =>
       _codeActionsCache.getLines(uri);
 
-  /// Get first error diagnostic message for display.
-  @override
   void onInit() {
     _startLspServers();
   }
 
-  @override
   void onQuit() {
     _stopAllLspServers(immediate: true);
   }
 
-  @override
   void onFileOpen(FileBuffer file) {
     if (file.absolutePath == null) return;
 
@@ -217,7 +207,6 @@ class LspFeature extends Feature {
     requestSemanticTokens(uri, immediate: true);
   }
 
-  @override
   void onBufferClose(FileBuffer file) {
     if (file.absolutePath == null) return;
 
@@ -233,7 +222,6 @@ class LspFeature extends Feature {
     clearSemanticTokens(uri);
   }
 
-  @override
   void onFileSave(FileBuffer file) {
     final path = file.absolutePath;
     if (path == null) return;
@@ -243,7 +231,6 @@ class LspFeature extends Feature {
     _protocols[serverKey]?.didSave(uri);
   }
 
-  @override
   void onTextChange(
     FileBuffer file,
     int start,

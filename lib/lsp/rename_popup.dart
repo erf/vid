@@ -1,12 +1,12 @@
-import '../../editor.dart';
-import '../../file_buffer/file_buffer.dart';
-import '../../message.dart';
-import '../../popup/popup.dart';
-import 'lsp_feature.dart';
+import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
+import '../message.dart';
+import '../popup/popup.dart';
+import 'lsp.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 import 'references_popup.dart';
-import '../../regex.dart';
+import '../regex.dart';
 
 /// Show rename popup and handle the rename flow.
 class RenamePopup {

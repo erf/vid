@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import '../../xdg_paths.dart';
+import '../xdg_paths.dart';
 
 import 'package:yaml/yaml.dart';
 

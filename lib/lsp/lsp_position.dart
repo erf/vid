@@ -1,6 +1,6 @@
-import '../../editor.dart';
-import '../../file_buffer/file_buffer.dart';
-import '../../message.dart';
+import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
+import '../message.dart';
 import 'lsp_protocol.dart';
 
 /// Convert an LSP position (line, character) to a text offset in [file].

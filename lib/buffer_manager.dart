@@ -3,12 +3,12 @@ import 'file_buffer/file_buffer.dart';
 
 /// Owns the list of open buffers and the active buffer index.
 ///
-/// Editor-facing behavior that crosses concerns (terminal title, feature
-/// notifications, redraw, quitting) is delegated back via callbacks so the
-/// manager itself only deals with buffer list mechanics.
+/// Editor-facing behavior that crosses concerns (terminal title, LSP,
+/// cursor positions, redraw, quitting) is delegated back via callbacks so
+/// the manager itself only deals with buffer list mechanics.
 class BufferManager {
   /// Called when a buffer becomes managed; should attach text-change
-  /// listeners and notify features.
+  /// listeners.
   final void Function(FileBuffer buffer) onAttach;
 
   /// Called when the active buffer (or its path) changes; should update the
@@ -19,10 +19,12 @@ class BufferManager {
   final void Function(FileBuffer oldBuffer, FileBuffer newBuffer)
   onBufferSwitch;
 
-  /// Called after a buffer was opened; should notify features and redraw.
+  /// Called after a buffer was opened; should restore the
+  /// cursor position and notify LSP.
   final void Function(FileBuffer buffer) onOpened;
 
-  /// Called when a buffer is about to be closed; should notify features.
+  /// Called when a buffer is about to be closed; should remember
+  /// the cursor position and notify LSP.
   final void Function(FileBuffer buffer) onClosing;
 
   /// Called when the last buffer is closed; should quit the editor.

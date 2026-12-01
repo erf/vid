@@ -58,7 +58,7 @@ configure editor settings and LSP servers.
 
 - **`Editor`** (`lib/editor.dart`, ~700 lines) — top-level coordinator. Owns
   `_buffers`, the active buffer index, `Config`, `Renderer`, `Highlighter`,
-  the `FeatureRegistry`, the popup state, the jump list, and yank buffer.
+  `Lsp`, cursor positions, the popup state, the jump list, and yank buffer.
   Routes input through `bindings.dart` and dispatches the resulting
   `EditOperation` via `commitEdit`.
 
@@ -89,7 +89,7 @@ configure editor settings and LSP servers.
 4. After dispatch, `commitEdit` saves the operation for repeat (`.`), clears
    `desiredColumn` for non-vertical motions, and resets the edit builder.
 5. Any text change is published to listeners via `FileBuffer.addListener`,
-   which the `FeatureRegistry` forwards to features as `onTextChange`.
+   which `Editor` forwards to `Lsp.onTextChange`.
 
 ## Undo history
 
@@ -135,34 +135,18 @@ Rendering is split across focused modules so each concern is isolated:
   `matchToken`, `multilineEnd` and `scanMultiline`. `Tokenizer.findMultiline`
   memoizes multiline state per line start, so redraws don't rescan the file.
 
-## Features
+## LSP and cursor positions
 
-Cross-cutting concerns (LSP, cursor-position persistence) implement the
-`Feature` interface (`lib/features/feature.dart`):
+`Editor.init` creates `editor.lsp` (`Lsp`) and the private
+`CursorPositions`, and `Editor` calls them directly on buffer open, switch,
+close, save, text change and quit. Both stay null in tests that construct an
+`Editor` without calling `init`, so check `editor.lsp` for null.
 
-```dart
-abstract class Feature {
-  void onInit();
-  void onQuit();
-  void onFileOpen(FileBuffer file) {}
-  void onBufferSwitch(FileBuffer previous, FileBuffer next) {}
-  void onBufferClose(FileBuffer file) {}
-  void onFileSave(FileBuffer file) {}
-  void onTextChange(FileBuffer file, int start, int end,
-                    String newText, String oldText) {}
-}
-```
+`CursorPositions` (`lib/cursor_positions.dart`) remembers the cursor per file
+in `$XDG_CACHE_HOME/vid/cursor_positions`, one `path,offset` line per file.
 
-`FeatureRegistry` (`lib/features/feature_registry.dart`) holds the active
-features and fans out lifecycle events. Features are accessed by type:
-
-```dart
-final lsp = editor.featureRegistry?.get<LspFeature>();
-```
-
-`LspFeature` (`lib/features/lsp/lsp_feature.dart`) manages multiple LSP
-clients keyed by server config. Per-URI caches live in
-`lib/features/lsp/lsp_caches.dart`:
+`Lsp` (`lib/lsp/lsp.dart`) manages multiple LSP clients keyed by server
+config. Per-URI caches live in `lib/lsp/lsp_caches.dart`:
 
 - `LspDiagnosticsCache` — diagnostics per file.
 - `LspSemanticTokensCache` — current + previous tokens, debounce timers,
@@ -174,7 +158,7 @@ LSP requests about the cursor start from `lspTarget(editor, file)`, which
 resolves the server and position (or shows why LSP can't be used). Build
 file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
 `applyWorkspaceEdit`, and navigate with `jumpToPosition`
-(`lib/features/lsp/lsp_position.dart`). `LspProtocol` requests throw
+(`lib/lsp/lsp_position.dart`). `LspProtocol` requests throw
 `LspException` on server errors.
 
 ## Critical invariants
@@ -217,7 +201,6 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
   (`lib/operator/operator_base.dart`), register in `bindings.dart`.
 - **New text object** — implement `TextObjectAction`
   (`lib/text_object/text_object_base.dart`), register in `bindings.dart`.
-- **New feature** — extend `Feature`, add to the list in `Editor._initFeatures`.
 - **New ex-command** — add to `lib/line_edit/` and the command map in
   `bindings.dart`.
 - **New language tokenizer** — add under `lib/highlighting/languages/`

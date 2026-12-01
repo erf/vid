@@ -4,7 +4,7 @@ import 'package:characters/characters.dart';
 
 import '../config.dart';
 import '../editor.dart';
-import '../features/lsp/diagnostics_popup.dart';
+import '../lsp/diagnostics_popup.dart';
 import '../file_buffer/file_buffer.dart';
 import '../motion/motion_base.dart';
 import '../operator/operator_actions.dart';

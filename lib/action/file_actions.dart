@@ -1,5 +1,5 @@
 import '../editor.dart';
-import '../features/lsp/lsp_command_actions.dart';
+import '../lsp/lsp_command_actions.dart';
 import '../file_buffer/file_buffer.dart';
 import 'action_base.dart';
 

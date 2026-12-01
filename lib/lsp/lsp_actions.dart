@@ -1,8 +1,8 @@
-import '../../action/action_base.dart';
-import '../../editor.dart';
-import '../../file_buffer/file_buffer.dart';
+import '../action/action_base.dart';
+import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
 import 'code_actions_popup.dart';
-import 'lsp_feature.dart';
+import 'lsp.dart';
 import 'lsp_protocol.dart';
 import 'references_popup.dart';
 import 'rename_popup.dart';

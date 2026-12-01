@@ -76,7 +76,7 @@ extension FileBufferIo on FileBuffer {
       return ErrorOr.error('Error saving file: \'$path\'');
     }
     setSavepoint();
-    e.featureRegistry?.notifyFileSave(this);
+    e.lsp?.onFileSave(this);
     e.terminal.write(Ansi.setTitle('vid $path'));
     return ErrorOr.value(true);
   }
