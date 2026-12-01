@@ -728,10 +728,17 @@ class Renderer {
     }
 
     if (file.hasMultipleCursors) {
-      // Show secondary cursors as single-character highlights.
-      // Skip first cursor (it's rendered as the actual terminal cursor).
+      // Show secondary cursors as single-character highlights. The primary
+      // cursor is the terminal cursor, but on a tab it is also highlighted so
+      // it spans the full tab width like secondary cursors do.
+      final primary = file.selections.first.cursor;
+      final onTab =
+          primary < file.text.length && file.text[primary] == Keys.tab;
       return (
-        file.selections.skip(1).map(cursorRange).toList(),
+        [
+          if (onTab) (primary, primary + 1),
+          ...file.selections.skip(1).map(cursorRange),
+        ],
         const <(int, int)>[],
       );
     }
