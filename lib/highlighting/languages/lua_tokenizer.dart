@@ -6,7 +6,7 @@ export '../tokenizer.dart' show Multiline;
 /// Regex-based tokenizer for Lua source code.
 ///
 /// Produces tokens with absolute byte positions for a given text range.
-class LuaTokenizer extends Tokenizer {
+class LuaTokenizer extends ScanningTokenizer {
   static const _keywords = {
     'and',
     'break',
@@ -51,43 +51,10 @@ class LuaTokenizer extends Tokenizer {
   );
   static final _identifier = RegExp(r'\b[a-zA-Z_][a-zA-Z0-9_]*\b');
 
+  /// Lua marks long comments with isRaw=true (strings use isRaw=false).
   @override
-  List<Token> tokenize(String text, int start, int end) {
-    final tokens = <Token>[];
-    var pos = start;
-    var state = findMultiline(text, start);
-
-    // If starting inside a multiline construct, find its end
-    if (state != null) {
-      final endPos = _findMultilineEnd(text, pos, end, state);
-      // isRaw=true means block comment, isRaw=false means string
-      final tokenType = state.isRaw ? TokenType.blockComment : TokenType.string;
-      tokens.add(Token(tokenType, pos, endPos));
-      pos = endPos;
-      if (endPos < end && _consumedDelimiter(text, endPos, state)) {
-        state = null;
-      }
-    }
-
-    while (pos < end) {
-      // Skip whitespace
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      final result = _matchToken(text, pos, end);
-      if (result != null) {
-        tokens.add(result.token);
-        pos = result.nextPos;
-        state = result.state;
-      } else {
-        pos++;
-      }
-    }
-
-    return tokens;
-  }
+  TokenType multilineType(Multiline state) =>
+      state.isRaw ? TokenType.blockComment : TokenType.string;
 
   @override
   Multiline? findMultiline(String text, int startByte) {
@@ -150,7 +117,13 @@ class LuaTokenizer extends Tokenizer {
     return null;
   }
 
-  _MatchResult? _matchToken(String text, int pos, int endByte) {
+  @override
+  TokenMatch? matchToken(
+    String text,
+    int pos,
+    int endByte,
+    List<Token> tokens,
+  ) {
     // Single-line comment: --
     if (matchesAt(text, pos, '--')) {
       // Check for long comment --[[ or --[=[
@@ -162,23 +135,15 @@ class LuaTokenizer extends Tokenizer {
           if (closePos == -1) {
             // Unclosed block comment - extends to end
             // Use isRaw=true to indicate block comment
-            return _MatchResult(
-              Token(.blockComment, pos, endByte),
-              endByte,
-              Multiline(delimiter, isRaw: true),
-            );
+            return TokenMatch(Token(.blockComment, pos, endByte), endByte);
           }
           final tokenEnd = closePos + delimiter.length;
-          return _MatchResult(
-            Token(.blockComment, pos, tokenEnd),
-            tokenEnd,
-            null,
-          );
+          return TokenMatch(Token(.blockComment, pos, tokenEnd), tokenEnd);
         }
       }
       // Regular line comment
       final lineEnd = findLineEnd(text, pos, text.length);
-      return _MatchResult(Token(.lineComment, pos, lineEnd), lineEnd, null);
+      return TokenMatch(Token(.lineComment, pos, lineEnd), lineEnd);
     }
 
     // Long bracket string [[ or [=[
@@ -189,44 +154,31 @@ class LuaTokenizer extends Tokenizer {
         final closePos = text.indexOf(delimiter, pos + level.length);
         if (closePos == -1) {
           // Unclosed - extends to end
-          return _MatchResult(
-            Token(.string, pos, endByte),
-            endByte,
-            Multiline(delimiter),
-          );
+          return TokenMatch(Token(.string, pos, endByte), endByte);
         }
         final tokenEnd = closePos + delimiter.length;
-        return _MatchResult(Token(.string, pos, tokenEnd), tokenEnd, null);
+        return TokenMatch(Token(.string, pos, tokenEnd), tokenEnd);
       }
     }
 
     // Double-quoted string
     final dMatch = _doubleString.matchAsPrefix(text, pos);
     if (dMatch != null) {
-      return _MatchResult(
-        Token(.string, dMatch.start, dMatch.end),
-        dMatch.end,
-        null,
-      );
+      return TokenMatch(Token(.string, dMatch.start, dMatch.end), dMatch.end);
     }
 
     // Single-quoted string
     final sMatch = _singleString.matchAsPrefix(text, pos);
     if (sMatch != null) {
-      return _MatchResult(
-        Token(.string, sMatch.start, sMatch.end),
-        sMatch.end,
-        null,
-      );
+      return TokenMatch(Token(.string, sMatch.start, sMatch.end), sMatch.end);
     }
 
     // Number
     final numMatch = _number.matchAsPrefix(text, pos);
     if (numMatch != null) {
-      return _MatchResult(
+      return TokenMatch(
         Token(.number, numMatch.start, numMatch.end),
         numMatch.end,
-        null,
       );
     }
 
@@ -234,27 +186,20 @@ class LuaTokenizer extends Tokenizer {
     final idMatch = _identifier.matchAsPrefix(text, pos);
     if (idMatch != null) {
       final word = idMatch.group(0)!;
-      TokenType type;
-      if (_keywords.contains(word)) {
-        type = .keyword;
-      } else if (_literals.contains(word)) {
-        type = .literal;
-      } else if (_builtinTypes.contains(word)) {
-        type = .type;
-      } else {
-        type = .plain;
-      }
-      return _MatchResult(
-        Token(type, idMatch.start, idMatch.end),
-        idMatch.end,
-        null,
+      final type = classifyWord(
+        word,
+        keywords: _keywords,
+        literals: _literals,
+        types: _builtinTypes,
       );
+      return TokenMatch(Token(type, idMatch.start, idMatch.end), idMatch.end);
     }
 
     return null;
   }
 
-  int _findMultilineEnd(String text, int pos, int endByte, Multiline state) {
+  @override
+  int multilineEnd(String text, int pos, int endByte, Multiline state) {
     // For Lua, we store the actual delimiter for both strings and comments
     // isRaw=true indicates block comment, isRaw=false indicates string
     final delimiter = state.delimiter;
@@ -267,16 +212,6 @@ class LuaTokenizer extends Tokenizer {
     final closePos = text.indexOf(delimiter, pos);
     if (closePos == -1 || closePos >= endByte) return endByte;
     return closePos + delimiter.length;
-  }
-
-  bool _consumedDelimiter(String text, int pos, Multiline state) {
-    final delimiter = state.delimiter;
-    if (delimiter == null) {
-      // Legacy fallback
-      return pos >= 2 && matchesAt(text, pos - 2, ']]');
-    }
-    return pos >= delimiter.length &&
-        matchesAt(text, pos - delimiter.length, delimiter);
   }
 
   /// Match long bracket opening [[ or [=[ etc.
@@ -303,12 +238,4 @@ class LuaTokenizer extends Tokenizer {
     final eqCount = open.length - 2;
     return ']${'=' * eqCount}]';
   }
-}
-
-class _MatchResult {
-  final Token token;
-  final int nextPos;
-  final Multiline? state;
-
-  _MatchResult(this.token, this.nextPos, this.state);
 }

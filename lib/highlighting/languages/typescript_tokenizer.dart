@@ -1,4 +1,5 @@
 import '../token.dart';
+import '../tokenizer.dart';
 import 'javascript_tokenizer.dart';
 
 /// Regex-based tokenizer for TypeScript source code.
@@ -60,11 +61,15 @@ class TypeScriptTokenizer extends JavaScriptTokenizer {
     'Awaited',
   };
 
-  @override
-  Set<String> get keywords => {...super.keywords, ..._tsKeywords};
+  // Merged once (the getters are called for every identifier).
+  late final _allKeywords = {...super.keywords, ..._tsKeywords};
+  late final _allBuiltinTypes = {...super.builtinTypes, ..._tsBuiltinTypes};
 
   @override
-  Set<String> get builtinTypes => {...super.builtinTypes, ..._tsBuiltinTypes};
+  Set<String> get keywords => _allKeywords;
+
+  @override
+  Set<String> get builtinTypes => _allBuiltinTypes;
 
   static final _decoratorPattern = RegExp(r'@[a-zA-Z_$][a-zA-Z0-9_$]*');
 
@@ -82,7 +87,6 @@ class TypeScriptTokenizer extends JavaScriptTokenizer {
         return TokenMatch(
           Token(TokenType.decorator, pos, match.end),
           match.end,
-          null,
         );
       }
     }

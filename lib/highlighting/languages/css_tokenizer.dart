@@ -6,7 +6,7 @@ export '../tokenizer.dart' show Multiline;
 /// Regex-based tokenizer for CSS files.
 ///
 /// Produces tokens with absolute byte positions for a given text range.
-class CssTokenizer extends Tokenizer {
+class CssTokenizer extends ScanningTokenizer {
   /// At-rules (@media, @import, @keyframes, etc.)
   static final _atRule = RegExp(r'@[a-zA-Z-]+');
 
@@ -98,42 +98,6 @@ class CssTokenizer extends Tokenizer {
   static final _identifier = RegExp(r'[a-zA-Z_][a-zA-Z0-9_-]*');
 
   @override
-  List<Token> tokenize(String text, int start, int end) {
-    final tokens = <Token>[];
-    var pos = start;
-    var state = findMultiline(text, start);
-
-    // If starting inside a block comment, find its end
-    if (state != null) {
-      final endPos = _findBlockCommentEnd(text, pos, end);
-      tokens.add(Token(TokenType.blockComment, pos, endPos));
-      pos = endPos;
-      if (endPos < end && matchesAt(text, endPos - 2, '*/')) {
-        state = null;
-      }
-    }
-
-    while (pos < end) {
-      // Skip whitespace
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      final result = _matchToken(text, pos, end);
-      if (result != null) {
-        tokens.add(result.token);
-        pos = result.nextPos;
-        state = result.state;
-      } else {
-        pos++;
-      }
-    }
-
-    return tokens;
-  }
-
-  @override
   Multiline? findMultiline(String text, int startByte) {
     var pos = 0;
     Multiline? state;
@@ -175,7 +139,8 @@ class CssTokenizer extends Tokenizer {
     return state;
   }
 
-  int _findBlockCommentEnd(String text, int pos, int endByte) {
+  @override
+  int multilineEnd(String text, int pos, int endByte, Multiline state) {
     final endIdx = text.indexOf('*/', pos);
     if (endIdx == -1 || endIdx + 2 > endByte) {
       return endByte;
@@ -183,24 +148,29 @@ class CssTokenizer extends Tokenizer {
     return endIdx + 2;
   }
 
-  _TokenMatch? _matchToken(String text, int pos, int endByte) {
+  @override
+  TokenMatch? matchToken(
+    String text,
+    int pos,
+    int endByte,
+    List<Token> tokens,
+  ) {
     // Block comment /* */
     if (matchesAt(text, pos, '/*')) {
-      final endPos = _findBlockCommentEnd(text, pos + 2, endByte);
-      return _TokenMatch(
-        Token(TokenType.blockComment, pos, endPos),
-        endPos,
-        endPos < endByte && matchesAt(text, endPos - 2, '*/')
-            ? null
-            : Multiline.blockComment,
+      final endPos = multilineEnd(
+        text,
+        pos + 2,
+        endByte,
+        Multiline.blockComment,
       );
+      return TokenMatch(Token(TokenType.blockComment, pos, endPos), endPos);
     }
 
     // At-rule (@media, @import, etc.)
     if (text[pos] == '@') {
       final match = _atRule.matchAsPrefix(text, pos);
       if (match != null) {
-        return _TokenMatch(Token(TokenType.keyword, pos, match.end), match.end);
+        return TokenMatch(Token(TokenType.keyword, pos, match.end), match.end);
       }
     }
 
@@ -208,7 +178,7 @@ class CssTokenizer extends Tokenizer {
     if (text[pos] == '#') {
       final hexMatch = _hexColor.matchAsPrefix(text, pos);
       if (hexMatch != null) {
-        return _TokenMatch(
+        return TokenMatch(
           Token(TokenType.number, pos, hexMatch.end),
           hexMatch.end,
         );
@@ -216,10 +186,7 @@ class CssTokenizer extends Tokenizer {
       // ID selector (#id)
       final idMatch = _idSelector.matchAsPrefix(text, pos);
       if (idMatch != null) {
-        return _TokenMatch(
-          Token(TokenType.type, pos, idMatch.end),
-          idMatch.end,
-        );
+        return TokenMatch(Token(TokenType.type, pos, idMatch.end), idMatch.end);
       }
     }
 
@@ -227,7 +194,7 @@ class CssTokenizer extends Tokenizer {
     if (text[pos] == '.') {
       final match = _classSelector.matchAsPrefix(text, pos);
       if (match != null) {
-        return _TokenMatch(Token(TokenType.type, pos, match.end), match.end);
+        return TokenMatch(Token(TokenType.type, pos, match.end), match.end);
       }
     }
 
@@ -235,7 +202,7 @@ class CssTokenizer extends Tokenizer {
     if (text[pos] == ':') {
       final match = _pseudo.matchAsPrefix(text, pos);
       if (match != null) {
-        return _TokenMatch(Token(TokenType.keyword, pos, match.end), match.end);
+        return TokenMatch(Token(TokenType.keyword, pos, match.end), match.end);
       }
     }
 
@@ -243,7 +210,7 @@ class CssTokenizer extends Tokenizer {
     if (text[pos] == '"') {
       final match = _doubleString.matchAsPrefix(text, pos);
       if (match != null) {
-        return _TokenMatch(Token(TokenType.string, pos, match.end), match.end);
+        return TokenMatch(Token(TokenType.string, pos, match.end), match.end);
       }
     }
 
@@ -251,7 +218,7 @@ class CssTokenizer extends Tokenizer {
     if (text[pos] == "'") {
       final match = _singleString.matchAsPrefix(text, pos);
       if (match != null) {
-        return _TokenMatch(Token(TokenType.string, pos, match.end), match.end);
+        return TokenMatch(Token(TokenType.string, pos, match.end), match.end);
       }
     }
 
@@ -262,7 +229,7 @@ class CssTokenizer extends Tokenizer {
         (c >= 0x30 && c <= 0x39) /* 0-9 */ ) {
       final match = _number.matchAsPrefix(text, pos);
       if (match != null && match.end > pos) {
-        return _TokenMatch(Token(TokenType.number, pos, match.end), match.end);
+        return TokenMatch(Token(TokenType.number, pos, match.end), match.end);
       }
     }
 
@@ -273,7 +240,7 @@ class CssTokenizer extends Tokenizer {
 
       // Check if it's a function call (followed by open paren)
       if (idMatch.end < text.length && text[idMatch.end] == '(') {
-        return _TokenMatch(
+        return TokenMatch(
           Token(TokenType.function, pos, idMatch.end),
           idMatch.end,
         );
@@ -285,7 +252,7 @@ class CssTokenizer extends Tokenizer {
         lookAhead++;
       }
       if (lookAhead < text.length && text[lookAhead] == ':') {
-        return _TokenMatch(
+        return TokenMatch(
           Token(TokenType.property, pos, idMatch.end),
           idMatch.end,
         );
@@ -293,7 +260,7 @@ class CssTokenizer extends Tokenizer {
 
       // Named color
       if (_namedColors.contains(word.toLowerCase())) {
-        return _TokenMatch(
+        return TokenMatch(
           Token(TokenType.number, pos, idMatch.end),
           idMatch.end,
         );
@@ -301,29 +268,21 @@ class CssTokenizer extends Tokenizer {
 
       // Keyword
       if (_keywords.contains(word.toLowerCase())) {
-        return _TokenMatch(
+        return TokenMatch(
           Token(TokenType.keyword, pos, idMatch.end),
           idMatch.end,
         );
       }
 
       // Plain identifier (element selector, etc.)
-      return _TokenMatch(Token(TokenType.plain, pos, idMatch.end), idMatch.end);
+      return TokenMatch(Token(TokenType.plain, pos, idMatch.end), idMatch.end);
     }
 
     // !important - just the exclamation mark if followed by 'important'
     if (text[pos] == '!' && matchesAt(text, pos + 1, 'important')) {
-      return _TokenMatch(Token(TokenType.keyword, pos, pos + 10), pos + 10);
+      return TokenMatch(Token(TokenType.keyword, pos, pos + 10), pos + 10);
     }
 
     return null;
   }
-}
-
-class _TokenMatch {
-  final Token token;
-  final int nextPos;
-  final Multiline? state;
-
-  _TokenMatch(this.token, this.nextPos, [this.state]);
 }

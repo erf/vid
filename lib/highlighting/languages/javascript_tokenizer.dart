@@ -7,7 +7,7 @@ export '../tokenizer.dart' show Multiline;
 ///
 /// Produces tokens with absolute byte positions for a given text range.
 /// Handles ES6+ syntax including template literals and regex literals.
-class JavaScriptTokenizer extends Tokenizer {
+class JavaScriptTokenizer extends ScanningTokenizer {
   static const _keywords = {
     'async',
     'await',
@@ -105,6 +105,8 @@ class JavaScriptTokenizer extends Tokenizer {
   );
   static final _identifier = RegExp(r'\b[a-zA-Z_$][a-zA-Z0-9_$]*\b');
   static final _typePattern = RegExp(r'^[A-Z][a-zA-Z0-9_$]*$');
+  static final _identChar = RegExp(r'[a-zA-Z0-9_$]');
+  static final _regexFlag = RegExp(r'[gimsuydr]');
 
   /// Characters that can precede a regex literal (not division)
   static const _regexPrecedingChars = {
@@ -137,45 +139,6 @@ class JavaScriptTokenizer extends Tokenizer {
     'yield',
     'await',
   };
-
-  @override
-  List<Token> tokenize(String text, int start, int end) {
-    final tokens = <Token>[];
-    var pos = start;
-    var state = findMultiline(text, start);
-
-    // If starting inside a multiline construct, find its end
-    if (state != null) {
-      final endPos = _findMultilineEnd(text, pos, end, state);
-      final tokenType = state.isComment
-          ? TokenType.blockComment
-          : TokenType.string;
-      tokens.add(Token(tokenType, pos, endPos));
-      pos = endPos;
-      if (endPos < end && _consumedDelimiter(text, endPos, state)) {
-        state = null;
-      }
-    }
-
-    while (pos < end) {
-      // Skip whitespace
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      final result = matchToken(text, pos, end, tokens);
-      if (result != null) {
-        tokens.add(result.token);
-        pos = result.nextPos;
-        state = result.state;
-      } else {
-        pos++;
-      }
-    }
-
-    return tokens;
-  }
 
   @override
   Multiline? findMultiline(String text, int startByte) {
@@ -240,6 +203,7 @@ class JavaScriptTokenizer extends Tokenizer {
     return state;
   }
 
+  @override
   TokenMatch? matchToken(
     String text,
     int pos,
@@ -248,23 +212,17 @@ class JavaScriptTokenizer extends Tokenizer {
   ) {
     // Line comment
     if (matchesAt(text, pos, '//')) {
-      var end = text.indexOf('\n', pos);
-      if (end == -1 || end > endByte) end = endByte;
-      return TokenMatch(Token(TokenType.lineComment, pos, end), end, null);
+      return lineComment(text, pos, endByte);
     }
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
       final endIdx = text.indexOf('*/', pos + 2);
       if (endIdx == -1) {
-        return TokenMatch(
-          Token(TokenType.blockComment, pos, endByte),
-          endByte,
-          Multiline.blockComment,
-        );
+        return TokenMatch(Token(TokenType.blockComment, pos, endByte), endByte);
       }
       final end = endIdx + 2;
-      return TokenMatch(Token(TokenType.blockComment, pos, end), end, null);
+      return TokenMatch(Token(TokenType.blockComment, pos, end), end);
     }
 
     // Template literal
@@ -275,11 +233,11 @@ class JavaScriptTokenizer extends Tokenizer {
     // Regular strings
     final dbl = _doubleString.matchAsPrefix(text, pos);
     if (dbl != null) {
-      return TokenMatch(Token(TokenType.string, pos, dbl.end), dbl.end, null);
+      return TokenMatch(Token(TokenType.string, pos, dbl.end), dbl.end);
     }
     final sgl = _singleString.matchAsPrefix(text, pos);
     if (sgl != null) {
-      return TokenMatch(Token(TokenType.string, pos, sgl.end), sgl.end, null);
+      return TokenMatch(Token(TokenType.string, pos, sgl.end), sgl.end);
     }
 
     // Regex literal - check context to distinguish from division
@@ -293,24 +251,21 @@ class JavaScriptTokenizer extends Tokenizer {
     // Numbers
     final num = _number.matchAsPrefix(text, pos);
     if (num != null) {
-      return TokenMatch(Token(TokenType.number, pos, num.end), num.end, null);
+      return TokenMatch(Token(TokenType.number, pos, num.end), num.end);
     }
 
     // Identifiers (keywords, literals, types)
     final ident = _identifier.matchAsPrefix(text, pos);
     if (ident != null) {
       final word = ident.group(0)!;
-      TokenType type;
-      if (keywords.contains(word)) {
-        type = TokenType.keyword;
-      } else if (literals.contains(word)) {
-        type = TokenType.literal;
-      } else if (builtinTypes.contains(word) || _typePattern.hasMatch(word)) {
-        type = TokenType.type;
-      } else {
-        type = TokenType.plain;
-      }
-      return TokenMatch(Token(type, pos, ident.end), ident.end, null);
+      final type = classifyWord(
+        word,
+        keywords: keywords,
+        literals: literals,
+        types: builtinTypes,
+        typePattern: _typePattern,
+      );
+      return TokenMatch(Token(type, pos, ident.end), ident.end);
     }
 
     return null;
@@ -321,15 +276,11 @@ class JavaScriptTokenizer extends Tokenizer {
     final endIdx = findTemplateLiteralEnd(text, searchStart);
 
     if (endIdx == -1 || endIdx >= endByte) {
-      return TokenMatch(
-        Token(TokenType.string, pos, endByte),
-        endByte,
-        const Multiline('`'),
-      );
+      return TokenMatch(Token(TokenType.string, pos, endByte), endByte);
     }
 
     final end = endIdx + 1;
-    return TokenMatch(Token(TokenType.string, pos, end), end, null);
+    return TokenMatch(Token(TokenType.string, pos, end), end);
   }
 
   /// Find end of template literal, handling escape sequences.
@@ -425,7 +376,7 @@ class JavaScriptTokenizer extends Tokenizer {
 
     // After identifier, number, ), ] - it's division
     if (prevChar == ')' || prevChar == ']') return false;
-    if (RegExp(r'[a-zA-Z0-9_$]').hasMatch(prevChar)) return false;
+    if (_identChar.hasMatch(prevChar)) return false;
 
     return true;
   }
@@ -452,10 +403,10 @@ class JavaScriptTokenizer extends Tokenizer {
       } else if (c == '/' && !inCharClass) {
         end++; // Include closing /
         // Match flags (g, i, m, s, u, y, d)
-        while (end < text.length && RegExp(r'[gimsuydr]').hasMatch(text[end])) {
+        while (end < text.length && _regexFlag.hasMatch(text[end])) {
           end++;
         }
-        return TokenMatch(Token(TokenType.regexp, pos, end), end, null);
+        return TokenMatch(Token(TokenType.regexp, pos, end), end);
       }
 
       end++;
@@ -464,7 +415,8 @@ class JavaScriptTokenizer extends Tokenizer {
     return null;
   }
 
-  int _findMultilineEnd(String text, int pos, int endByte, Multiline state) {
+  @override
+  int multilineEnd(String text, int pos, int endByte, Multiline state) {
     if (state.isComment) {
       final idx = text.indexOf('*/', pos);
       if (idx == -1) return endByte;
@@ -476,20 +428,4 @@ class JavaScriptTokenizer extends Tokenizer {
       return idx + 1 > endByte ? endByte : idx + 1;
     }
   }
-
-  bool _consumedDelimiter(String text, int pos, Multiline state) {
-    if (state.isComment) {
-      return pos >= 2 && text.substring(pos - 2, pos) == '*/';
-    } else {
-      return pos >= 1 && text[pos - 1] == '`';
-    }
-  }
-}
-
-class TokenMatch {
-  final Token token;
-  final int nextPos;
-  final Multiline? state;
-
-  TokenMatch(this.token, this.nextPos, this.state);
 }

@@ -6,7 +6,7 @@ export '../tokenizer.dart' show Multiline;
 /// Regex-based tokenizer for C source code.
 ///
 /// Produces tokens with absolute byte positions for a given text range.
-class CTokenizer extends Tokenizer {
+class CTokenizer extends ScanningTokenizer {
   static const _keywords = {
     'auto',
     'break',
@@ -83,42 +83,6 @@ class CTokenizer extends Tokenizer {
   static final _identifier = RegExp(r'\b[a-zA-Z_][a-zA-Z0-9_]*\b');
 
   @override
-  List<Token> tokenize(String text, int start, int end) {
-    final tokens = <Token>[];
-    var pos = start;
-    var state = findMultiline(text, start);
-
-    // If starting inside a block comment, find its end
-    if (state != null) {
-      final endPos = _findBlockCommentEnd(text, pos, end);
-      tokens.add(Token(.blockComment, pos, endPos));
-      pos = endPos;
-      if (endPos < end && matchesAt(text, endPos - 2, '*/')) {
-        state = null;
-      }
-    }
-
-    while (pos < end) {
-      // Skip whitespace
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      final result = _matchToken(text, pos, end);
-      if (result != null) {
-        tokens.add(result.token);
-        pos = result.nextPos;
-        state = result.state;
-      } else {
-        pos++;
-      }
-    }
-
-    return tokens;
-  }
-
-  @override
   Multiline? findMultiline(String text, int startByte) {
     var pos = 0;
     Multiline? state;
@@ -186,7 +150,8 @@ class CTokenizer extends Tokenizer {
     return state;
   }
 
-  int _findBlockCommentEnd(String text, int pos, int endByte) {
+  @override
+  int multilineEnd(String text, int pos, int endByte, Multiline state) {
     final endIdx = text.indexOf('*/', pos);
     if (endIdx == -1 || endIdx + 2 > endByte) {
       return endByte;
@@ -194,26 +159,26 @@ class CTokenizer extends Tokenizer {
     return endIdx + 2;
   }
 
-  _TokenMatch? _matchToken(String text, int pos, int endByte) {
+  @override
+  TokenMatch? matchToken(
+    String text,
+    int pos,
+    int endByte,
+    List<Token> tokens,
+  ) {
     // Line comment
     if (matchesAt(text, pos, '//')) {
-      var end = text.indexOf('\n', pos);
-      if (end == -1 || end > endByte) end = endByte;
-      return _TokenMatch(Token(.lineComment, pos, end), end, null);
+      return lineComment(text, pos, endByte);
     }
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
       final endIdx = text.indexOf('*/', pos + 2);
       if (endIdx == -1) {
-        return _TokenMatch(
-          Token(.blockComment, pos, endByte),
-          endByte,
-          Multiline.blockComment,
-        );
+        return TokenMatch(Token(.blockComment, pos, endByte), endByte);
       }
       final end = endIdx + 2;
-      return _TokenMatch(Token(.blockComment, pos, end), end, null);
+      return TokenMatch(Token(.blockComment, pos, end), end);
     }
 
     // Preprocessor directive
@@ -233,52 +198,40 @@ class CTokenizer extends Tokenizer {
           break;
         }
       }
-      return _TokenMatch(Token(.macro, pos, end), end, null);
+      return TokenMatch(Token(.macro, pos, end), end);
     }
 
     // String literal
     final str = _doubleString.matchAsPrefix(text, pos);
     if (str != null) {
-      return _TokenMatch(Token(.string, pos, str.end), str.end, null);
+      return TokenMatch(Token(.string, pos, str.end), str.end);
     }
 
     // Character literal
     final chr = _charLiteral.matchAsPrefix(text, pos);
     if (chr != null) {
-      return _TokenMatch(Token(.string, pos, chr.end), chr.end, null);
+      return TokenMatch(Token(.string, pos, chr.end), chr.end);
     }
 
     // Numbers
     final num = _number.matchAsPrefix(text, pos);
     if (num != null) {
-      return _TokenMatch(Token(.number, pos, num.end), num.end, null);
+      return TokenMatch(Token(.number, pos, num.end), num.end);
     }
 
     // Identifiers (keywords, literals, types)
     final ident = _identifier.matchAsPrefix(text, pos);
     if (ident != null) {
       final word = ident.group(0)!;
-      TokenType type;
-      if (_keywords.contains(word)) {
-        type = .keyword;
-      } else if (_literals.contains(word)) {
-        type = .literal;
-      } else if (_builtinTypes.contains(word)) {
-        type = .type;
-      } else {
-        type = .plain;
-      }
-      return _TokenMatch(Token(type, pos, ident.end), ident.end, null);
+      final type = classifyWord(
+        word,
+        keywords: _keywords,
+        literals: _literals,
+        types: _builtinTypes,
+      );
+      return TokenMatch(Token(type, pos, ident.end), ident.end);
     }
 
     return null;
   }
-}
-
-class _TokenMatch {
-  final Token token;
-  final int nextPos;
-  final Multiline? state;
-
-  _TokenMatch(this.token, this.nextPos, this.state);
 }
