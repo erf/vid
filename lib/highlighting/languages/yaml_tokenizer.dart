@@ -3,7 +3,7 @@ import '../tokenizer.dart';
 
 /// Regex-based tokenizer for YAML files.
 ///
-/// Produces tokens with absolute byte positions for a given text range.
+/// Produces tokens with absolute offsets for a given text range.
 class YamlTokenizer extends Tokenizer {
   /// Line comment (# to end of line)
   static final _lineComment = RegExp(r'#.*');

@@ -9,7 +9,7 @@ import 'file_buffer.dart';
 
 /// A text edit specifying a range to replace with new text.
 ///
-/// Similar to LSP's TextEdit: a range (start, end as byte offsets)
+/// Similar to LSP's TextEdit: a range (start, end as offsets)
 /// and the text to replace it with.
 class TextEdit {
   final int start;
@@ -120,7 +120,7 @@ List<TextOp> applyEdits(
 }
 
 /// A [TextEdit] paired with where the resulting cursor should land,
-/// expressed as a byte offset from the edit's start into the *new* text.
+/// expressed as a offset from the edit's start into the *new* text.
 ///
 /// - `cursorOffset = 0` places the cursor at `edit.start` (e.g. paste-before).
 /// - `cursorOffset = edit.newText.length` places it just past the inserted

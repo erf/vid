@@ -21,7 +21,7 @@ abstract class Feature {
   void onFileSave(FileBuffer file) {}
 
   /// Called when text changes in a buffer.
-  /// [start] and [end] are byte offsets in the old text.
+  /// [start] and [end] are offsets in the old text.
   /// [newText] is the replacement text.
   /// [oldText] is the text that was replaced.
   void onTextChange(

@@ -58,8 +58,8 @@ void main() {
     });
   });
 
-  group('filter editing with multi-byte graphemes', () {
-    // 'é' as single code point (U+00E9, 2 UTF-16 units? no — 1 unit, 2 UTF-8 bytes)
+  group('filter editing with multi-unit graphemes', () {
+    // 'é' as a single code point (U+00E9) is 1 UTF-16 code unit.
     // Emoji '😀' is 2 UTF-16 code units. Combining sequences span multiple units.
 
     test('removeFilterChar removes whole emoji, not half a surrogate pair', () {

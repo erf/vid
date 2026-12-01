@@ -1,4 +1,4 @@
-/// Range of byte offsets in the text
+/// Range of offsets in the text
 class Range {
   final int start;
   final int end;

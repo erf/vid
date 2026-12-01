@@ -16,7 +16,7 @@ class Multiline {
 
 /// Base class for language tokenizers.
 abstract class Tokenizer {
-  /// Tokenize a range of text, returning tokens with absolute byte positions.
+  /// Tokenize a range of text, returning tokens with absolute offsets.
   ///
   /// [text] is the full document text.
   /// [start] and [end] define the range to tokenize.

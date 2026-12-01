@@ -245,8 +245,8 @@ void main() {
     final f = e.file;
     f.text = 'abc d❤️‍🔥f ghi\njkl mno pqr\n';
     expect(WordPrevMotion(Regex.word)(e, f, 0), 0); // at start, stay
-    // Note: emoji sequence has length 14 bytes
-    // 'abc d❤️‍🔥f ghi\n' = 'abc ' (4) + 'd' (1) + emoji (14) + 'f ghi\n' (6)
+    // Note: the emoji sequence is 5 UTF-16 code units
+    // 'abc d❤️‍🔥f ghi\n' = 'abc ' (4) + 'd' (1) + emoji (5) + 'f ghi\n' (6)
     var emojiStart = 5;
     expect(WordPrevMotion(Regex.word)(e, f, 4), 0); // space -> abc
     expect(WordPrevMotion(Regex.word)(e, f, emojiStart), 4); // d -> space/abc

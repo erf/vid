@@ -3,7 +3,7 @@ import '../tokenizer.dart';
 
 /// Regex-based tokenizer for Bash/shell scripts.
 ///
-/// Produces tokens with absolute byte positions for a given text range.
+/// Produces tokens with absolute offsets for a given text range.
 class BashTokenizer extends Tokenizer {
   /// Shell keywords
   static const _keywords = {

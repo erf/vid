@@ -19,12 +19,12 @@ import 'string_ext.dart';
 /// Map a render-column window `[startCol, endCol)` over the tab-expanded form
 /// of [original] back to the raw text.
 ///
-/// Returns the byte offset where the window starts and the raw substring whose
+/// Returns the offset where the window starts and the raw substring whose
 /// tab-expansion fills the window. Tabs count as [tabWidth] columns; wide
 /// chars (CJK, emoji) count as their terminal width; never splits a grapheme
 /// cluster. A wide char straddling either edge is excluded (visibleLine
 /// renders a left-edge straddler as a padding space and drops a right-edge
-/// one), so byte ranges line up with what is actually drawn.
+/// one), so offset ranges line up with what is actually drawn.
 ({int byteOffset, String slice}) _renderedToOriginalSlice(
   String original,
   int startCol,
@@ -35,7 +35,7 @@ import 'string_ext.dart';
   var byteOffset = 0;
   var straddle = false;
 
-  // Find the byte offset of the first cluster whose cell range reaches
+  // Find the offset of the first cluster whose cell range reaches
   // startCol. A wide char straddling the boundary is left out (padding).
   for (final char in original.characters) {
     if (col >= startCol) break;
@@ -55,7 +55,7 @@ import 'string_ext.dart';
     if (cur >= endCol) break;
     final w = char == '\t' ? tabWidth : char.charWidth(tabWidth);
     // A wide char straddling the right edge is dropped by visibleLine;
-    // exclude it from the slice so byte ranges line up.
+    // exclude it from the slice so offset ranges line up.
     if (cur + w > endCol && cur >= startCol) break;
     buf.write(char);
     cur += w;
@@ -72,13 +72,13 @@ class _RowPlan {
   /// The logical line number (0-based), -1 for past-end-of-file '~' rows.
   final int lineNum;
 
-  /// Byte offset of the start of the logical line.
+  /// Offset of the start of the logical line.
   final int lineStartByte;
 
-  /// Byte length of the logical line (excluding the newline).
+  /// Length of the logical line (excluding the newline).
   final int lineLength;
 
-  /// Byte offset within the line where this row's content starts.
+  /// Offset within the line where this row's content starts.
   final int byteOffset;
 
   /// Display text for this row (tab-expanded); empty for '~' rows and
@@ -86,7 +86,7 @@ class _RowPlan {
   final String chunk;
 
   /// Raw (tab-containing) text corresponding to [chunk], used for styling
-  /// so tokens/selections resolve by byte offset.
+  /// so tokens/selections resolve by offset.
   final String raw;
 
   /// Render column offset of this row within the line (wrap offset, or
@@ -133,7 +133,7 @@ class ScreenRowInfo {
   /// The render column offset within the line (for wrapped lines)
   final int wrapCol;
 
-  /// The byte offset of the start of this line
+  /// The offset of the start of this line
   final int lineStartByte;
 
   const ScreenRowInfo({
@@ -193,7 +193,7 @@ class Renderer {
   }) {
     file.clampCursor();
 
-    // Compute cursorLine and viewportLine from byte offsets
+    // Compute cursorLine and viewportLine from offsets
     int cursorLine = file.lineNumber(file.cursor);
     int viewportLine = file.lineNumber(file.viewport);
 
@@ -672,7 +672,7 @@ class Renderer {
     return (chunk, end: wrapCol + width, width: width);
   }
 
-  /// Compute selection and secondary-cursor byte ranges for rendering.
+  /// Compute selection and secondary-cursor offset ranges for rendering.
   /// In visual line mode, selections are expanded to full lines.
   (List<(int, int)>, List<(int, int)>) _computeSelectionRanges(
     FileBuffer file,
@@ -682,7 +682,7 @@ class Renderer {
       var end = s.cursor < file.text.length
           ? file.nextGrapheme(s.cursor)
           : s.cursor;
-      // Ensure we always have a visible highlight (at least 1 byte)
+      // Ensure we always have a visible highlight (at least 1 code unit)
       if (end == s.cursor && s.cursor < file.text.length) {
         end = s.cursor + 1;
       }

@@ -3,7 +3,7 @@ import '../tokenizer.dart';
 
 /// Regex-based tokenizer for Markdown files.
 ///
-/// Produces tokens with absolute byte positions for a given text range.
+/// Produces tokens with absolute offsets for a given text range.
 class MarkdownTokenizer extends Tokenizer {
   /// Code fence marker (``` or ~~~)
   static final _codeFence = RegExp(r'(`{3,}|~{3,})');

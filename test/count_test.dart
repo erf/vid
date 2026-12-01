@@ -53,7 +53,7 @@ void main() {
     f.cursor = 0;
     e.input('10w');
     // 10w from start goes: abc->def->ghi->jkl->mno->pqr->stu->vwx->yz->æøå->the
-    // 'the' starts at grapheme column 39 (byte offset 41, since æøå is 6 bytes)
+    // 'the' starts at grapheme column 39 (also offset 39: æøå is 3 code units)
     expect(f.columnInLine(f.cursor), 39);
   });
 
@@ -105,7 +105,7 @@ void main() {
     final f = e.file;
     f.text = 'abc\ndef\nghi\n';
     // Original test: Position(c: 4, l: 0) - column 4 on line 0, clamped to end of 'abc'
-    // In byte-offset: this should be cursor at position 2 (last char 'c' of 'abc')
+    // As an offset: this should be cursor at position 2 (last char 'c' of 'abc')
     // or position 3 (the newline), depending on clamping behavior
     f.cursor = 2; // On line 0, 'c' position
     e.input('2dd');

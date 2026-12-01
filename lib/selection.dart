@@ -9,10 +9,10 @@ import 'string_ext.dart';
 /// is the movable point. This allows tracking selection direction.
 /// When anchor == cursor, the selection is collapsed (no visual selection).
 class Selection {
-  /// The fixed point where selection started (byte offset).
+  /// The fixed point where selection started (offset).
   final int anchor;
 
-  /// The movable cursor position (byte offset).
+  /// The movable cursor position (offset).
   final int cursor;
 
   const Selection(this.anchor, this.cursor);
@@ -74,7 +74,7 @@ extension SelectionListExt on List<Selection> {
 /// cursor-based selections consistent with visual mode motions.
 /// For empty matches, creates a collapsed selection.
 ///
-/// If [start] is provided, matching begins at that byte offset.
+/// If [start] is provided, matching begins at that offset.
 /// If [end] is provided, only matches starting before [end] are included.
 List<Selection> selectAllMatches(
   String text,

@@ -91,7 +91,7 @@ void main() {
     );
     final f = e.file;
     f.text = 'ab🪼de\n';
-    // 'ab' is 2 bytes, then emoji at offset 2
+    // 'ab' is 2 code units, then emoji at offset 2
     f.deleteAt(2);
     expect(f.text, 'abde\n');
   });
@@ -103,7 +103,7 @@ void main() {
     );
     final f = e.file;
     f.text = 'ab🪼de\n';
-    // 'ab' is 2 bytes, then emoji at offset 2
+    // 'ab' is 2 code units, then emoji at offset 2
     f.replaceAt(2, 'X');
     expect(f.text, 'abXde\n');
   });
@@ -116,7 +116,7 @@ void main() {
     e.file = FileBuffer(text: 'abc\nd👩‍👩‍👦‍👦f\nghi\n');
     final f = e.file;
     // Delete range from 0 to start of second line content ('d')
-    // 'abc\n' is 4 bytes, so offset 4 is 'd'
+    // 'abc\n' is 4 code units, so offset 4 is 'd'
     f.deleteRange(Range(0, 4), config: e.config); // removes 'abc\n'
     f.deleteAt(0, config: e.config); // removes 'd'
     f.deleteAt(0, config: e.config); // removes emoji (👩‍👩‍👦‍👦)

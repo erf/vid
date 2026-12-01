@@ -48,7 +48,7 @@ class PopupState<T> {
   /// Current filter text.
   final String filterText;
 
-  /// Cursor position within filter text (byte offset).
+  /// Cursor position within filter text (offset).
   final int filterCursor;
 
   /// Callback when an item is selected.

@@ -22,7 +22,7 @@ enum ColumnClamp {
   lineEnd,
 }
 
-/// Navigation helpers for byte-offset based cursor/viewport operations
+/// Navigation helpers for offset-based cursor/viewport operations
 extension FileBufferNav on FileBuffer {
   /// Get the text of line n (excluding \n) - O(1)
   String lineTextAt(int lineNum) {
@@ -30,13 +30,13 @@ extension FileBufferNav on FileBuffer {
     return text.substring(lines[lineNum].start, lines[lineNum].end);
   }
 
-  /// Find byte offset of line start - O(log n) lookup
+  /// Find offset of line start - O(log n) lookup
   int lineStart(int offset) {
     int lineNum = lineNumber(offset);
     return lines[lineNum].start;
   }
 
-  /// Find byte offset of line end (the \n character, or text.length) - O(log n)
+  /// Find offset of line end (the \n character, or text.length) - O(log n)
   int lineEnd(int offset) {
     int lineNum = lineNumber(offset);
     return lines[lineNum].end;
@@ -52,7 +52,7 @@ extension FileBufferNav on FileBuffer {
   int columnInLine(int offset) {
     int start = lineStart(offset);
     if (offset <= start) return 0;
-    // Fast path: for simple ASCII, column == byte offset difference
+    // Fast path: for simple ASCII, column == offset difference
     final len = offset - start;
     var isAscii = true;
     for (var i = start; i < offset; i++) {
@@ -73,7 +73,7 @@ extension FileBufferNav on FileBuffer {
     return beforeCursor.renderLength(tabWidth);
   }
 
-  /// Get byte offset at visual [column] on [line], clamped
+  /// Get offset at visual [column] on [line], clamped
   /// according to [clamp].
   int offsetAtVisualColumn({
     required int line,
@@ -99,16 +99,16 @@ extension FileBufferNav on FileBuffer {
         : targetCharLen;
     final charIndex = chars.length.clamp(0, maxIndex);
 
-    // Convert char index to byte offset
+    // Convert char index to offset
     return targetLineStart +
         targetLineText.characters.take(charIndex).string.length;
   }
 
-  /// Move to next grapheme cluster, returns new byte offset
+  /// Move to next grapheme cluster, returns new offset
   /// Returns same offset if already at end of text
   int nextGrapheme(int offset) => text.nextGraphemeAt(offset);
 
-  /// Move to previous grapheme cluster, returns new byte offset
+  /// Move to previous grapheme cluster, returns new offset
   /// Returns 0 if already at start
   int prevGrapheme(int offset) => text.prevGraphemeAt(offset);
 
@@ -213,7 +213,7 @@ extension FileBufferNav on FileBuffer {
     this.mode = mode;
   }
 
-  /// Convert screen column to byte offset within a line
+  /// Convert screen column to offset within a line
   int screenColToOffset(int lineNum, int screenCol, int tabWidth) {
     final lineText = lineTextAt(lineNum);
     final lineStart = lineOffset(lineNum);

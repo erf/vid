@@ -18,7 +18,7 @@ abstract class TextObjectAction {
   ///
   /// [e] Editor instance
   /// [f] FileBuffer instance
-  /// [offset] Current byte offset (cursor position)
+  /// [offset] Current offset (cursor position)
   /// Returns the Range representing this text object, or an empty range
   /// (start == end) if the text object is not found.
   Range call(Editor e, FileBuffer f, int offset);

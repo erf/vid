@@ -71,7 +71,7 @@ class FileBuffer {
   /// list of selections (always at least one; first is "main" selection)
   var selections = <Selection>[Selection.collapsed(0)];
 
-  /// the cursor position (byte offset, always at grapheme cluster boundary)
+  /// the cursor position (offset, always at grapheme cluster boundary)
   /// This is a convenience getter/setter for the primary cursor.
   int get cursor => selections.first.cursor;
   set cursor(int value) {
@@ -102,7 +102,7 @@ class FileBuffer {
   /// whether any selection is non-collapsed (visual selection)
   bool get hasVisualSelection => selections.any((s) => !s.isCollapsed);
 
-  /// the viewport position (byte offset of first visible character)
+  /// the viewport position (offset of first visible character)
   var viewport = 0;
 
   /// the horizontal viewport position (column offset for horizontal scrolling)
@@ -233,7 +233,7 @@ class FileBuffer {
     return low;
   }
 
-  /// get byte offset for line number - O(1)
+  /// get offset for line number - O(1)
   int lineOffset(int lineNum) {
     if (lineNum < 0) return 0;
     if (lineNum >= lines.length) return _text.length;

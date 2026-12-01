@@ -5,7 +5,7 @@ export '../tokenizer.dart' show Multiline;
 
 /// Regex-based tokenizer for JavaScript source code.
 ///
-/// Produces tokens with absolute byte positions for a given text range.
+/// Produces tokens with absolute offsets for a given text range.
 /// Handles ES6+ syntax including template literals and regex literals.
 class JavaScriptTokenizer extends ScanningTokenizer {
   static const _keywords = {

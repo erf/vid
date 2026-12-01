@@ -128,17 +128,17 @@ class SemanticTokenTypes {
   }
 }
 
-/// A token representing a span of text with absolute byte positions.
+/// A token representing a span of text with absolute offsets.
 class Token {
   final TokenType type;
-  final int start; // byte offset (inclusive)
-  final int end; // byte offset (exclusive)
+  final int start; // offset (inclusive)
+  final int end; // offset (exclusive)
 
   const Token(this.type, this.start, this.end);
 
   int get length => end - start;
 
-  /// Check if this token overlaps with a byte range.
+  /// Check if this token overlaps with an offset range.
   bool overlaps(int rangeStart, int rangeEnd) {
     return start < rangeEnd && end > rangeStart;
   }

@@ -3,7 +3,7 @@ import '../tokenizer.dart';
 
 /// Regex-based tokenizer for XML/HTML files.
 ///
-/// Produces tokens with absolute byte positions for a given text range.
+/// Produces tokens with absolute offsets for a given text range.
 class XmlTokenizer extends Tokenizer {
   /// DOCTYPE <!DOCTYPE ...>
   static final _doctypeStart = RegExp(r'<!DOCTYPE\b', caseSensitive: false);

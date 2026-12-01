@@ -49,7 +49,7 @@ void main() {
     f.text = 'hello world\n';
     f.cursor = 0;
     e.input('/world\n');
-    expect(f.cursor, 6); // 'world' starts at byte offset 6
+    expect(f.cursor, 6); // 'world' starts at offset 6
   });
 
   test(':s with g and replacement containing pattern terminates', () {

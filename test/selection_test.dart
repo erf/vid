@@ -1703,7 +1703,7 @@ void main() {
 
       expect(f.mode, Mode.visual);
       expect(f.selections.length, 1);
-      // 'world' is at bytes 6-10, cursor on last char 'd' at 10
+      // 'world' is at offsets 6-10, cursor on last char 'd' at 10
       expect(f.selections[0].anchor, 6);
       expect(f.selections[0].cursor, 10);
     });
@@ -1720,7 +1720,7 @@ void main() {
       e.input('\x0e'); // Ctrl+N
 
       expect(f.mode, Mode.visual);
-      // 'testing' is at bytes 0-6
+      // 'testing' is at offsets 0-6
       expect(f.selections[0].anchor, 0);
       expect(f.selections[0].cursor, 6);
     });
@@ -1737,7 +1737,7 @@ void main() {
       e.input('\x0e'); // Ctrl+N
 
       expect(f.mode, Mode.visual);
-      // Whitespace '   ' is at bytes 5-7
+      // Whitespace '   ' is at offsets 5-7
       expect(f.selections[0].anchor, 5);
       expect(f.selections[0].cursor, 7);
     });
@@ -2173,7 +2173,7 @@ void main() {
     });
 
     test('three ranges accumulate offsets correctly', () {
-      // Delete 5 bytes at 0-5, 3 bytes at 10-13, 2 bytes at 20-22.
+      // Delete 5 chars at 0-5, 3 chars at 10-13, 2 chars at 20-22.
       // After first: 10 -> 5, 20 -> 15.
       // After second: 15 -> 12.
       final ranges = [Selection(0, 5), Selection(10, 13), Selection(20, 22)];
@@ -2193,7 +2193,7 @@ void main() {
     });
 
     test('merges adjacent positions after offset adjustment', () {
-      // Two ranges 0-5 and 5-10. After deleting first (5 bytes),
+      // Two ranges 0-5 and 5-10. After deleting first (5 chars),
       // second range's start (5) becomes 0 — same as first collapsed cursor.
       final ranges = [Selection(0, 5), Selection(5, 10)];
       final result = collapseAfterDelete(ranges, 0);

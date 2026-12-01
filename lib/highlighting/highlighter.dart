@@ -95,7 +95,7 @@ class Highlighter {
   /// Tokenize a range of the document using regex-based tokenization.
   ///
   /// [lines] is the buffer's line metadata (used to convert LSP semantic
-  /// token positions to byte offsets). Pass null or omit if no semantic
+  /// token positions to offsets). Pass null or omit if no semantic
   /// tokens are provided.
   ///
   /// Optionally overlay LSP [semanticTokens] for richer highlighting.
@@ -115,7 +115,7 @@ class Highlighter {
     final regexTokens = tokenizer.tokenize(text, start, end);
 
     // Precompute merged tokens: convert LSP semantic tokens (UTF-16
-    // positions) to byte offsets once, then overlay them on regex tokens.
+    // positions) to offsets once, then overlay them on regex tokens.
     final converted = _convertSemanticTokens(
       text,
       lines,
@@ -173,7 +173,7 @@ class Highlighter {
   ///
   /// [buffer] is the output buffer to write to.
   /// [text] is the original text to style (may contain tabs).
-  /// [start] is the byte offset where this text starts in the document.
+  /// [start] is the offset where this text starts in the document.
   /// [tabWidth] is the number of spaces to use for tab expansion.
   /// [selectionRanges] is a list of (selStart, selEnd) pairs for highlighting.
   /// [secondaryCursorRanges] is a list of (start, end) pairs for secondary
@@ -274,7 +274,7 @@ class Highlighter {
 
   /// Write text to buffer, applying selection and secondary cursor highlighting.
   ///
-  /// [text] is raw (may contain tabs) so positions map 1:1 to byte offsets;
+  /// [text] is raw (may contain tabs) so positions map 1:1 to offsets;
   /// tabs are expanded only when writing.
   void _writeWithSelections(
     StringBuffer buffer,
@@ -325,7 +325,7 @@ class Highlighter {
     var currentByte = byteOffset;
 
     while (pos < text.length) {
-      // Check if current byte is in any secondary cursor (takes precedence)
+      // Check if current offset is in any secondary cursor (takes precedence)
       var nowInSecondaryCursor = false;
       for (final (curStart, curEnd) in secondaryCursorRanges) {
         if (currentByte >= curStart && currentByte < curEnd) {
@@ -334,7 +334,7 @@ class Highlighter {
         }
       }
 
-      // Check if current byte is in any selection
+      // Check if current offset is in any selection
       var nowInSelection = false;
       if (!nowInSecondaryCursor) {
         for (final (selStart, selEnd) in selectionRanges) {
@@ -413,7 +413,7 @@ class Highlighter {
     return text.replaceAll('\t', ' ' * tabWidth);
   }
 
-  /// Get tokens that overlap a byte range.
+  /// Get tokens that overlap an offset range.
   ///
   /// Uses the merged token list precomputed by [tokenizeRange], where LSP
   /// semantic tokens have already been overlaid on regex tokens.

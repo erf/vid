@@ -17,10 +17,10 @@ class TextOp {
     this.mode,
   });
 
-  /// Byte offset where the previous text ends.
+  /// Offset where the previous text ends.
   int get endPrev => start + prevText.length;
 
-  /// Byte offset where the new text ends.
+  /// Offset where the new text ends.
   int get endNew => start + newText.length;
 }
 

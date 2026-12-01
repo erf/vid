@@ -5,15 +5,15 @@
 The core text engine stores file contents as a single `String` for simplicity.
 This works well enough thanks to Dart's runtime, and avoids the complexity of
 rope or piece-table data structures that would complicate everything else. The
-cursor and viewport are byte-based offsets into the text. Most text operations
+cursor and viewport are offsets into the text. Most text operations
 within a range use regex, funneling through a minimal `replace` API. Undo
 operations are recorded on each replace, and a line index with start/end
 positions is rebuilt after every change.
 
-All offsets are UTF-8 byte positions, and the cursor is always snapped to
-grapheme cluster boundaries. This means emoji, wide CJK characters, and
-combining marks are handled correctly throughout — display width is computed
-per-grapheme for rendering.
+All offsets are Dart `String` offsets (UTF-16 code units), and the cursor
+is always snapped to grapheme cluster boundaries. This means emoji, wide
+CJK characters, and combining marks are handled correctly throughout —
+display width is computed per-grapheme for rendering.
 
 Editing follows the vim model: modes (normal, insert, visual, visual-line,
 operator-pending, command), motions, operators, and text objects. Motions move
@@ -39,19 +39,19 @@ configure editor settings and LSP servers.
 
 - **`FileBuffer`** (`lib/file_buffer/file_buffer.dart`) — owns the text of one
   open file. Holds the canonical `_text` string, the rebuilt-on-change
-  `lines` index (`List<LineInfo>` with start/end byte offsets), the
+  `lines` index (`List<LineInfo>` with start/end offsets), the
   `selections` list (always non-empty; first entry is the "main" selection),
-  the `viewport` byte offset, undo history, and an `EditBuilder` used to
+  the `viewport` offset, undo history, and an `EditBuilder` used to
   accumulate the in-progress edit. Mixed-in operations are split by concern
   across `file_buffer_io.dart`, `file_buffer_nav.dart`, `file_buffer_text.dart`,
   and `file_buffer_edits.dart`.
 
-- **`LineInfo`** (`lib/line_info.dart`) — two byte offsets per line:
+- **`LineInfo`** (`lib/line_info.dart`) — two offsets per line:
   `start` (line start) and `end` (the `\n`, or `text.length` for the last
   line). `length => end - start` excludes the newline. `FileBuffer.lines`
   is a `List<LineInfo>` rebuilt on every text change.
 
-- **`Selection`** (`lib/selection.dart`) — `(anchor, cursor)` byte-offset pair.
+- **`Selection`** (`lib/selection.dart`) — `(anchor, cursor)` offset pair.
   `isCollapsed` when anchor == cursor (a bare cursor); otherwise a visual
   range. Multiple selections drive Kakoune-style multi-cursor editing;
   overlapping selections are merged automatically.
