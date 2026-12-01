@@ -78,6 +78,78 @@ class Theme {
     this.secondaryCursorBackground,
   });
 
+  /// A theme from a palette of semantic roles; each role colors a group of
+  /// related token types (e.g. [type] colors classes, enums, interfaces).
+  Theme.palette(
+    String name, {
+    required String keyword,
+    required String comment,
+    required String string,
+    required String number,
+    required String literal,
+    required String type,
+    required String namespace,
+    required String variable,
+    required String parameter,
+    required String property,
+    required String function,
+    required String operator,
+    String? background,
+    String? foreground,
+    String? cursorColor,
+    String? selectionBackground,
+    String? gutterBackground,
+    String? gutterForeground,
+    String? gutterActiveLine,
+    String? diagnosticError,
+    String? diagnosticWarning,
+    String? diagnosticHint,
+    String? secondaryCursorBackground,
+  }) : this._(
+         name,
+         {
+           // Basic token types (regex-based)
+           TokenType.keyword: keyword,
+           TokenType.lineComment: comment,
+           TokenType.blockComment: comment,
+           TokenType.string: string,
+           TokenType.number: number,
+           TokenType.literal: literal,
+           TokenType.type: type,
+           TokenType.plain: reset,
+           // LSP semantic token types
+           TokenType.namespace: namespace,
+           TokenType.class_: type,
+           TokenType.enum_: type,
+           TokenType.interface: type,
+           TokenType.struct: type,
+           TokenType.typeParameter: type,
+           TokenType.parameter: parameter,
+           TokenType.variable: variable,
+           TokenType.property: property,
+           TokenType.enumMember: literal,
+           TokenType.event: function,
+           TokenType.function: function,
+           TokenType.method: function,
+           TokenType.macro: keyword,
+           TokenType.modifier: keyword,
+           TokenType.regexp: string,
+           TokenType.operator: operator,
+           TokenType.decorator: property,
+         },
+         background: background,
+         foreground: foreground,
+         cursorColor: cursorColor,
+         selectionBackground: selectionBackground,
+         gutterBackground: gutterBackground,
+         gutterForeground: gutterForeground,
+         gutterActiveLine: gutterActiveLine,
+         diagnosticError: diagnosticError,
+         diagnosticWarning: diagnosticWarning,
+         diagnosticHint: diagnosticHint,
+         secondaryCursorBackground: secondaryCursorBackground,
+       );
+
   /// ANSI reset code for clearing styles.
   static final String reset = Ansi.reset();
 
@@ -94,38 +166,20 @@ class Theme {
   }
 
   /// Rosé Pine Dawn (light) - https://rosepinetheme.com/palette/ingredients
-  static final _rosePineDawn = Theme._(
+  static final _rosePineDawn = Theme.palette(
     'rosepine-dawn',
-    {
-      // Basic token types (regex-based)
-      TokenType.keyword: Ansi.fgRgb(40, 105, 131), // Pine #286983
-      TokenType.lineComment: Ansi.fgRgb(152, 147, 165), // Muted #9893a5
-      TokenType.blockComment: Ansi.fgRgb(152, 147, 165), // Muted #9893a5
-      TokenType.string: Ansi.fgRgb(234, 157, 52), // Gold #ea9d34
-      TokenType.number: Ansi.fgRgb(215, 130, 126), // Rose #d7827e
-      TokenType.literal: Ansi.fgRgb(180, 99, 122), // Love #b4637a
-      TokenType.type: Ansi.fgRgb(86, 148, 159), // Foam #56949f
-      TokenType.plain: reset,
-      // LSP semantic token types
-      TokenType.namespace: Ansi.fgRgb(87, 82, 121), // Text #575279
-      TokenType.class_: Ansi.fgRgb(86, 148, 159), // Foam #56949f
-      TokenType.enum_: Ansi.fgRgb(86, 148, 159), // Foam #56949f
-      TokenType.interface: Ansi.fgRgb(86, 148, 159), // Foam #56949f
-      TokenType.struct: Ansi.fgRgb(86, 148, 159), // Foam #56949f
-      TokenType.typeParameter: Ansi.fgRgb(86, 148, 159), // Foam #56949f
-      TokenType.parameter: Ansi.fgRgb(144, 122, 169), // Iris #907aa9
-      TokenType.variable: Ansi.fgRgb(87, 82, 121), // Text #575279
-      TokenType.property: Ansi.fgRgb(144, 122, 169), // Iris #907aa9
-      TokenType.enumMember: Ansi.fgRgb(180, 99, 122), // Love #b4637a
-      TokenType.event: Ansi.fgRgb(215, 130, 126), // Rose #d7827e
-      TokenType.function: Ansi.fgRgb(215, 130, 126), // Rose #d7827e
-      TokenType.method: Ansi.fgRgb(215, 130, 126), // Rose #d7827e
-      TokenType.macro: Ansi.fgRgb(40, 105, 131), // Pine #286983
-      TokenType.modifier: Ansi.fgRgb(40, 105, 131), // Pine #286983
-      TokenType.regexp: Ansi.fgRgb(234, 157, 52), // Gold #ea9d34
-      TokenType.operator: Ansi.fgRgb(87, 82, 121), // Text #575279
-      TokenType.decorator: Ansi.fgRgb(144, 122, 169), // Iris #907aa9
-    },
+    keyword: Ansi.fgRgb(40, 105, 131), // Pine #286983
+    comment: Ansi.fgRgb(152, 147, 165), // Muted #9893a5
+    string: Ansi.fgRgb(234, 157, 52), // Gold #ea9d34
+    number: Ansi.fgRgb(215, 130, 126), // Rose #d7827e
+    literal: Ansi.fgRgb(180, 99, 122), // Love #b4637a
+    type: Ansi.fgRgb(86, 148, 159), // Foam #56949f
+    namespace: Ansi.fgRgb(87, 82, 121), // Text #575279
+    variable: Ansi.fgRgb(87, 82, 121), // Text #575279
+    parameter: Ansi.fgRgb(144, 122, 169), // Iris #907aa9
+    property: Ansi.fgRgb(144, 122, 169), // Iris #907aa9
+    function: Ansi.fgRgb(215, 130, 126), // Rose #d7827e
+    operator: Ansi.fgRgb(87, 82, 121), // Text #575279
     background: Ansi.bgRgb(250, 244, 237), // Base #faf4ed
     foreground: Ansi.fgRgb(87, 82, 121), // Text #575279
     cursorColor: Ansi.setCursorColor('#9893a5'), // Muted
@@ -144,38 +198,20 @@ class Theme {
   );
 
   /// Rosé Pine (dark) - https://rosepinetheme.com/palette/ingredients
-  static final _rosePine = Theme._(
+  static final _rosePine = Theme.palette(
     'rosepine',
-    {
-      // Basic token types (regex-based)
-      TokenType.keyword: Ansi.fgRgb(49, 116, 143), // Pine #31748f
-      TokenType.lineComment: Ansi.fgRgb(110, 106, 134), // Muted #6e6a86
-      TokenType.blockComment: Ansi.fgRgb(110, 106, 134), // Muted #6e6a86
-      TokenType.string: Ansi.fgRgb(246, 193, 119), // Gold #f6c177
-      TokenType.number: Ansi.fgRgb(235, 188, 186), // Rose #ebbcba
-      TokenType.literal: Ansi.fgRgb(235, 111, 146), // Love #eb6f92
-      TokenType.type: Ansi.fgRgb(156, 207, 216), // Foam #9ccfd8
-      TokenType.plain: reset,
-      // LSP semantic token types
-      TokenType.namespace: Ansi.fgRgb(224, 222, 244), // Text #e0def4
-      TokenType.class_: Ansi.fgRgb(156, 207, 216), // Foam #9ccfd8
-      TokenType.enum_: Ansi.fgRgb(156, 207, 216), // Foam #9ccfd8
-      TokenType.interface: Ansi.fgRgb(156, 207, 216), // Foam #9ccfd8
-      TokenType.struct: Ansi.fgRgb(156, 207, 216), // Foam #9ccfd8
-      TokenType.typeParameter: Ansi.fgRgb(156, 207, 216), // Foam #9ccfd8
-      TokenType.parameter: Ansi.fgRgb(196, 167, 231), // Iris #c4a7e7
-      TokenType.variable: Ansi.fgRgb(224, 222, 244), // Text #e0def4
-      TokenType.property: Ansi.fgRgb(196, 167, 231), // Iris #c4a7e7
-      TokenType.enumMember: Ansi.fgRgb(235, 111, 146), // Love #eb6f92
-      TokenType.event: Ansi.fgRgb(235, 188, 186), // Rose #ebbcba
-      TokenType.function: Ansi.fgRgb(235, 188, 186), // Rose #ebbcba
-      TokenType.method: Ansi.fgRgb(235, 188, 186), // Rose #ebbcba
-      TokenType.macro: Ansi.fgRgb(49, 116, 143), // Pine #31748f
-      TokenType.modifier: Ansi.fgRgb(49, 116, 143), // Pine #31748f
-      TokenType.regexp: Ansi.fgRgb(246, 193, 119), // Gold #f6c177
-      TokenType.operator: Ansi.fgRgb(224, 222, 244), // Text #e0def4
-      TokenType.decorator: Ansi.fgRgb(196, 167, 231), // Iris #c4a7e7
-    },
+    keyword: Ansi.fgRgb(49, 116, 143), // Pine #31748f
+    comment: Ansi.fgRgb(110, 106, 134), // Muted #6e6a86
+    string: Ansi.fgRgb(246, 193, 119), // Gold #f6c177
+    number: Ansi.fgRgb(235, 188, 186), // Rose #ebbcba
+    literal: Ansi.fgRgb(235, 111, 146), // Love #eb6f92
+    type: Ansi.fgRgb(156, 207, 216), // Foam #9ccfd8
+    namespace: Ansi.fgRgb(224, 222, 244), // Text #e0def4
+    variable: Ansi.fgRgb(224, 222, 244), // Text #e0def4
+    parameter: Ansi.fgRgb(196, 167, 231), // Iris #c4a7e7
+    property: Ansi.fgRgb(196, 167, 231), // Iris #c4a7e7
+    function: Ansi.fgRgb(235, 188, 186), // Rose #ebbcba
+    operator: Ansi.fgRgb(224, 222, 244), // Text #e0def4
     background: Ansi.bgRgb(25, 23, 36), // Base #191724
     foreground: Ansi.fgRgb(224, 222, 244), // Text #e0def4
     cursorColor: Ansi.setCursorColor('#e0def4'), // Text
@@ -190,38 +226,20 @@ class Theme {
   );
 
   /// Ayu Dark
-  static final _ayuDark = Theme._(
+  static final _ayuDark = Theme.palette(
     'ayu-dark',
-    {
-      // Basic token types
-      TokenType.keyword: Ansi.fgRgb(255, 143, 64), // #FF8F40
-      TokenType.lineComment: Ansi.fgRgb(153, 173, 191), // #99ADBF
-      TokenType.blockComment: Ansi.fgRgb(153, 173, 191), // #99ADBF
-      TokenType.string: Ansi.fgRgb(170, 217, 76), // #AAD94C
-      TokenType.number: Ansi.fgRgb(210, 166, 255), // #D2A6FF
-      TokenType.literal: Ansi.fgRgb(210, 166, 255), // #D2A6FF
-      TokenType.type: Ansi.fgRgb(89, 194, 255), // #59C2FF
-      TokenType.plain: reset,
-      // LSP semantic token types
-      TokenType.namespace: Ansi.fgRgb(89, 194, 255), // #59C2FF
-      TokenType.class_: Ansi.fgRgb(89, 194, 255), // #59C2FF
-      TokenType.enum_: Ansi.fgRgb(89, 194, 255), // #59C2FF
-      TokenType.interface: Ansi.fgRgb(89, 194, 255), // #59C2FF
-      TokenType.struct: Ansi.fgRgb(89, 194, 255), // #59C2FF
-      TokenType.typeParameter: Ansi.fgRgb(89, 194, 255), // #59C2FF
-      TokenType.parameter: Ansi.fgRgb(210, 166, 255), // #D2A6FF
-      TokenType.variable: Ansi.fgRgb(191, 189, 182), // #BFBDB6
-      TokenType.property: Ansi.fgRgb(240, 113, 120), // #F07178
-      TokenType.enumMember: Ansi.fgRgb(210, 166, 255), // #D2A6FF
-      TokenType.event: Ansi.fgRgb(255, 180, 84), // #FFB454
-      TokenType.function: Ansi.fgRgb(255, 180, 84), // #FFB454
-      TokenType.method: Ansi.fgRgb(255, 180, 84), // #FFB454
-      TokenType.macro: Ansi.fgRgb(255, 143, 64), // #FF8F40
-      TokenType.modifier: Ansi.fgRgb(255, 143, 64), // #FF8F40
-      TokenType.regexp: Ansi.fgRgb(170, 217, 76), // #AAD94C
-      TokenType.operator: Ansi.fgRgb(242, 150, 104), // #F29668
-      TokenType.decorator: Ansi.fgRgb(240, 113, 120), // #F07178
-    },
+    keyword: Ansi.fgRgb(255, 143, 64), // #FF8F40
+    comment: Ansi.fgRgb(153, 173, 191), // #99ADBF
+    string: Ansi.fgRgb(170, 217, 76), // #AAD94C
+    number: Ansi.fgRgb(210, 166, 255), // #D2A6FF
+    literal: Ansi.fgRgb(210, 166, 255), // #D2A6FF
+    type: Ansi.fgRgb(89, 194, 255), // #59C2FF
+    namespace: Ansi.fgRgb(89, 194, 255), // #59C2FF
+    variable: Ansi.fgRgb(191, 189, 182), // #BFBDB6
+    parameter: Ansi.fgRgb(210, 166, 255), // #D2A6FF
+    property: Ansi.fgRgb(240, 113, 120), // #F07178
+    function: Ansi.fgRgb(255, 180, 84), // #FFB454
+    operator: Ansi.fgRgb(242, 150, 104), // #F29668
     background: Ansi.bgRgb(16, 20, 28), // #10141C
     foreground: Ansi.fgRgb(191, 189, 182), // #BFBDB6
     cursorColor: Ansi.setCursorColor('#E6B450'),
@@ -236,38 +254,20 @@ class Theme {
   );
 
   /// Ayu Light
-  static final _ayuLight = Theme._(
+  static final _ayuLight = Theme.palette(
     'ayu-light',
-    {
-      // Basic token types
-      TokenType.keyword: Ansi.fgRgb(255, 126, 51), // #FF7E33
-      TokenType.lineComment: Ansi.fgRgb(120, 123, 128), // #787B80
-      TokenType.blockComment: Ansi.fgRgb(120, 123, 128), // #787B80
-      TokenType.string: Ansi.fgRgb(134, 179, 0), // #86B300
-      TokenType.number: Ansi.fgRgb(163, 122, 204), // #A37ACC
-      TokenType.literal: Ansi.fgRgb(163, 122, 204), // #A37ACC
-      TokenType.type: Ansi.fgRgb(57, 158, 230), // #399EE6
-      TokenType.plain: reset,
-      // LSP semantic token types
-      TokenType.namespace: Ansi.fgRgb(57, 158, 230), // #399EE6
-      TokenType.class_: Ansi.fgRgb(57, 158, 230), // #399EE6
-      TokenType.enum_: Ansi.fgRgb(57, 158, 230), // #399EE6
-      TokenType.interface: Ansi.fgRgb(57, 158, 230), // #399EE6
-      TokenType.struct: Ansi.fgRgb(57, 158, 230), // #399EE6
-      TokenType.typeParameter: Ansi.fgRgb(57, 158, 230), // #399EE6
-      TokenType.parameter: Ansi.fgRgb(163, 122, 204), // #A37ACC
-      TokenType.variable: Ansi.fgRgb(92, 97, 102), // #5C6166
-      TokenType.property: Ansi.fgRgb(240, 113, 113), // #F07171
-      TokenType.enumMember: Ansi.fgRgb(163, 122, 204), // #A37ACC
-      TokenType.event: Ansi.fgRgb(242, 163, 0), // #F2A300
-      TokenType.function: Ansi.fgRgb(242, 163, 0), // #F2A300
-      TokenType.method: Ansi.fgRgb(242, 163, 0), // #F2A300
-      TokenType.macro: Ansi.fgRgb(255, 126, 51), // #FF7E33
-      TokenType.modifier: Ansi.fgRgb(255, 126, 51), // #FF7E33
-      TokenType.regexp: Ansi.fgRgb(134, 179, 0), // #86B300
-      TokenType.operator: Ansi.fgRgb(237, 147, 102), // #ED9366
-      TokenType.decorator: Ansi.fgRgb(240, 113, 113), // #F07171
-    },
+    keyword: Ansi.fgRgb(255, 126, 51), // #FF7E33
+    comment: Ansi.fgRgb(120, 123, 128), // #787B80
+    string: Ansi.fgRgb(134, 179, 0), // #86B300
+    number: Ansi.fgRgb(163, 122, 204), // #A37ACC
+    literal: Ansi.fgRgb(163, 122, 204), // #A37ACC
+    type: Ansi.fgRgb(57, 158, 230), // #399EE6
+    namespace: Ansi.fgRgb(57, 158, 230), // #399EE6
+    variable: Ansi.fgRgb(92, 97, 102), // #5C6166
+    parameter: Ansi.fgRgb(163, 122, 204), // #A37ACC
+    property: Ansi.fgRgb(240, 113, 113), // #F07171
+    function: Ansi.fgRgb(242, 163, 0), // #F2A300
+    operator: Ansi.fgRgb(237, 147, 102), // #ED9366
     background: Ansi.bgRgb(252, 252, 252), // #FCFCFC
     foreground: Ansi.fgRgb(92, 97, 102), // #5C6166
     cursorColor: Ansi.setCursorColor('#F29718'),
@@ -282,38 +282,20 @@ class Theme {
   );
 
   /// Unicorn Dark - soft pastel theme
-  static final _unicornDark = Theme._(
+  static final _unicornDark = Theme.palette(
     'unicorn-dark',
-    {
-      // Basic token types
-      TokenType.keyword: Ansi.fgRgb(198, 146, 233), // Soft purple #C692E9
-      TokenType.lineComment: Ansi.fgRgb(122, 129, 150), // Muted gray #7A8196
-      TokenType.blockComment: Ansi.fgRgb(122, 129, 150), // Muted gray #7A8196
-      TokenType.string: Ansi.fgRgb(152, 219, 169), // Mint green #98DBA9
-      TokenType.number: Ansi.fgRgb(255, 183, 178), // Soft coral #FFB7B2
-      TokenType.literal: Ansi.fgRgb(255, 183, 178), // Soft coral #FFB7B2
-      TokenType.type: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
-      TokenType.plain: reset,
-      // LSP semantic token types
-      TokenType.namespace: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
-      TokenType.class_: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
-      TokenType.enum_: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
-      TokenType.interface: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
-      TokenType.struct: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
-      TokenType.typeParameter: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
-      TokenType.parameter: Ansi.fgRgb(255, 209, 220), // Soft pink #FFD1DC
-      TokenType.variable: Ansi.fgRgb(224, 224, 235), // Light gray #E0E0EB
-      TokenType.property: Ansi.fgRgb(255, 209, 220), // Soft pink #FFD1DC
-      TokenType.enumMember: Ansi.fgRgb(255, 183, 178), // Soft coral #FFB7B2
-      TokenType.event: Ansi.fgRgb(255, 218, 185), // Peach #FFDAB9
-      TokenType.function: Ansi.fgRgb(255, 218, 185), // Peach #FFDAB9
-      TokenType.method: Ansi.fgRgb(255, 218, 185), // Peach #FFDAB9
-      TokenType.macro: Ansi.fgRgb(198, 146, 233), // Soft purple #C692E9
-      TokenType.modifier: Ansi.fgRgb(198, 146, 233), // Soft purple #C692E9
-      TokenType.regexp: Ansi.fgRgb(152, 219, 169), // Mint green #98DBA9
-      TokenType.operator: Ansi.fgRgb(179, 179, 204), // Lavender gray #B3B3CC
-      TokenType.decorator: Ansi.fgRgb(255, 209, 220), // Soft pink #FFD1DC
-    },
+    keyword: Ansi.fgRgb(198, 146, 233), // Soft purple #C692E9
+    comment: Ansi.fgRgb(122, 129, 150), // Muted gray #7A8196
+    string: Ansi.fgRgb(152, 219, 169), // Mint green #98DBA9
+    number: Ansi.fgRgb(255, 183, 178), // Soft coral #FFB7B2
+    literal: Ansi.fgRgb(255, 183, 178), // Soft coral #FFB7B2
+    type: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
+    namespace: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
+    variable: Ansi.fgRgb(224, 224, 235), // Light gray #E0E0EB
+    parameter: Ansi.fgRgb(255, 209, 220), // Soft pink #FFD1DC
+    property: Ansi.fgRgb(255, 209, 220), // Soft pink #FFD1DC
+    function: Ansi.fgRgb(255, 218, 185), // Peach #FFDAB9
+    operator: Ansi.fgRgb(179, 179, 204), // Lavender gray #B3B3CC
     background: Ansi.bgRgb(40, 42, 54), // Dark purple-gray #282A36
     foreground: Ansi.fgRgb(224, 224, 235), // Light gray #E0E0EB
     cursorColor: Ansi.setCursorColor('#C692E9'), // Soft purple
@@ -328,38 +310,20 @@ class Theme {
   );
 
   /// Unicorn Light - soft pastel theme
-  static final _unicornLight = Theme._(
+  static final _unicornLight = Theme.palette(
     'unicorn-light',
-    {
-      // Basic token types
-      TokenType.keyword: Ansi.fgRgb(155, 89, 182), // Purple #9B59B6
-      TokenType.lineComment: Ansi.fgRgb(149, 165, 166), // Gray #95A5A6
-      TokenType.blockComment: Ansi.fgRgb(149, 165, 166), // Gray #95A5A6
-      TokenType.string: Ansi.fgRgb(39, 174, 96), // Green #27AE60
-      TokenType.number: Ansi.fgRgb(231, 76, 60), // Soft red #E74C3C
-      TokenType.literal: Ansi.fgRgb(231, 76, 60), // Soft red #E74C3C
-      TokenType.type: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
-      TokenType.plain: reset,
-      // LSP semantic token types
-      TokenType.namespace: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
-      TokenType.class_: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
-      TokenType.enum_: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
-      TokenType.interface: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
-      TokenType.struct: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
-      TokenType.typeParameter: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
-      TokenType.parameter: Ansi.fgRgb(199, 125, 159), // Dusty pink #C77D9F
-      TokenType.variable: Ansi.fgRgb(68, 68, 85), // Dark gray #444455
-      TokenType.property: Ansi.fgRgb(199, 125, 159), // Dusty pink #C77D9F
-      TokenType.enumMember: Ansi.fgRgb(231, 76, 60), // Soft red #E74C3C
-      TokenType.event: Ansi.fgRgb(230, 126, 34), // Orange #E67E22
-      TokenType.function: Ansi.fgRgb(230, 126, 34), // Orange #E67E22
-      TokenType.method: Ansi.fgRgb(230, 126, 34), // Orange #E67E22
-      TokenType.macro: Ansi.fgRgb(155, 89, 182), // Purple #9B59B6
-      TokenType.modifier: Ansi.fgRgb(155, 89, 182), // Purple #9B59B6
-      TokenType.regexp: Ansi.fgRgb(39, 174, 96), // Green #27AE60
-      TokenType.operator: Ansi.fgRgb(127, 140, 141), // Gray #7F8C8D
-      TokenType.decorator: Ansi.fgRgb(199, 125, 159), // Dusty pink #C77D9F
-    },
+    keyword: Ansi.fgRgb(155, 89, 182), // Purple #9B59B6
+    comment: Ansi.fgRgb(149, 165, 166), // Gray #95A5A6
+    string: Ansi.fgRgb(39, 174, 96), // Green #27AE60
+    number: Ansi.fgRgb(231, 76, 60), // Soft red #E74C3C
+    literal: Ansi.fgRgb(231, 76, 60), // Soft red #E74C3C
+    type: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
+    namespace: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
+    variable: Ansi.fgRgb(68, 68, 85), // Dark gray #444455
+    parameter: Ansi.fgRgb(199, 125, 159), // Dusty pink #C77D9F
+    property: Ansi.fgRgb(199, 125, 159), // Dusty pink #C77D9F
+    function: Ansi.fgRgb(230, 126, 34), // Orange #E67E22
+    operator: Ansi.fgRgb(127, 140, 141), // Gray #7F8C8D
     background: Ansi.bgRgb(253, 245, 250), // Soft pink-white #FDF5FA
     foreground: Ansi.fgRgb(68, 68, 85), // Dark gray #444455
     cursorColor: Ansi.setCursorColor('#9B59B6'), // Purple
