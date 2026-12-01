@@ -1,5 +1,6 @@
 import '../../editor.dart';
 import '../../file_buffer/file_buffer.dart';
+import '../../message.dart';
 import 'lsp_protocol.dart';
 
 /// Convert an LSP position (line, character) to a text offset in [file].
@@ -82,4 +83,58 @@ WorkspaceEditResult applyWorkspaceEdit(Editor editor, WorkspaceEdit edit) {
     editCount += edits.length;
   }
   return WorkspaceEditResult.success(editCount, planned.length);
+}
+
+/// Jump to an LSP position, switching to [path] first when it is given and
+/// differs from the current file. Records the jump (Ctrl-o returns here).
+/// Returns false if the file could not be loaded.
+bool jumpToPosition(Editor editor, String? path, int line, int character) {
+  editor.pushJumpLocation();
+  if (path != null && editor.file.absolutePath != path) {
+    final result = editor.loadFile(path);
+    if (result.hasError) {
+      editor.showMessage(Message.error(result.error!));
+      return false;
+    }
+  }
+  final file = editor.file;
+  final offset = lspPositionToOffset(
+    file,
+    line.clamp(0, file.totalLines - 1),
+    character,
+  );
+  if (offset >= 0) file.cursor = offset;
+  file.clampCursor();
+  file.centerViewport(editor.terminal);
+  editor.requestDraw();
+  return true;
+}
+
+/// The LSP range (in old-text coordinates) replaced by an edit at
+/// [start] that removed [oldText].
+///
+/// The buffer is already modified, but the text before [start] is
+/// unchanged, so the start position comes from the current line index; the
+/// end position is derived from [oldText].
+LspRange replacedLspRange(FileBuffer file, int start, String oldText) {
+  // A position right after a newline starts a new line, even when it is
+  // the end of the (new) text, e.g. after deleting the last line.
+  final text = file.text;
+  final atLineStart = start == 0 || text[start - 1] == '\n';
+  final startLine = atLineStart
+      ? (start == 0 ? 0 : file.lineNumber(start - 1) + 1)
+      : file.lineNumber(start);
+  final startChar = atLineStart ? 0 : start - file.lines[startLine].start;
+
+  final newlines = '\n'.allMatches(oldText).length;
+  final endChar = newlines == 0
+      ? startChar + oldText.length
+      : oldText.length - oldText.lastIndexOf('\n') - 1;
+
+  return LspRange(
+    startLine: startLine,
+    startChar: startChar,
+    endLine: startLine + newlines,
+    endChar: endChar,
+  );
 }

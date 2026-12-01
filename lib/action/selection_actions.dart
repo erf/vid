@@ -4,7 +4,6 @@ import '../selection.dart';
 
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
-import '../line_info.dart';
 import '../string_ext.dart';
 import 'action_base.dart';
 
@@ -236,9 +235,7 @@ class SplitSelectionIntoLines extends Action {
         final line = f.lines[lineNum];
         // Clip start/end to selection boundaries
         final lineStart = lineNum == startLine ? sel.start : line.start;
-        final lineEnd = lineNum == endLine
-            ? sel.end
-            : (line.end > line.start ? f.prevGrapheme(line.end) : line.start);
+        final lineEnd = lineNum == endLine ? sel.end : f.lastCharOf(lineNum);
         if (si == 0 && lineNum == cursorLine) {
           primaryIdx = newSelections.length;
         }
@@ -263,9 +260,9 @@ class VisualLineInsert extends Action {
   final LinePosition position;
   const VisualLineInsert(this.position);
 
-  int _offset(FileBuffer f, LineInfo line) => switch (position) {
-    .start => line.start,
-    .end => line.end > line.start ? f.prevGrapheme(line.end) : line.start,
+  int _offset(FileBuffer f, int lineNum) => switch (position) {
+    .start => f.lines[lineNum].start,
+    .end => f.lastCharOf(lineNum),
   };
 
   @override
@@ -277,12 +274,12 @@ class VisualLineInsert extends Action {
 
     // Main cursor at current cursor's line first, then others in order
     final newSelections = <Selection>[
-      Selection.collapsed(_offset(f, f.lines[cursorLine])),
+      Selection.collapsed(_offset(f, cursorLine)),
     ];
 
     for (var lineNum = startLine; lineNum <= endLine; lineNum++) {
       if (lineNum == cursorLine) continue;
-      newSelections.add(Selection.collapsed(_offset(f, f.lines[lineNum])));
+      newSelections.add(Selection.collapsed(_offset(f, lineNum)));
     }
 
     f.selections = newSelections;

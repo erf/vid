@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:characters/characters.dart';
 import 'package:termio/termio.dart';
 
@@ -235,9 +237,7 @@ class Renderer {
       }
       // Scroll left when cursor approaches left edge
       else if (cursorRenderCol < file.viewportCol + config.scrollMargin) {
-        file.viewportCol = (cursorRenderCol - config.scrollMargin)
-            .clamp(0, double.infinity)
-            .toInt();
+        file.viewportCol = max(0, cursorRenderCol - config.scrollMargin);
       }
       // Otherwise viewportCol stays where it is
     }
@@ -307,18 +307,6 @@ class Renderer {
 
     if (file.mode case .command || .search || .searchBackward) {
       statusBar.drawLineEdit(buffer, file);
-    } else if (file.mode == .popup && popup != null) {
-      if (message != null) messageRenderer.draw(buffer, message);
-      statusBar.draw(
-        buffer,
-        file,
-        config,
-        cursorLine,
-        bufferIndex,
-        bufferCount,
-        diagnosticCount,
-      );
-      popupRenderer.draw(buffer, popup, config);
     } else {
       if (message != null) messageRenderer.draw(buffer, message);
       statusBar.draw(
@@ -330,13 +318,17 @@ class Renderer {
         bufferCount,
         diagnosticCount,
       );
-      _drawCursor(
-        config,
-        cursorRenderCol,
-        layout.cursorScreenRow,
-        viewportCol,
-        layout.cursorWrapCol,
-      );
+      if (file.mode == .popup && popup != null) {
+        popupRenderer.draw(buffer, popup, config);
+      } else {
+        _drawCursor(
+          config,
+          cursorRenderCol,
+          layout.cursorScreenRow,
+          viewportCol,
+          layout.cursorWrapCol,
+        );
+      }
     }
     buffer.write(Ansi.cursorVisible(true));
     buffer.write(Ansi.synchronizedOutput(false));
@@ -699,14 +691,8 @@ class Renderer {
 
     if (file.mode == .visualLine) {
       final ranges = file.selections.map((s) {
-        final startLineNum = file.lineNumber(s.start);
-        final endLineNum = file.lineNumber(s.end);
-        final minLine = startLineNum < endLineNum ? startLineNum : endLineNum;
-        final maxLine = startLineNum < endLineNum ? endLineNum : startLineNum;
-        final start = file.lines[minLine].start;
-        var end = file.lines[maxLine].end + 1; // Include newline
-        if (end > file.text.length) end = file.text.length;
-        return (start, end);
+        final r = file.lineRangeOf(s.start, s.end);
+        return (r.start, r.end);
       }).toList();
       final secondary = file.selections.length > 1
           ? file.selections.skip(1).map(cursorRange).toList()

@@ -11,13 +11,42 @@ import 'lsp_protocol.dart';
 import 'lsp_server_config.dart';
 
 /// Helper class to hold LSP range positions for incremental sync.
-class _RangePositions {
-  final int startLine;
-  final int startChar;
-  final int endLine;
-  final int endChar;
+/// The LSP server for a file plus the cursor position, as needed by
+/// requests like definition, hover, references and rename.
+typedef LspTarget = ({
+  LspFeature lsp,
+  LspProtocol protocol,
+  String uri,
+  int line,
+  int character,
+});
 
-  _RangePositions(this.startLine, this.startChar, this.endLine, this.endChar);
+/// Resolve the [LspTarget] for [file]'s cursor, or show why LSP can't be
+/// used (no LSP, unsaved file, no server for the file type) and return null.
+LspTarget? lspTarget(Editor editor, FileBuffer file) {
+  final lsp = editor.lsp;
+  if (lsp == null) {
+    editor.showMessage(Message.error('LSP not available'));
+    return null;
+  }
+  final path = file.absolutePath;
+  if (path == null) {
+    editor.showMessage(Message.error('File not saved'));
+    return null;
+  }
+  final protocol = lsp.getProtocolForPath(path);
+  if (protocol == null) {
+    editor.showMessage(Message.error('No LSP server for this file type'));
+    return null;
+  }
+  final line = file.lineNumber(file.cursor);
+  return (
+    lsp: lsp,
+    protocol: protocol,
+    uri: fileUri(path),
+    line: line,
+    character: file.cursor - file.lines[line].start,
+  );
 }
 
 /// Feature that manages multiple LSP clients for different languages.
@@ -244,16 +273,8 @@ class LspFeature extends Feature {
     // Use incremental sync if server supports it, otherwise full sync
     if (client.supportsIncrementalSync) {
       // Calculate positions for the replaced range (in old text coordinates)
-      final pos = _calculateRangePositions(file, start, oldText);
-      protocol.didChangeIncremental(
-        uri,
-        version,
-        pos.startLine,
-        pos.startChar,
-        pos.endLine,
-        pos.endChar,
-        newText,
-      );
+      final range = replacedLspRange(file, start, oldText);
+      protocol.didChangeIncremental(uri, version, range, newText);
     } else {
       protocol.didChangeFull(uri, version, file.text);
     }
@@ -265,121 +286,27 @@ class LspFeature extends Feature {
     requestSemanticTokens(uri);
   }
 
-  /// Calculate LSP range positions for an edit.
-  ///
-  /// Returns start and end positions (line, character) for the range that was
-  /// replaced. The positions are in the old text coordinates (before the edit).
-  /// Since the buffer is already modified, we reconstruct the old positions by:
-  /// - Finding start position using current buffer state (unchanged prefix)
-  /// - Computing end position relative to start using oldText
-  _RangePositions _calculateRangePositions(
-    FileBuffer file,
-    int start,
-    String oldText,
-  ) {
-    // Start line: count newlines in unchanged prefix (text before start)
-    // This works because the prefix hasn't changed
-    final prefixText = start > 0 ? file.text.substring(0, start) : '';
-    final startLine = '\n'.allMatches(prefixText).length;
-
-    // Start character: bytes from last newline in prefix to start
-    final lastNewlineInPrefix = prefixText.lastIndexOf('\n');
-    final startChar = start - (lastNewlineInPrefix + 1);
-
-    // End position: start position + walk through oldText
-    final oldLines = oldText.split('\n');
-    var endLine = startLine;
-    var endChar = startChar;
-
-    if (oldLines.length == 1) {
-      // Single line replacement - just add the length
-      endChar += oldText.length;
-    } else {
-      // Multi-line replacement
-      endLine += oldLines.length - 1;
-      endChar = oldLines.last.length;
-    }
-
-    return _RangePositions(startLine, startChar, endLine, endChar);
-  }
-
-  /// Go to definition at current cursor position.
-  Future<void> goToDefinition(Editor editor, FileBuffer file) async {
-    if (file.absolutePath == null) {
-      editor.showMessage(Message.error('File not saved'));
-      return;
-    }
-
-    final protocol = getProtocolForPath(file.absolutePath!);
-    if (protocol == null) {
-      editor.showMessage(Message.error('No LSP server for this file type'));
-      return;
-    }
-
-    final uri = fileUri(file.absolutePath!);
-
-    // Calculate line and character from cursor offset
-    final line = file.lineNumber(file.cursor);
-    final lineStart = file.lineOffset(line);
-    final char = file.cursor - lineStart;
-
+  /// Go to definition at the target position.
+  Future<void> goToDefinition(LspTarget t) async {
     try {
-      final locations = await protocol.definition(uri, line, char);
+      final locations = await t.protocol.definition(t.uri, t.line, t.character);
       if (locations.isEmpty) {
         editor.showMessage(Message.info('Definition not found'));
         return;
       }
-
-      // Save current position to jump list before jumping
-      editor.pushJumpLocation();
-
       final loc = locations.first;
-      final targetPath = loc.filePath;
-
-      if (targetPath != file.absolutePath) {
-        final result = editor.loadFile(targetPath);
-        if (result.hasError) {
-          editor.showMessage(Message.error(result.error!));
-          return;
-        }
-      }
-      final targetFile = editor.file;
-      _jumpToLocation(targetFile, loc.line, loc.character);
-      targetFile.centerViewport(editor.terminal);
-      editor.requestDraw();
+      jumpToPosition(editor, loc.filePath, loc.line, loc.character);
     } catch (e) {
       editor.showMessage(Message.error('LSP error: $e'));
     }
   }
 
-  /// Get hover information at current cursor position.
-  Future<void> hover(Editor editor, FileBuffer file) async {
-    if (file.absolutePath == null) {
-      editor.showMessage(Message.error('File not saved'));
-      return;
-    }
-
-    final protocol = getProtocolForPath(file.absolutePath!);
-    if (protocol == null) {
-      editor.showMessage(Message.error('No LSP server for this file type'));
-      return;
-    }
-
-    final uri = fileUri(file.absolutePath!);
-
-    final line = file.lineNumber(file.cursor);
-    final lineStart = file.lineOffset(line);
-    final char = file.cursor - lineStart;
-
+  /// Show hover information at the target position.
+  Future<void> hover(LspTarget t) async {
     try {
-      final hoverText = await protocol.hover(uri, line, char);
-      if (hoverText == null || hoverText.isEmpty) {
-        editor.showMessage(Message.info('No hover info'));
-        return;
-      }
-
+      final hoverText = await t.protocol.hover(t.uri, t.line, t.character);
       // Extract meaningful content from markdown hover response
-      final display = _extractHoverContent(hoverText);
+      final display = hoverText == null ? '' : _extractHoverContent(hoverText);
       if (display.isEmpty) {
         editor.showMessage(Message.info('No hover info'));
         return;
@@ -390,33 +317,12 @@ class LspFeature extends Feature {
     }
   }
 
-  /// Find all references to the symbol at current cursor position.
-  Future<List<LspLocation>> findReferences(
-    Editor editor,
-    FileBuffer file,
-  ) async {
-    if (file.absolutePath == null) {
-      editor.showMessage(Message.error('File not saved'));
-      return [];
-    }
-
-    final protocol = getProtocolForPath(file.absolutePath!);
-    if (protocol == null) {
-      editor.showMessage(Message.error('No LSP server for this file type'));
-      return [];
-    }
-
-    final uri = fileUri(file.absolutePath!);
-
-    final line = file.lineNumber(file.cursor);
-    final lineStart = file.lineOffset(line);
-    final char = file.cursor - lineStart;
-
+  /// Find all references to the symbol at the target position.
+  Future<List<LspLocation>> findReferences(LspTarget t) async {
     try {
-      final locations = await protocol.references(uri, line, char);
+      final locations = await t.protocol.references(t.uri, t.line, t.character);
       if (locations.isEmpty) {
         editor.showMessage(Message.info('No references found'));
-        return [];
       }
       return locations;
     } catch (e) {
@@ -425,29 +331,12 @@ class LspFeature extends Feature {
     }
   }
 
-  /// Get all document symbols in the current file.
-  Future<List<LspDocumentSymbol>> getDocumentSymbols(
-    Editor editor,
-    FileBuffer file,
-  ) async {
-    if (file.absolutePath == null) {
-      editor.showMessage(Message.error('File not saved'));
-      return [];
-    }
-
-    final protocol = getProtocolForPath(file.absolutePath!);
-    if (protocol == null) {
-      editor.showMessage(Message.error('No LSP server for this file type'));
-      return [];
-    }
-
-    final uri = fileUri(file.absolutePath!);
-
+  /// Get all document symbols in the target file.
+  Future<List<LspDocumentSymbol>> getDocumentSymbols(LspTarget t) async {
     try {
-      final symbols = await protocol.documentSymbol(uri);
+      final symbols = await t.protocol.documentSymbol(t.uri);
       if (symbols.isEmpty) {
         editor.showMessage(Message.info('No symbols found'));
-        return [];
       }
       return symbols;
     } catch (e) {
@@ -525,18 +414,6 @@ class LspFeature extends Feature {
     } else {
       editor.showMessage(Message.info('LSP: not connected'));
     }
-  }
-
-  void _jumpToLocation(FileBuffer file, int line, int char) {
-    if (line >= file.totalLines) line = file.totalLines - 1;
-    if (line < 0) line = 0;
-
-    final lineStart = file.lineOffset(line);
-    final lineInfo = file.lines[line];
-    final lineLength = lineInfo.end - lineInfo.start;
-    if (char > lineLength) char = lineLength;
-
-    file.cursor = lineStart + char;
   }
 
   /// Start LSP servers for all relevant languages detected in the project.
@@ -735,10 +612,7 @@ class LspFeature extends Feature {
           try {
             final actions = await protocol.codeAction(
               uri,
-              firstDiag.startLine,
-              firstDiag.startChar,
-              firstDiag.endLine,
-              firstDiag.endChar,
+              firstDiag.range,
               diagnostics: lineDiags,
             );
 

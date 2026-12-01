@@ -79,14 +79,8 @@ class OperatorActions {
       // Expand each selection to full lines
       return f.selections
           .map((s) {
-            final startLine = f.lineNumber(s.start);
-            final endLine = f.lineNumber(s.end);
-            final minLine = startLine < endLine ? startLine : endLine;
-            final maxLine = startLine < endLine ? endLine : startLine;
-            final lineStart = f.lines[minLine].start;
-            var lineEnd = f.lines[maxLine].end + 1; // Include newline
-            if (lineEnd > f.text.length) lineEnd = f.text.length;
-            return Selection(lineStart, lineEnd);
+            final r = f.lineRangeOf(s.start, s.end);
+            return Selection(r.start, r.end);
           })
           .toList()
           .sortedByStart();
@@ -205,39 +199,33 @@ class Yank extends OperatorAction {
 enum CaseType { lower, upper }
 
 /// Case change operator (gu/gU) - convert range to lower/uppercase
-class ChangeCase extends OperatorAction {
+class ChangeCase extends _TransformOperator {
   final CaseType type;
   const ChangeCase(this.type);
 
   @override
-  void applyToRanges(
-    Editor e,
-    FileBuffer f,
-    List<Selection> ranges,
-    int mainIndex, {
-    bool linewise = false,
-  }) {
-    final edits = ranges.reversed.map((s) {
-      final original = f.text.substring(s.start, s.end);
-      final text = switch (type) {
-        .lower => original.toLowerCase(),
-        .upper => original.toUpperCase(),
-      };
-      return TextEdit(s.start, s.end, text);
-    }).toList();
-    applyEdits(f, edits, e.config);
-
-    // Collapse to range starts, promote main cursor
-    f.selections = collapseToStarts(ranges, mainIndex);
-    f.setMode(e, .normal);
-    f.clampCursor();
-  }
+  String transform(String text) => switch (type) {
+    .lower => text.toLowerCase(),
+    .upper => text.toUpperCase(),
+  };
 }
 
 /// Toggle case operator (g~) - flip case of each grapheme in range.
 /// Also used by `~` in visual / visual-line mode.
-class ToggleCase extends OperatorAction {
+class ToggleCase extends _TransformOperator {
   const ToggleCase();
+
+  @override
+  String transform(String text) =>
+      text.characters.map(toggleCaseOfGrapheme).join();
+}
+
+/// An operator that replaces each range with [transform] of its text, then
+/// collapses the cursors to the range starts.
+abstract class _TransformOperator extends OperatorAction {
+  const _TransformOperator();
+
+  String transform(String text);
 
   @override
   void applyToRanges(
@@ -249,8 +237,7 @@ class ToggleCase extends OperatorAction {
   }) {
     final edits = ranges.reversed.map((s) {
       final original = f.text.substring(s.start, s.end);
-      final text = original.characters.map(toggleCaseOfGrapheme).join();
-      return TextEdit(s.start, s.end, text);
+      return TextEdit(s.start, s.end, transform(original));
     }).toList();
     applyEdits(f, edits, e.config);
 

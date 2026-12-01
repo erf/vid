@@ -2,6 +2,7 @@ import '../../editor.dart';
 import '../../file_buffer/file_buffer.dart';
 import '../../message.dart';
 import '../../popup/popup.dart';
+import 'lsp_feature.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 
@@ -17,21 +18,13 @@ class SymbolLocation {
 class SymbolsPopup {
   /// Show document symbols popup.
   static Future<void> show(Editor editor, FileBuffer file) async {
-    final lsp = editor.lsp;
-    if (lsp == null || !lsp.isConnected) {
-      editor.showMessage(Message.error('LSP not connected'));
-      return;
-    }
-
-    if (file.absolutePath == null) {
-      editor.showMessage(Message.error('File not saved'));
-      return;
-    }
+    final t = lspTarget(editor, file);
+    if (t == null) return;
 
     editor.showMessage(Message.info('Loading symbols...'));
     editor.requestDraw();
 
-    final symbols = await lsp.getDocumentSymbols(editor, file);
+    final symbols = await t.lsp.getDocumentSymbols(t);
 
     if (symbols.isEmpty) {
       // Message already shown by getDocumentSymbols
@@ -44,7 +37,7 @@ class SymbolsPopup {
       PopupState.create(
         title: 'Symbols (${items.length})',
         items: items,
-        onSelect: (item) => _onSelect(editor, file, item),
+        onSelect: (item) => _onSelect(editor, item),
         onCancel: () => editor.closePopup(),
       ),
     );
@@ -86,26 +79,8 @@ class SymbolsPopup {
   }
 
   /// Handle symbol selection.
-  static void _onSelect(
-    Editor editor,
-    FileBuffer file,
-    PopupItem<SymbolLocation> item,
-  ) {
+  static void _onSelect(Editor editor, PopupItem<SymbolLocation> item) {
     editor.closePopup();
-    _jumpToSymbol(editor, file, item.value);
-  }
-
-  /// Jump to a symbol location.
-  static void _jumpToSymbol(
-    Editor editor,
-    FileBuffer file,
-    SymbolLocation loc,
-  ) {
-    final offset = lspPositionToOffset(file, loc.line, loc.character);
-    if (offset >= 0) file.cursor = offset;
-    file.clampCursor();
-
-    // Center the view on the symbol
-    file.centerViewport(editor.terminal);
+    jumpToPosition(editor, null, item.value.line, item.value.character);
   }
 }

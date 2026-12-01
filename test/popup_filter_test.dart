@@ -10,28 +10,28 @@ PopupState<String> popupWithItems([List<String>? labels]) {
 
 void main() {
   group('filter editing with ASCII', () {
-    test('addFilterChar appends at cursor', () {
+    test('addFilterText appends at cursor', () {
       var p = popupWithItems();
-      p = p.addFilterChar('a');
-      p = p.addFilterChar('b');
+      p = p.addFilterText('a');
+      p = p.addFilterText('b');
       expect(p.filterText, 'ab');
       expect(p.filterCursor, 2);
     });
 
-    test('addFilterChar inserts at cursor position', () {
+    test('addFilterText inserts at cursor position', () {
       var p = popupWithItems();
-      p = p.addFilterChar('a');
-      p = p.addFilterChar('c');
+      p = p.addFilterText('a');
+      p = p.addFilterText('c');
       p = p.moveFilterCursorLeft();
-      p = p.addFilterChar('b');
+      p = p.addFilterText('b');
       expect(p.filterText, 'abc');
       expect(p.filterCursor, 2);
     });
 
     test('removeFilterChar deletes char before cursor', () {
       var p = popupWithItems();
-      p = p.addFilterChar('a');
-      p = p.addFilterChar('b');
+      p = p.addFilterText('a');
+      p = p.addFilterText('b');
       p = p.removeFilterChar();
       expect(p.filterText, 'a');
       expect(p.filterCursor, 1);
@@ -39,7 +39,7 @@ void main() {
 
     test('removeFilterChar at start is a no-op', () {
       var p = popupWithItems();
-      p = p.addFilterChar('a');
+      p = p.addFilterText('a');
       p = p.moveFilterCursorToStart();
       p = p.removeFilterChar();
       expect(p.filterText, 'a');
@@ -48,7 +48,7 @@ void main() {
 
     test('cursor movement clamps at boundaries', () {
       var p = popupWithItems();
-      p = p.addFilterChar('a');
+      p = p.addFilterText('a');
       p = p.moveFilterCursorLeft();
       p = p.moveFilterCursorLeft(); // already at 0
       expect(p.filterCursor, 0);
@@ -64,7 +64,7 @@ void main() {
 
     test('removeFilterChar removes whole emoji, not half a surrogate pair', () {
       var p = popupWithItems();
-      p = p.addFilterChar('😀');
+      p = p.addFilterText('😀');
       expect(p.filterText, '😀');
       expect(p.filterCursor, '😀'.length);
 
@@ -75,9 +75,9 @@ void main() {
 
     test('cursor movement treats emoji as one unit', () {
       var p = popupWithItems();
-      p = p.addFilterChar('a');
-      p = p.addFilterChar('😀');
-      p = p.addFilterChar('b');
+      p = p.addFilterText('a');
+      p = p.addFilterText('😀');
+      p = p.addFilterText('b');
 
       // cursor at end; move left over 'b', then over whole emoji
       p = p.moveFilterCursorLeft();
@@ -90,10 +90,10 @@ void main() {
 
     test('insert at cursor keeps emoji intact', () {
       var p = popupWithItems();
-      p = p.addFilterChar('😀');
+      p = p.addFilterText('😀');
       p = p.moveFilterCursorLeft(); // cursor before emoji
       expect(p.filterCursor, 0);
-      p = p.addFilterChar('x');
+      p = p.addFilterText('x');
       expect(p.filterText, 'x😀');
       expect(p.filterCursor, 1);
     });
@@ -102,7 +102,7 @@ void main() {
       // 'e' + combining acute accent (U+0301) = single grapheme 'é'
       const accented = 'é'; // e + ́
       var p = popupWithItems();
-      p = p.addFilterChar(accented);
+      p = p.addFilterText(accented);
       expect(p.filterText, accented);
 
       p = p.removeFilterChar();
@@ -112,9 +112,9 @@ void main() {
 
     test('removeFilterChar in middle leaves surrounding text intact', () {
       var p = popupWithItems();
-      p = p.addFilterChar('a');
-      p = p.addFilterChar('😀');
-      p = p.addFilterChar('b');
+      p = p.addFilterText('a');
+      p = p.addFilterText('😀');
+      p = p.addFilterText('b');
       p = p.moveFilterCursorLeft(); // before 'b', after emoji
       p = p.removeFilterChar(); // removes emoji
       expect(p.filterText, 'ab');

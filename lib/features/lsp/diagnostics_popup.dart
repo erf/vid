@@ -1,7 +1,7 @@
 import '../../editor.dart';
-import '../../file_buffer/file_buffer.dart';
 import '../../message.dart';
 import '../../popup/popup.dart';
+import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 
 /// Diagnostic item value containing location info.
@@ -28,12 +28,13 @@ class DiagnosticsPopup {
     }
 
     final file = editor.file;
-    if (file.absolutePath == null) {
+    final path = file.absolutePath;
+    if (path == null) {
       editor.showMessage(Message.error('File not saved'));
       return;
     }
 
-    final uri = fileUri(file.absolutePath!);
+    final uri = fileUri(path);
     final diagnostics = lsp.getDiagnostics(uri);
 
     if (diagnostics.isEmpty) {
@@ -65,9 +66,10 @@ class DiagnosticsPopup {
 
     // Gather diagnostics from all open buffers
     for (final buffer in editor.buffers) {
-      if (buffer.absolutePath == null) continue;
+      final path = buffer.absolutePath;
+      if (path == null) continue;
 
-      final uri = fileUri(buffer.absolutePath!);
+      final uri = fileUri(path);
       final diagnostics = lsp.getDiagnostics(uri);
 
       if (diagnostics.isNotEmpty) {
@@ -134,25 +136,7 @@ class DiagnosticsPopup {
     editor.closePopup();
 
     final loc = item.value;
-
-    // Switch to file if needed
-    if (loc.filePath != null && editor.file.absolutePath != loc.filePath) {
-      final result = editor.loadFile(loc.filePath!);
-      if (result.hasError) {
-        editor.showMessage(Message.error(result.error!));
-        return;
-      }
-    }
-
-    // Jump to line and character
-    final file = editor.file;
-    if (loc.line < file.totalLines) {
-      final lineStart = file.lineOffset(loc.line);
-      file.cursor = lineStart + loc.character;
-      file.clampCursor();
-      file.centerViewport(editor.terminal);
-      editor.requestDraw();
-    }
+    jumpToPosition(editor, loc.filePath, loc.line, loc.character);
   }
 
   /// Shorten path for display.

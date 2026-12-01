@@ -8,6 +8,36 @@ extension StringExt on String {
   /// metacharacters escaped. Use for user-provided search strings.
   RegExp get literal => RegExp(RegExp.escape(this));
 
+  /// Index of the [close] bracket matching an [open] bracket just before
+  /// [from], scanning forward with nesting; -1 if unmatched.
+  int matchForward(int from, String open, String close) {
+    var depth = 1;
+    for (var pos = from; pos < length; pos++) {
+      final c = this[pos];
+      if (c == open) {
+        depth++;
+      } else if (c == close && --depth == 0) {
+        return pos;
+      }
+    }
+    return -1;
+  }
+
+  /// Index of the [open] bracket matching a [close] bracket just after
+  /// [from], scanning backward with nesting; -1 if unmatched.
+  int matchBackward(int from, String open, String close) {
+    var depth = 1;
+    for (var pos = from; pos >= 0; pos--) {
+      final c = this[pos];
+      if (c == close) {
+        depth++;
+      } else if (c == open && --depth == 0) {
+        return pos;
+      }
+    }
+    return -1;
+  }
+
   /// Offset of the grapheme cluster after the one starting at [offset].
   int nextGraphemeAt(int offset) {
     if (offset >= length) return offset;

@@ -8,6 +8,7 @@ import '../string_ext.dart';
 
 import '../editor.dart';
 import '../modes.dart';
+import '../range.dart';
 import 'file_buffer.dart';
 
 /// How [FileBufferNav.offsetAtVisualColumn] clamps positions past the
@@ -247,11 +248,11 @@ extension FileBufferNav on FileBuffer {
     if (sel.isCollapsed || sel.cursor >= sel.anchor) {
       // Forward or collapsed
       final anchorPos = lines[anchorLine].start;
-      final cursorPos = _lastCharOf(cursorLine);
+      final cursorPos = lastCharOf(cursorLine);
       return Selection(anchorPos, cursorPos);
     } else {
       // Backward
-      final anchorPos = _lastCharOf(anchorLine);
+      final anchorPos = lastCharOf(anchorLine);
       final cursorPos = lines[cursorLine].start;
       return Selection(anchorPos, cursorPos);
     }
@@ -260,8 +261,19 @@ extension FileBufferNav on FileBuffer {
   /// Position of the last grapheme on [lineNum], or line start for empty
   /// lines. Grapheme-aware (uses [prevGrapheme] from the line's newline
   /// position).
-  int _lastCharOf(int lineNum) {
+  int lastCharOf(int lineNum) {
     final line = lines[lineNum];
     return line.end > line.start ? prevGrapheme(line.end) : line.start;
+  }
+
+  /// The range covering every full line touched by offsets [a] and [b]
+  /// (in either order), including the trailing newline of the last line.
+  Range lineRangeOf(int a, int b) {
+    final first = lineNumber(math.min(a, b));
+    final last = lineNumber(math.max(a, b));
+    return Range(
+      lines[first].start,
+      math.min(lines[last].end + 1, text.length),
+    );
   }
 }

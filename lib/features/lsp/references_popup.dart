@@ -2,40 +2,21 @@ import '../../editor.dart';
 import '../../file_buffer/file_buffer.dart';
 import '../../message.dart';
 import '../../popup/popup.dart';
+import 'lsp_feature.dart';
+import 'lsp_position.dart';
 import 'lsp_protocol.dart';
-
-/// Reference location value for popup items.
-class ReferenceLocation {
-  final String filePath;
-  final int line;
-  final int character;
-
-  const ReferenceLocation({
-    required this.filePath,
-    required this.line,
-    required this.character,
-  });
-}
 
 /// LSP references popup for viewing and navigating to symbol usages.
 class ReferencesPopup {
   /// Show references popup for symbol at cursor.
   static Future<void> show(Editor editor, FileBuffer file) async {
-    final lsp = editor.lsp;
-    if (lsp == null || !lsp.isConnected) {
-      editor.showMessage(Message.error('LSP not connected'));
-      return;
-    }
-
-    if (file.absolutePath == null) {
-      editor.showMessage(Message.error('File not saved'));
-      return;
-    }
+    final t = lspTarget(editor, file);
+    if (t == null) return;
 
     editor.showMessage(Message.info('Finding references...'));
     editor.requestDraw();
 
-    final locations = await lsp.findReferences(editor, file);
+    final locations = await t.lsp.findReferences(t);
 
     if (locations.isEmpty) {
       // Message already shown by findReferences
@@ -44,137 +25,71 @@ class ReferencesPopup {
 
     // If only one reference, jump directly
     if (locations.length == 1) {
-      _jumpToLocation(editor, locations.first);
+      final loc = locations.first;
+      jumpToPosition(editor, loc.filePath, loc.line, loc.character);
       return;
     }
 
-    final items = await _buildItems(editor, locations);
+    final items = buildLocationItems(editor, locations);
 
     editor.showPopup(
       PopupState.create(
         title: 'References (${locations.length})',
         items: items,
-        onSelect: (item) => _onSelect(editor, item),
+        onSelect: (item) {
+          editor.closePopup();
+          final loc = item.value;
+          jumpToPosition(editor, loc.filePath, loc.line, loc.character);
+        },
         onCancel: () => editor.closePopup(),
       ),
     );
   }
+}
 
-  /// Build popup items from locations.
-  static Future<List<PopupItem<ReferenceLocation>>> _buildItems(
-    Editor editor,
-    List<LspLocation> locations,
-  ) async {
-    final items = <PopupItem<ReferenceLocation>>[];
+/// Popup items for [locations] ("path:line  preview"), sorted by file then
+/// line. Previews come from open buffers.
+List<PopupItem<LspLocation>> buildLocationItems(
+  Editor editor,
+  List<LspLocation> locations,
+) {
+  final items = [for (final loc in locations) _locationItem(editor, loc)];
+  items.sort((a, b) {
+    final pathCompare = a.value.filePath.compareTo(b.value.filePath);
+    if (pathCompare != 0) return pathCompare;
+    return a.value.line.compareTo(b.value.line);
+  });
+  return items;
+}
 
-    for (final loc in locations) {
-      final filePath = loc.filePath;
-      final lineNum = loc.line + 1; // Convert to 1-based for display
+PopupItem<LspLocation> _locationItem(Editor editor, LspLocation loc) {
+  final filePath = loc.filePath;
+  final shortPath = _shortenPath(filePath);
+  final where = '$shortPath:${loc.line + 1}';
 
-      // Try to get line preview from buffer
-      String? preview;
-      final buffer = _findBuffer(editor, filePath);
-      if (buffer != null && loc.line < buffer.totalLines) {
-        preview = _getLinePreview(buffer, loc.line);
-      }
+  final buffer = editor.buffers
+      .where((b) => b.absolutePath == filePath)
+      .firstOrNull;
+  final preview = buffer != null && loc.line < buffer.totalLines
+      ? _linePreview(buffer, loc.line)
+      : null;
 
-      final shortPath = _shortenPath(filePath);
-      final label = preview != null
-          ? '$shortPath:$lineNum  $preview'
-          : '$shortPath:$lineNum';
+  return PopupItem(
+    label: preview != null ? '$where  $preview' : where,
+    detail: filePath != shortPath ? filePath : null,
+    value: loc,
+  );
+}
 
-      items.add(
-        PopupItem<ReferenceLocation>(
-          label: label,
-          detail: filePath != shortPath ? filePath : null,
-          value: ReferenceLocation(
-            filePath: filePath,
-            line: loc.line,
-            character: loc.character,
-          ),
-        ),
-      );
-    }
+/// Trimmed line content, truncated to 50 characters.
+String _linePreview(FileBuffer buffer, int line) {
+  final text = buffer.lineTextAt(line).trim();
+  return text.length > 50 ? '${text.substring(0, 47)}...' : text;
+}
 
-    // Sort by file path, then by line number
-    items.sort((a, b) {
-      final pathCompare = a.value.filePath.compareTo(b.value.filePath);
-      if (pathCompare != 0) return pathCompare;
-      return a.value.line.compareTo(b.value.line);
-    });
-
-    return items;
-  }
-
-  /// Find buffer by file path.
-  static FileBuffer? _findBuffer(Editor editor, String filePath) {
-    for (final buffer in editor.buffers) {
-      if (buffer.absolutePath == filePath) {
-        return buffer;
-      }
-    }
-    return null;
-  }
-
-  /// Get a preview of the line content.
-  static String _getLinePreview(FileBuffer buffer, int line) {
-    final lineStart = buffer.lineOffset(line);
-    final lineEnd = buffer.lineEnd(lineStart);
-    var text = buffer.text.substring(lineStart, lineEnd);
-
-    // Trim whitespace and truncate
-    text = text.trim();
-    if (text.length > 50) {
-      text = '${text.substring(0, 47)}...';
-    }
-    return text;
-  }
-
-  /// Handle reference selection.
-  static void _onSelect(Editor editor, PopupItem<ReferenceLocation> item) {
-    editor.closePopup();
-    _jumpToLocation(
-      editor,
-      LspLocation(
-        uri: fileUri(item.value.filePath),
-        line: item.value.line,
-        character: item.value.character,
-      ),
-    );
-  }
-
-  /// Jump to a location, switching files if needed.
-  static void _jumpToLocation(Editor editor, LspLocation loc) {
-    final targetPath = loc.filePath;
-
-    // Save current position to jump list before jumping
-    editor.pushJumpLocation();
-
-    // Switch to file if needed
-    if (editor.file.absolutePath != targetPath) {
-      final result = editor.loadFile(targetPath);
-      if (result.hasError) {
-        editor.showMessage(Message.error(result.error!));
-        return;
-      }
-    }
-
-    // Jump to line and character
-    final file = editor.file;
-    if (loc.line < file.totalLines) {
-      final lineStart = file.lineOffset(loc.line);
-      file.cursor = lineStart + loc.character;
-      file.clampCursor();
-      file.centerViewport(editor.terminal);
-      editor.requestDraw();
-    }
-  }
-
-  /// Shorten path for display.
-  static String _shortenPath(String path) {
-    final parts = path.split('/');
-    if (parts.length <= 2) return path;
-    // Show last 2 components for context
-    return parts.sublist(parts.length - 2).join('/');
-  }
+/// Last two path components, for display.
+String _shortenPath(String path) {
+  final parts = path.split('/');
+  if (parts.length <= 2) return path;
+  return parts.sublist(parts.length - 2).join('/');
 }

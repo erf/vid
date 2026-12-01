@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:vid/features/lsp/lsp_client.dart';
+import 'package:vid/features/lsp/lsp_position.dart';
+import 'package:vid/features/lsp/lsp_protocol.dart';
+import 'package:vid/file_buffer/file_buffer.dart';
 
 List<int> frame(Map<String, dynamic> message) {
   final body = utf8.encode(jsonEncode(message));
@@ -39,6 +42,35 @@ void main() {
         'héllo 👍 wörld',
         'second',
       ]);
+    });
+  });
+
+  group('replacedLspRange', () {
+    LspRange rangeAfter(String before, int start, int end, String insert) {
+      final f = FileBuffer(text: before);
+      final oldText = before.substring(start, end);
+      f.text = before.replaceRange(start, end, insert);
+      return replacedLspRange(f, start, oldText);
+    }
+
+    void expectRange(LspRange r, int sl, int sc, int el, int ec) {
+      expect(
+        [r.startLine, r.startChar, r.endLine, r.endChar],
+        [sl, sc, el, ec],
+      );
+    }
+
+    test('single-line replace', () {
+      expectRange(rangeAfter('abc\ndef\n', 5, 6, 'X'), 1, 1, 1, 2);
+    });
+    test('multi-line delete', () {
+      expectRange(rangeAfter('abc\ndef\nghi\n', 2, 9, ''), 0, 2, 2, 1);
+    });
+    test('insert at end of text', () {
+      expectRange(rangeAfter('abc\n', 4, 4, 'x\n'), 1, 0, 1, 0);
+    });
+    test('delete last line', () {
+      expectRange(rangeAfter('abc\ndef\n', 4, 8, ''), 1, 0, 2, 0);
     });
   });
 }

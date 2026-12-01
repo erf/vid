@@ -2,21 +2,11 @@ import '../../editor.dart';
 import '../../file_buffer/file_buffer.dart';
 import '../../message.dart';
 import '../../popup/popup.dart';
+import 'lsp_feature.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
-
-/// Reference location value for rename preview items.
-class _RenameLocation {
-  final String filePath;
-  final int line;
-  final int character;
-
-  const _RenameLocation({
-    required this.filePath,
-    required this.line,
-    required this.character,
-  });
-}
+import 'references_popup.dart';
+import '../../regex.dart';
 
 /// Show rename popup and handle the rename flow.
 class RenamePopup {
@@ -28,29 +18,9 @@ class RenamePopup {
   /// 3. Show popup with references and input field for new name
   /// 4. On Enter, apply the rename
   static Future<void> show(Editor editor, FileBuffer file) async {
-    if (file.absolutePath == null) {
-      editor.showMessage(Message.error('File not saved'));
-      return;
-    }
-
-    final lsp = editor.lsp;
-    if (lsp == null) {
-      editor.showMessage(Message.error('LSP not available'));
-      return;
-    }
-
-    final protocol = lsp.getProtocolForPath(file.absolutePath!);
-    if (protocol == null) {
-      editor.showMessage(Message.error('No LSP server for this file type'));
-      return;
-    }
-
-    final uri = fileUri(file.absolutePath!);
-
-    // Calculate line and character from cursor offset
-    final line = file.lineNumber(file.cursor);
-    final lineStart = file.lineOffset(line);
-    final char = file.cursor - lineStart;
+    final t = lspTarget(editor, file);
+    if (t == null) return;
+    final (lsp: _, :protocol, :uri, :line, character: char) = t;
 
     // First, call prepareRename to validate and get current name
     editor.showMessage(Message.info('Preparing rename...'));
@@ -97,7 +67,7 @@ class RenamePopup {
       editor.showMessage(Message.info('Finding references...'));
       editor.requestDraw();
 
-      final locations = await lsp.findReferences(editor, file);
+      final locations = await t.lsp.findReferences(t);
 
       if (locations.isEmpty) {
         editor.showMessage(Message.error('No references found'));
@@ -131,18 +101,18 @@ class RenamePopup {
     String currentName,
     List<LspLocation> locations,
   ) {
-    final items = _buildReferenceItems(editor, locations);
+    final items = buildLocationItems(editor, locations);
     final fileCount = locations.map((l) => l.filePath).toSet().length;
     final fileText = fileCount == 1 ? 'file' : 'files';
 
     // Use a custom filter that doesn't actually filter - we want all items visible
-    List<PopupItem<_RenameLocation>> noFilter(
-      List<PopupItem<_RenameLocation>> items,
+    List<PopupItem<LspLocation>> noFilter(
+      List<PopupItem<LspLocation>> items,
       String filter,
     ) => items;
 
     editor.showPopup(
-      PopupState<_RenameLocation>(
+      PopupState<LspLocation>(
         title: 'Rename (${locations.length} in $fileText)',
         allItems: items,
         items: items, // All items always visible
@@ -152,7 +122,7 @@ class RenamePopup {
         customFilter: noFilter,
         onSelect: (item) {
           // Read from editor.popup which has the current state with updated filterText
-          final currentPopup = editor.popup as PopupState<_RenameLocation>?;
+          final currentPopup = editor.popup as PopupState<LspLocation>?;
           final newName = currentPopup?.filterText ?? currentName;
           if (newName == currentName) {
             editor.showMessage(Message.error('New name must be different'));
@@ -164,83 +134,6 @@ class RenamePopup {
         onCancel: () => editor.closePopup(),
       ),
     );
-  }
-
-  /// Build popup items from locations.
-  static List<PopupItem<_RenameLocation>> _buildReferenceItems(
-    Editor editor,
-    List<LspLocation> locations,
-  ) {
-    final items = <PopupItem<_RenameLocation>>[];
-
-    for (final loc in locations) {
-      final filePath = loc.filePath;
-      final lineNum = loc.line + 1; // Convert to 1-based for display
-
-      // Try to get line preview from buffer
-      String? preview;
-      final buffer = _findBuffer(editor, filePath);
-      if (buffer != null && loc.line < buffer.totalLines) {
-        preview = _getLinePreview(buffer, loc.line);
-      }
-
-      final shortPath = _shortenPath(filePath);
-      final label = preview != null
-          ? '$shortPath:$lineNum  $preview'
-          : '$shortPath:$lineNum';
-
-      items.add(
-        PopupItem<_RenameLocation>(
-          label: label,
-          detail: filePath != shortPath ? filePath : null,
-          value: _RenameLocation(
-            filePath: filePath,
-            line: loc.line,
-            character: loc.character,
-          ),
-        ),
-      );
-    }
-
-    // Sort by file path, then by line number
-    items.sort((a, b) {
-      final pathCompare = a.value.filePath.compareTo(b.value.filePath);
-      if (pathCompare != 0) return pathCompare;
-      return a.value.line.compareTo(b.value.line);
-    });
-
-    return items;
-  }
-
-  /// Find buffer by file path.
-  static FileBuffer? _findBuffer(Editor editor, String filePath) {
-    for (final buffer in editor.buffers) {
-      if (buffer.absolutePath == filePath) {
-        return buffer;
-      }
-    }
-    return null;
-  }
-
-  /// Get a preview of the line content.
-  static String _getLinePreview(FileBuffer buffer, int line) {
-    final lineStart = buffer.lineOffset(line);
-    final lineEnd = buffer.lineEnd(lineStart);
-    var text = buffer.text.substring(lineStart, lineEnd);
-
-    // Trim whitespace and truncate
-    text = text.trim();
-    if (text.length > 50) {
-      text = '${text.substring(0, 47)}...';
-    }
-    return text;
-  }
-
-  /// Shorten path for display.
-  static String _shortenPath(String path) {
-    final parts = path.split('/');
-    if (parts.length <= 2) return path;
-    return parts.sublist(parts.length - 2).join('/');
   }
 
   /// Perform the actual rename operation.
@@ -290,24 +183,15 @@ class RenamePopup {
     var start = cursor;
     var end = cursor;
 
-    while (start > 0 && _isWordChar(text[start - 1])) {
+    while (start > 0 && Regex.wordChar.hasMatch(text[start - 1])) {
       start--;
     }
 
-    while (end < text.length && _isWordChar(text[end])) {
+    while (end < text.length && Regex.wordChar.hasMatch(text[end])) {
       end++;
     }
 
     if (start >= end) return '';
     return text.substring(start, end);
-  }
-
-  static bool _isWordChar(String char) {
-    if (char.isEmpty) return false;
-    final code = char.codeUnitAt(0);
-    return (code >= 0x30 && code <= 0x39) || // 0-9
-        (code >= 0x41 && code <= 0x5A) || // A-Z
-        (code >= 0x61 && code <= 0x7A) || // a-z
-        code == 0x5F; // _
   }
 }

@@ -3,7 +3,6 @@ import 'dart:io';
 import '../config.dart';
 import '../editor.dart';
 import '../error_or.dart';
-import '../features/lsp/lsp_command_actions.dart';
 import '../file_buffer/file_buffer.dart';
 import '../popup/file_browser.dart';
 import '../selection.dart';
@@ -100,12 +99,9 @@ class CmdWrite extends LineEditAction {
       return;
     }
 
-    // Format on save if configured
-    final formatted = await maybeFormatOnSave(e, f);
-
-    final ErrorOr<bool> result = f.save(e, path);
-    if (result.hasError) {
-      e.showMessage(.error(result.error!));
+    final (:error, :formatted) = await saveBuffer(e, f, path);
+    if (error != null) {
+      e.showMessage(.error(error));
     } else {
       f.path = path; // set path after successful save
       final msg = formatted ? 'Saved \'$path\' (formatted)' : 'Saved \'$path\'';
@@ -139,40 +135,14 @@ class CmdWriteAndQuit extends LineEditAction {
     // If a path argument is provided, save current buffer to that path first
     if (args.length > 1) {
       final path = args[1];
-      await maybeFormatOnSave(e, f);
-      final result = f.save(e, path);
-      if (result.hasError) {
-        e.showMessage(.error(result.error!));
+      final (:error, formatted: _) = await saveBuffer(e, f, path);
+      if (error != null) {
+        e.showMessage(.error(error));
         return;
       }
       f.path = path;
     }
-
-    // Save all modified buffers
-    final List<String> errors = [];
-    for (final buffer in e.buffers) {
-      if (!buffer.modified) continue;
-
-      if (buffer.path == null || buffer.path!.isEmpty) {
-        final name = buffer.relativePath ?? '[No Name]';
-        errors.add('No file name for buffer \'$name\'');
-        continue;
-      }
-
-      // Format on save for each modified buffer
-      await maybeFormatOnSave(e, buffer);
-
-      final result = buffer.save(e, buffer.path);
-      if (result.hasError) {
-        errors.add(result.error!);
-      }
-    }
-
-    if (errors.isNotEmpty) {
-      e.showMessage(.error(errors.first));
-    } else {
-      e.quit();
-    }
+    await saveAllAndQuit(e);
   }
 }
 

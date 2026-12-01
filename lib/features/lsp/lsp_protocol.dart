@@ -42,22 +42,13 @@ class LspProtocol {
   void didChangeIncremental(
     String uri,
     int version,
-    int startLine,
-    int startChar,
-    int endLine,
-    int endChar,
+    LspRange range,
     String text,
   ) {
     client.sendNotification('textDocument/didChange', {
       'textDocument': {'uri': uri, 'version': version},
       'contentChanges': [
-        {
-          'range': {
-            'start': {'line': startLine, 'character': startChar},
-            'end': {'line': endLine, 'character': endChar},
-          },
-          'text': text,
-        },
+        {'range': range.toJson(), 'text': text},
       ],
     });
   }
@@ -82,6 +73,25 @@ class LspProtocol {
     _resultIds.remove(uri);
   }
 
+  /// Send a request and return its `result` payload (null when no server
+  /// is running or the result is null). Throws [LspException] when the
+  /// server answers with an error, so every request reports errors the same
+  /// way.
+  Future<dynamic> _request(
+    String method,
+    Object? params, {
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final response = await client.sendRequest(method, params, timeout: timeout);
+    if (response == null) return null;
+    final error = response['error'];
+    if (error != null) {
+      final message = error is Map ? error['message'] : null;
+      throw LspException(message?.toString() ?? '$method failed');
+    }
+    return response['result'];
+  }
+
   /// Request semantic tokens for a whole document, using a delta request
   /// when the server supports it and we have a previous result.
   Future<List<SemanticToken>?> semanticTokensFull(String uri) async {
@@ -92,14 +102,14 @@ class LspProtocol {
     if (client.supportsSemanticTokensDelta &&
         previousResultId != null &&
         previousData != null) {
-      final result = await client.sendRequest(
+      // On a failed delta request, fall back to a full request below.
+      final resultData = await _request(
         'textDocument/semanticTokens/full/delta',
         {
           'textDocument': {'uri': uri},
           'previousResultId': previousResultId,
         },
-      );
-      final resultData = result?['result'];
+      ).catchError((_) => null);
       if (resultData is Map) {
         final edits = resultData['edits'];
         final data = edits is List
@@ -113,13 +123,9 @@ class LspProtocol {
       }
     }
 
-    final result = await client.sendRequest(
-      'textDocument/semanticTokens/full',
-      {
-        'textDocument': {'uri': uri},
-      },
-    );
-    final resultData = result?['result'];
+    final resultData = await _request('textDocument/semanticTokens/full', {
+      'textDocument': {'uri': uri},
+    });
     if (resultData is! Map) return null;
     final data = resultData['data'];
     if (data is! List) return null;
@@ -186,15 +192,10 @@ class LspProtocol {
 
   /// Request go-to-definition.
   Future<List<LspLocation>> definition(String uri, int line, int char) async {
-    final result = await client.sendRequest('textDocument/definition', {
+    final resultData = await _request('textDocument/definition', {
       'textDocument': {'uri': uri},
-      'position': {'line': line, 'character': char},
+      'position': lspPosition(line, char),
     });
-
-    if (result == null) return [];
-
-    final resultData = result['result'];
-    if (resultData == null) return [];
 
     // Can be Location, Location[], or LocationLink[]
     if (resultData is List) {
@@ -212,16 +213,11 @@ class LspProtocol {
     int char, {
     bool includeDeclaration = true,
   }) async {
-    final result = await client.sendRequest('textDocument/references', {
+    final resultData = await _request('textDocument/references', {
       'textDocument': {'uri': uri},
-      'position': {'line': line, 'character': char},
+      'position': lspPosition(line, char),
       'context': {'includeDeclaration': includeDeclaration},
     });
-
-    if (result == null) return [];
-
-    final resultData = result['result'];
-    if (resultData == null) return [];
 
     // Returns Location[] or null
     if (resultData is List) {
@@ -232,15 +228,11 @@ class LspProtocol {
 
   /// Request hover information.
   Future<String?> hover(String uri, int line, int char) async {
-    final result = await client.sendRequest('textDocument/hover', {
+    final hover = await _request('textDocument/hover', {
       'textDocument': {'uri': uri},
-      'position': {'line': line, 'character': char},
+      'position': lspPosition(line, char),
     });
-
-    if (result == null) return null;
-
-    final hover = result['result'];
-    if (hover == null) return null;
+    if (hover is! Map) return null;
 
     final contents = hover['contents'];
     if (contents == null) return null;
@@ -266,21 +258,10 @@ class LspProtocol {
     int line,
     int char,
   ) async {
-    final result = await client.sendRequest('textDocument/completion', {
+    final resultData = await _request('textDocument/completion', {
       'textDocument': {'uri': uri},
-      'position': {'line': line, 'character': char},
+      'position': lspPosition(line, char),
     }, timeout: const Duration(seconds: 3));
-
-    if (result == null) return [];
-
-    // Check for error response
-    if (result.containsKey('error')) {
-      final error = result['error'];
-      throw Exception('LSP error: ${error['message'] ?? error}');
-    }
-
-    final resultData = result['result'];
-    if (resultData == null) return [];
 
     // Can be CompletionItem[] or CompletionList
     List<dynamic> items;
@@ -304,22 +285,15 @@ class LspProtocol {
     int line,
     int char,
   ) async {
-    final result = await client.sendRequest('textDocument/prepareRename', {
-      'textDocument': {'uri': uri},
-      'position': {'line': line, 'character': char},
-    });
-
-    if (result == null) return null;
-
-    // Check for error response
-    if (result.containsKey('error')) {
-      final error = result['error'];
-      final message = error['message'] as String? ?? 'Cannot rename here';
-      return PrepareRenameResult.error(message);
+    final dynamic resultData;
+    try {
+      resultData = await _request('textDocument/prepareRename', {
+        'textDocument': {'uri': uri},
+        'position': lspPosition(line, char),
+      });
+    } on LspException catch (e) {
+      return PrepareRenameResult.error(e.message);
     }
-
-    final resultData = result['result'];
-    if (resultData == null) return null;
 
     // Result can be Range, { range, placeholder }, or { defaultBehavior: true }
     if (resultData is Map) {
@@ -332,14 +306,14 @@ class LspProtocol {
         final placeholder = resultData['placeholder'] as String?;
         return PrepareRenameResult(
           placeholder: placeholder,
-          range: _parseRange(range),
+          range: LspRange.fromJson(range),
         );
       }
       // Just a Range
       if (resultData.containsKey('start')) {
         return PrepareRenameResult(
           placeholder: null,
-          range: _parseRange(Map<String, dynamic>.from(resultData)),
+          range: LspRange.fromJson(Map<String, dynamic>.from(resultData)),
         );
       }
     }
@@ -357,24 +331,13 @@ class LspProtocol {
     int char,
     String newName,
   ) async {
-    final result = await client.sendRequest('textDocument/rename', {
+    final resultData = await _request('textDocument/rename', {
       'textDocument': {'uri': uri},
-      'position': {'line': line, 'character': char},
+      'position': lspPosition(line, char),
       'newName': newName,
     });
-
-    if (result == null) return null;
-
-    // Check for error response
-    if (result.containsKey('error')) {
-      final error = result['error'];
-      throw Exception(error['message'] ?? 'Rename failed');
-    }
-
-    final resultData = result['result'];
-    if (resultData == null) return null;
-
-    return WorkspaceEdit.fromJson(resultData as Map<String, dynamic>);
+    if (resultData is! Map<String, dynamic>) return null;
+    return WorkspaceEdit.fromJson(resultData);
   }
 
   /// Request code actions for a range.
@@ -383,27 +346,18 @@ class LspProtocol {
   /// or null if the request failed.
   Future<List<LspCodeAction>?> codeAction(
     String uri,
-    int startLine,
-    int startChar,
-    int endLine,
-    int endChar, {
+    LspRange range, {
     List<LspDiagnostic>? diagnostics,
   }) async {
-    final result = await client.sendRequest('textDocument/codeAction', {
+    final resultData = await _request('textDocument/codeAction', {
       'textDocument': {'uri': uri},
-      'range': {
-        'start': {'line': startLine, 'character': startChar},
-        'end': {'line': endLine, 'character': endChar},
-      },
+      'range': range.toJson(),
       'context': {
         'diagnostics':
             diagnostics
                 ?.map(
                   (d) => {
-                    'range': {
-                      'start': {'line': d.startLine, 'character': d.startChar},
-                      'end': {'line': d.endLine, 'character': d.endChar},
-                    },
+                    'range': d.range.toJson(),
                     'severity': d.severity.value,
                     'message': d.message,
                     if (d.code != null) 'code': d.code,
@@ -415,15 +369,7 @@ class LspProtocol {
       },
     });
 
-    if (result == null) return null;
-
-    // Check for error response
-    if (result.containsKey('error')) {
-      return null;
-    }
-
-    final resultData = result['result'];
-    if (resultData == null || resultData is! List) return null;
+    if (resultData is! List) return null;
 
     return resultData
         .map((item) => LspCodeAction.fromJson(item as Map<String, dynamic>))
@@ -438,21 +384,10 @@ class LspProtocol {
     int tabSize = 2,
     bool insertSpaces = true,
   }) async {
-    final result = await client.sendRequest('textDocument/formatting', {
+    final resultData = await _request('textDocument/formatting', {
       'textDocument': {'uri': uri},
       'options': {'tabSize': tabSize, 'insertSpaces': insertSpaces},
     });
-
-    if (result == null) return null;
-
-    // Check for error response
-    if (result.containsKey('error')) {
-      final error = result['error'];
-      throw Exception(error['message'] ?? 'Formatting failed');
-    }
-
-    final resultData = result['result'];
-    if (resultData == null) return null;
 
     // Returns TextEdit[] or null
     if (resultData is List) {
@@ -468,19 +403,10 @@ class LspProtocol {
   ///
   /// Returns a list of [LspDocumentSymbol]s (hierarchical or flat).
   Future<List<LspDocumentSymbol>> documentSymbol(String uri) async {
-    final result = await client.sendRequest('textDocument/documentSymbol', {
+    final resultData = await _request('textDocument/documentSymbol', {
       'textDocument': {'uri': uri},
     });
-
-    if (result == null) return [];
-
-    // Check for error response
-    if (result.containsKey('error')) {
-      return [];
-    }
-
-    final resultData = result['result'];
-    if (resultData == null || resultData is! List) return [];
+    if (resultData is! List) return [];
 
     // Can be DocumentSymbol[] (hierarchical) or SymbolInformation[] (flat)
     // DocumentSymbol has: name, kind, range, selectionRange, children?
@@ -500,27 +426,10 @@ class LspProtocol {
   ///
   /// Some code actions return a command to execute rather than a direct edit.
   Future<void> executeCommand(String command, List<dynamic>? arguments) async {
-    final result = await client.sendRequest('workspace/executeCommand', {
+    await _request('workspace/executeCommand', {
       'command': command,
       'arguments': ?arguments,
     });
-
-    if (result != null && result.containsKey('error')) {
-      final error = result['error'];
-      throw Exception(error['message'] ?? 'Command execution failed');
-    }
-  }
-
-  /// Parse LSP Range to LspRange.
-  LspRange _parseRange(Map<String, dynamic> range) {
-    final start = range['start'] as Map<String, dynamic>;
-    final end = range['end'] as Map<String, dynamic>;
-    return LspRange(
-      startLine: start['line'] as int,
-      startChar: start['character'] as int,
-      endLine: end['line'] as int,
-      endChar: end['character'] as int,
-    );
   }
 
   LspLocation? _parseLocation(dynamic loc) {
@@ -552,6 +461,15 @@ class LspProtocol {
     }
     return LspLocation(uri: uri, line: line, character: char);
   }
+}
+
+/// An error response from the language server.
+class LspException implements Exception {
+  final String message;
+  const LspException(this.message);
+
+  @override
+  String toString() => message;
 }
 
 /// A location returned by LSP (e.g., from go-to-definition).
@@ -597,36 +515,29 @@ enum DiagnosticSeverity {
 
 /// A diagnostic (error, warning, etc.) from LSP.
 class LspDiagnostic {
-  final int startLine; // 0-based
-  final int startChar;
-  final int endLine;
-  final int endChar;
+  final LspRange range;
   final DiagnosticSeverity severity;
   final String message;
   final String? code;
   final String? source;
 
   LspDiagnostic({
-    required this.startLine,
-    required this.startChar,
-    required this.endLine,
-    required this.endChar,
+    required this.range,
     required this.severity,
     required this.message,
     this.code,
     this.source,
   });
 
-  factory LspDiagnostic.fromJson(Map<String, dynamic> json) {
-    final range = json['range'] as Map<String, dynamic>;
-    final start = range['start'] as Map<String, dynamic>;
-    final end = range['end'] as Map<String, dynamic>;
+  /// 0-based start line.
+  int get startLine => range.startLine;
+  int get startChar => range.startChar;
+  int get endLine => range.endLine;
+  int get endChar => range.endChar;
 
+  factory LspDiagnostic.fromJson(Map<String, dynamic> json) {
     return LspDiagnostic(
-      startLine: start['line'] as int,
-      startChar: start['character'] as int,
-      endLine: end['line'] as int,
-      endChar: end['character'] as int,
+      range: LspRange.fromJson(json['range'] as Map<String, dynamic>),
       severity: DiagnosticSeverity.fromValue(json['severity'] as int?),
       message: json['message'] as String,
       code: json['code']?.toString(),
@@ -753,7 +664,29 @@ class LspRange {
     required this.endLine,
     required this.endChar,
   });
+
+  factory LspRange.fromJson(Map<String, dynamic> json) {
+    final start = json['start'] as Map<String, dynamic>;
+    final end = json['end'] as Map<String, dynamic>;
+    return LspRange(
+      startLine: start['line'] as int,
+      startChar: start['character'] as int,
+      endLine: end['line'] as int,
+      endChar: end['character'] as int,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'start': lspPosition(startLine, startChar),
+    'end': lspPosition(endLine, endChar),
+  };
 }
+
+/// An LSP `Position` object.
+Map<String, int> lspPosition(int line, int character) => {
+  'line': line,
+  'character': character,
+};
 
 /// A text edit from LSP WorkspaceEdit.
 class LspTextEdit {
@@ -762,20 +695,10 @@ class LspTextEdit {
 
   const LspTextEdit({required this.range, required this.newText});
 
-  factory LspTextEdit.fromJson(Map<String, dynamic> json) {
-    final range = json['range'] as Map<String, dynamic>;
-    final start = range['start'] as Map<String, dynamic>;
-    final end = range['end'] as Map<String, dynamic>;
-    return LspTextEdit(
-      range: LspRange(
-        startLine: start['line'] as int,
-        startChar: start['character'] as int,
-        endLine: end['line'] as int,
-        endChar: end['character'] as int,
-      ),
-      newText: json['newText'] as String,
-    );
-  }
+  factory LspTextEdit.fromJson(Map<String, dynamic> json) => LspTextEdit(
+    range: LspRange.fromJson(json['range'] as Map<String, dynamic>),
+    newText: json['newText'] as String,
+  );
 }
 
 /// Workspace edit from LSP containing changes across files.
@@ -1000,16 +923,6 @@ class LspDocumentSymbol {
   });
 
   factory LspDocumentSymbol.fromJson(Map<String, dynamic> json) {
-    // Parse range
-    final range = json['range'] as Map<String, dynamic>;
-    final rangeStart = range['start'] as Map<String, dynamic>;
-    final rangeEnd = range['end'] as Map<String, dynamic>;
-
-    // Parse selection range
-    final selRange = json['selectionRange'] as Map<String, dynamic>;
-    final selStart = selRange['start'] as Map<String, dynamic>;
-    final selEnd = selRange['end'] as Map<String, dynamic>;
-
     // Parse children recursively
     final childrenJson = json['children'] as List<dynamic>? ?? [];
     final children = childrenJson
@@ -1020,17 +933,9 @@ class LspDocumentSymbol {
       name: json['name'] as String,
       detail: json['detail'] as String?,
       kind: SymbolKind.fromValue(json['kind'] as int?),
-      range: LspRange(
-        startLine: rangeStart['line'] as int,
-        startChar: rangeStart['character'] as int,
-        endLine: rangeEnd['line'] as int,
-        endChar: rangeEnd['character'] as int,
-      ),
-      selectionRange: LspRange(
-        startLine: selStart['line'] as int,
-        startChar: selStart['character'] as int,
-        endLine: selEnd['line'] as int,
-        endChar: selEnd['character'] as int,
+      range: LspRange.fromJson(json['range'] as Map<String, dynamic>),
+      selectionRange: LspRange.fromJson(
+        json['selectionRange'] as Map<String, dynamic>,
       ),
       children: children,
     );
@@ -1039,15 +944,8 @@ class LspDocumentSymbol {
   /// Create from flat SymbolInformation format (older LSP).
   factory LspDocumentSymbol.fromSymbolInformation(Map<String, dynamic> json) {
     final location = json['location'] as Map<String, dynamic>;
-    final range = location['range'] as Map<String, dynamic>;
-    final start = range['start'] as Map<String, dynamic>;
-    final end = range['end'] as Map<String, dynamic>;
-
-    final lspRange = LspRange(
-      startLine: start['line'] as int,
-      startChar: start['character'] as int,
-      endLine: end['line'] as int,
-      endChar: end['character'] as int,
+    final lspRange = LspRange.fromJson(
+      location['range'] as Map<String, dynamic>,
     );
 
     return LspDocumentSymbol(

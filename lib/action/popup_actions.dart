@@ -94,7 +94,7 @@ class PopupActions {
   static void filterInput(Editor e, FileBuffer f, String char) {
     if (e.popup == null) return;
     final oldItem = e.popup!.selectedItem;
-    e.popup = e.popup!.addFilterChar(char);
+    e.popup = e.popup!.addFilterText(char);
     if (e.popup!.selectedItem != oldItem) {
       e.notifyPopupHighlight();
     }

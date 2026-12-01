@@ -98,13 +98,9 @@ class FileBrowser {
     final current = editor.popup;
     if (current is! PopupState<String>) return;
 
-    editor.popup = current.copyWith(
-      title: complete ? 'Files' : 'Files (scanning...)',
-      allItems: List.of(items),
-      items: current.filterText.isEmpty
-          ? List.of(items)
-          : _fuzzyFilter(List.of(items), current.filterText),
-    );
+    editor.popup = current
+        .withItems(List.of(items))
+        .copyWith(title: complete ? 'Files' : 'Files (scanning...)');
     editor.requestDraw();
   }
 

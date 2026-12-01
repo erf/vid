@@ -518,4 +518,28 @@ void main() {
       expect(f.text, 'a(b(c()e)f)g\n');
     });
   });
+
+  test('ciw selects whole word with non-ASCII letters', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'un café noir\n';
+    f.cursor = 4;
+    e.input('ciwx');
+    expect(f.text, 'un x noir\n');
+  });
+
+  test('ciw handles combining accents', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'un cafe\u0301 noir\n';
+    f.cursor = 4;
+    e.input('ciwx');
+    expect(f.text, 'un x noir\n');
+  });
 }

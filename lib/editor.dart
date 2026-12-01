@@ -4,39 +4,37 @@ import 'dart:io';
 
 import 'package:termio/termio.dart';
 
+import 'action/popup_actions.dart';
+import 'bindings.dart';
 import 'bracketed_paste.dart';
 import 'buffer_manager.dart';
 import 'cli_args.dart';
+import 'command.dart';
+import 'config.dart';
 import 'edit_operation.dart';
+import 'error_or.dart';
 import 'features/cursor_position/cursor_position_feature.dart';
 import 'features/feature_registry.dart';
 import 'features/lsp/lsp_feature.dart';
 import 'features/lsp/lsp_protocol.dart';
-import 'gutter.dart';
-import 'highlighting/theme.dart';
-import 'input_state.dart';
-import 'motion/motion_type.dart';
-import 'popup/file_browser.dart';
-import 'popup/popup.dart';
-import 'renderer.dart';
-import 'selection.dart';
-import 'action/popup_actions.dart';
-import 'operator/operator_actions.dart';
-import 'operator/operator_base.dart';
-import 'yank_buffer.dart';
-
-import 'bindings.dart';
-import 'jump_list.dart';
-import 'command.dart';
-import 'config.dart';
-import 'error_or.dart';
 import 'file_buffer/file_buffer.dart';
+import 'gutter.dart';
 import 'highlighting/highlighter.dart';
+import 'highlighting/theme.dart';
+import 'jump_list.dart';
 import 'message.dart';
 import 'modes.dart';
 import 'motion/motion.dart';
+import 'motion/motion_type.dart';
 import 'mouse_handler.dart';
+import 'operator/operator_actions.dart';
+import 'operator/operator_base.dart';
+import 'popup/file_browser.dart';
+import 'popup/popup.dart';
 import 'range.dart';
+import 'renderer.dart';
+import 'selection.dart';
+import 'yank_buffer.dart';
 
 class Editor {
   Config config;
@@ -322,10 +320,9 @@ class Editor {
     List<SemanticToken>? semanticTokens;
     GutterSigns? gutterSigns;
     final lspFeature = lsp;
-    if (lspFeature != null &&
-        lspFeature.isConnected &&
-        file.absolutePath != null) {
-      final uri = fileUri(file.absolutePath!);
+    final path = file.absolutePath;
+    if (lspFeature != null && lspFeature.isConnected && path != null) {
+      final uri = fileUri(path);
       final diagnostics = lspFeature.getDiagnostics(uri);
       final linesWithCodeActions = lspFeature.getLinesWithCodeActions(uri);
       diagnosticCount = diagnostics.length;
@@ -495,24 +492,24 @@ class Editor {
 
   /// match input against key bindings for executing commands
   void _handleInput(String char) {
-    InputState input = file.input;
+    final state = file.input;
 
     // append char to input
-    input.cmdKey += char;
+    state.cmdKey += char;
 
     // check if we match or partial match a key
-    switch (keyBindings[file.mode]!.match(input.cmdKey)) {
+    switch (keyBindings[file.mode]!.match(state.cmdKey)) {
       case (.none, _):
         // Unmatched key: cancel pending multi-key sequence and any pending
         // count/operator, but stay in the current mode (vim-style no-op).
         file.edit.reset();
-        file.input.resetCmdKey();
+        state.resetCmdKey();
       case (.partial, _):
         // wait for more input
         break;
       case (.match, Command command):
         command.execute(this, file, char);
-        input.resetCmdKey();
+        state.resetCmdKey();
     }
   }
 
@@ -624,26 +621,13 @@ class Editor {
         }
       }
       if (linewise) {
-        range = _expandToFullLines(range);
+        range = file.lineRangeOf(range.start, range.end);
       }
       ranges.add(Selection(range.start, range.end));
     }
 
     // Sort ranges, resolve main cursor index, and dispatch to the operator.
     applyOperatorToRanges(this, file, op, ranges, linewise: linewise);
-  }
-
-  /// Expand range to include full lines (for linewise operations).
-  Range _expandToFullLines(Range range) {
-    final startLineNum = file.lineNumber(range.start);
-    // if same position, we're on the same line
-    final endLineNum = range.start == range.end
-        ? startLineNum
-        : file.lineNumber(range.end);
-    final start = file.lines[startLineNum].start;
-    var end = file.lines[endLineNum].end + 1; // Include the newline
-    if (end > file.text.length) end = file.text.length;
-    return Range(start, end);
   }
 
   /// Save the edit for repeat with `.` command if applicable.

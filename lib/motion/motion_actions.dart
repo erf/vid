@@ -35,33 +35,8 @@ class LineDown extends MotionAction {
   const LineDown();
 
   @override
-  int call(Editor e, FileBuffer f, int offset) {
-    int currentLine = f.lineNumber(offset);
-    int lastLine = f.totalLines - 1;
-    if (currentLine >= lastLine) return offset;
-
-    final tabWidth = e.config.tabWidth;
-    if (e.config.preserveColumnOnVerticalMove) {
-      // Use desired column if set, otherwise compute from current position
-      int targetCol = f.desiredColumn ?? f.visualColumn(offset, tabWidth);
-      int newOffset = f.offsetAtVisualColumn(
-        line: currentLine + 1,
-        column: targetCol,
-        tabWidth: tabWidth,
-        clamp: .lineEnd,
-      );
-      // Preserve desiredColumn for subsequent vertical moves
-      f.desiredColumn = targetCol;
-      return newOffset;
-    }
-    int curVisualCol = f.visualColumn(offset, tabWidth);
-    return f.offsetAtVisualColumn(
-      line: currentLine + 1,
-      column: curVisualCol,
-      tabWidth: tabWidth,
-      clamp: .lineEnd,
-    );
-  }
+  int call(Editor e, FileBuffer f, int offset) =>
+      _moveVertical(e, f, offset, 1);
 }
 
 /// Move to previous line (k) - linewise
@@ -69,32 +44,28 @@ class LineUp extends MotionAction {
   const LineUp();
 
   @override
-  int call(Editor e, FileBuffer f, int offset) {
-    int currentLine = f.lineNumber(offset);
-    if (currentLine == 0) return offset;
+  int call(Editor e, FileBuffer f, int offset) =>
+      _moveVertical(e, f, offset, -1);
+}
 
-    final tabWidth = e.config.tabWidth;
-    if (e.config.preserveColumnOnVerticalMove) {
-      // Use desired column if set, otherwise compute from current position
-      int targetCol = f.desiredColumn ?? f.visualColumn(offset, tabWidth);
-      int newOffset = f.offsetAtVisualColumn(
-        line: currentLine - 1,
-        column: targetCol,
-        tabWidth: tabWidth,
-        clamp: .lineEnd,
-      );
-      // Preserve desiredColumn for subsequent vertical moves
-      f.desiredColumn = targetCol;
-      return newOffset;
-    }
-    int curVisualCol = f.visualColumn(offset, tabWidth);
-    return f.offsetAtVisualColumn(
-      line: currentLine - 1,
-      column: curVisualCol,
-      tabWidth: tabWidth,
-      clamp: .lineEnd,
-    );
-  }
+/// Move [delta] lines keeping the visual column. With
+/// `preserveColumnOnVerticalMove`, the sticky [FileBuffer.desiredColumn] is
+/// used and kept for subsequent vertical moves.
+int _moveVertical(Editor e, FileBuffer f, int offset, int delta) {
+  final target = f.lineNumber(offset) + delta;
+  if (target < 0 || target >= f.totalLines) return offset;
+
+  final tabWidth = e.config.tabWidth;
+  final sticky = e.config.preserveColumnOnVerticalMove;
+  final column =
+      (sticky ? f.desiredColumn : null) ?? f.visualColumn(offset, tabWidth);
+  if (sticky) f.desiredColumn = column;
+  return f.offsetAtVisualColumn(
+    line: target,
+    column: column,
+    tabWidth: tabWidth,
+    clamp: .lineEnd,
+  );
 }
 
 /// Move to start of line (0)
@@ -114,8 +85,7 @@ class LineEnd extends MotionAction {
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    int lineNum = f.lineNumber(offset);
-    int lineEndOff = f.lines[lineNum].end;
+    final lineEndOff = f.lineEnd(offset);
 
     // Set desiredColumn to end-of-line sentinel for sticky column
     if (e.config.preserveColumnOnVerticalMove) {
@@ -415,84 +385,32 @@ class SearchPrev extends MotionAction {
 class MatchBracket extends MotionAction {
   const MatchBracket();
 
+  static const _pairs = {'(': ')', '{': '}', '[': ']'};
+  static const _brackets = {'(', ')', '{', '}', '[', ']'};
+
   @override
   int call(Editor e, FileBuffer f, int offset) {
     final text = f.text;
     if (offset >= text.length) return offset;
 
-    const brackets = {
-      '(': ')',
-      ')': '(',
-      '{': '}',
-      '}': '{',
-      '[': ']',
-      ']': '[',
-    };
-    const openBrackets = {'(', '{', '['};
-
-    // Check if cursor is on a bracket
-    String charAtCursor = text[offset];
-    var searchPos = offset;
-
-    // If not on a bracket, search forward on current line
-    if (!brackets.containsKey(charAtCursor)) {
-      var lineEnd = offset;
-      while (lineEnd < text.length && text[lineEnd] != '\n') {
-        lineEnd++;
-      }
-      searchPos = offset;
-      while (searchPos < lineEnd) {
-        if (brackets.containsKey(text[searchPos])) {
-          charAtCursor = text[searchPos];
-          break;
-        }
-        searchPos++;
-      }
-      // No bracket found on line
-      if (!brackets.containsKey(charAtCursor)) {
-        return offset;
-      }
+    // Use the bracket under the cursor, or the next one on the line
+    var pos = offset;
+    final lineEnd = f.lineEnd(offset);
+    while (pos < lineEnd && !_brackets.contains(text[pos])) {
+      pos++;
     }
+    if (pos >= lineEnd) return offset;
 
-    final isOpen = openBrackets.contains(charAtCursor);
-    final matchChar = brackets[charAtCursor]!;
-
-    if (isOpen) {
-      // Search forward for matching close bracket
-      var depth = 1;
-      int pos = searchPos + 1;
-      while (pos < text.length) {
-        final c = text[pos];
-        if (c == charAtCursor) {
-          depth++;
-        } else if (c == matchChar) {
-          depth--;
-          if (depth == 0) {
-            return pos;
-          }
-        }
-        pos++;
-      }
-    } else {
-      // Search backward for matching open bracket
-      var depth = 1;
-      int pos = searchPos - 1;
-      while (pos >= 0) {
-        final c = text[pos];
-        if (c == charAtCursor) {
-          depth++;
-        } else if (c == matchChar) {
-          depth--;
-          if (depth == 0) {
-            return pos;
-          }
-        }
-        pos--;
-      }
-    }
-
-    // No match found
-    return offset;
+    final c = text[pos];
+    final close = _pairs[c];
+    final match = close != null
+        ? text.matchForward(pos + 1, c, close)
+        : text.matchBackward(
+            pos - 1,
+            _pairs.entries.firstWhere((p) => p.value == c).key,
+            c,
+          );
+    return match == -1 ? offset : match;
   }
 }
 
@@ -502,9 +420,9 @@ class Linewise extends MotionAction {
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    int lineNum = f.lineNumber(offset);
-    int lineEndOff = f.lines[lineNum].end;
-    int lineStartOff = f.lines[lineNum].start;
+    final lineNum = f.lineNumber(offset);
+    final lineEndOff = f.lines[lineNum].end;
+    final lineStartOff = f.lines[lineNum].start;
 
     // If already at line end (but not an empty line), move to end of next line
     // This enables count support (e.g., 3dd deletes 3 lines)

@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:characters/characters.dart';
+import '../string_ext.dart';
 
 /// A generic popup menu item.
 class PopupItem<T> {
@@ -268,17 +268,19 @@ class PopupState<T> {
     );
   }
 
-  /// Add character to filter at cursor position.
-  /// Cursor position and input are treated as grapheme clusters.
-  PopupState<T> addFilterChar(String char) {
-    final newText =
-        filterText.substring(0, filterCursor) +
-        char +
-        filterText.substring(filterCursor);
-    return setFilter(newText, cursor: filterCursor + char.length);
+  /// Replace all items (e.g. as a background scan finds more), keeping the
+  /// current filter and selection.
+  PopupState<T> withItems(List<PopupItem<T>> newItems) {
+    final copy = copyWith(allItems: newItems);
+    final filtered = copy._filterItems(filterText);
+    return copy.copyWith(
+      items: filtered,
+      selectedIndex: selectedIndex.clamp(0, max(0, filtered.length - 1)),
+    );
   }
 
-  /// Insert [text] (e.g. pasted content) into the filter at cursor position.
+  /// Insert [text] (a typed character or pasted content) into the filter at
+  /// the cursor position.
   PopupState<T> addFilterText(String text) {
     final newText =
         filterText.substring(0, filterCursor) +
@@ -290,7 +292,7 @@ class PopupState<T> {
   /// Remove grapheme cluster before cursor from filter.
   PopupState<T> removeFilterChar() {
     if (filterText.isEmpty || filterCursor == 0) return this;
-    final prevCursor = _prevGraphemeOffset(filterText, filterCursor);
+    final prevCursor = filterText.prevGraphemeAt(filterCursor);
     final newText =
         filterText.substring(0, prevCursor) +
         filterText.substring(filterCursor);
@@ -300,33 +302,13 @@ class PopupState<T> {
   /// Move filter cursor left by one grapheme cluster.
   PopupState<T> moveFilterCursorLeft() {
     if (filterCursor == 0) return this;
-    return copyWith(
-      filterCursor: _prevGraphemeOffset(filterText, filterCursor),
-    );
+    return copyWith(filterCursor: filterText.prevGraphemeAt(filterCursor));
   }
 
   /// Move filter cursor right by one grapheme cluster.
   PopupState<T> moveFilterCursorRight() {
     if (filterCursor >= filterText.length) return this;
-    return copyWith(
-      filterCursor: _nextGraphemeOffset(filterText, filterCursor),
-    );
-  }
-
-  /// Next grapheme cluster boundary after [offset] in [text].
-  static int _nextGraphemeOffset(String text, int offset) {
-    if (offset >= text.length) return offset;
-    final range = CharacterRange.at(text, offset);
-    if (!range.moveNext()) return offset;
-    return offset + range.current.length;
-  }
-
-  /// Previous grapheme cluster boundary before [offset] in [text].
-  static int _prevGraphemeOffset(String text, int offset) {
-    if (offset <= 0) return 0;
-    final range = CharacterRange.at(text, offset);
-    if (!range.moveBack()) return 0;
-    return range.stringBeforeLength;
+    return copyWith(filterCursor: filterText.nextGraphemeAt(filterCursor));
   }
 
   /// Move filter cursor to start.

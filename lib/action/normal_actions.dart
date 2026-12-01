@@ -119,7 +119,7 @@ class AppendCharNext extends Action {
     final newSelections = <Selection>[];
     for (final sel in f.selections) {
       int nextPos = f.nextGrapheme(sel.cursor);
-      int lineEndPos = f.lines[f.lineNumber(sel.cursor)].end;
+      final lineEndPos = f.lineEnd(sel.cursor);
       newSelections.add(Selection.collapsed(min(nextPos, lineEndPos)));
     }
     f.selections = newSelections;

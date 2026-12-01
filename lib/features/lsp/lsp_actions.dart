@@ -2,6 +2,7 @@ import '../../action/action_base.dart';
 import '../../editor.dart';
 import '../../file_buffer/file_buffer.dart';
 import 'code_actions_popup.dart';
+import 'lsp_feature.dart';
 import 'lsp_protocol.dart';
 import 'references_popup.dart';
 import 'rename_popup.dart';
@@ -13,13 +14,9 @@ class GoToDefinition extends Action {
 
   @override
   void call(Editor e, FileBuffer f) {
-    final lsp = e.lsp;
-    if (lsp == null) {
-      e.showMessage(.error('LSP not available'));
-      return;
-    }
+    final t = lspTarget(e, f);
     // Fire and forget - async result will update UI
-    lsp.goToDefinition(e, f);
+    if (t != null) t.lsp.goToDefinition(t);
   }
 }
 
@@ -28,14 +25,7 @@ class FindReferences extends Action {
   const FindReferences();
 
   @override
-  void call(Editor e, FileBuffer f) {
-    final lsp = e.lsp;
-    if (lsp == null) {
-      e.showMessage(.error('LSP not available'));
-      return;
-    }
-    ReferencesPopup.show(e, f);
-  }
+  void call(Editor e, FileBuffer f) => ReferencesPopup.show(e, f);
 }
 
 /// Show document symbols (Ctrl+O, :symbols).
@@ -43,14 +33,7 @@ class ShowSymbols extends Action {
   const ShowSymbols();
 
   @override
-  void call(Editor e, FileBuffer f) {
-    final lsp = e.lsp;
-    if (lsp == null) {
-      e.showMessage(.error('LSP not available'));
-      return;
-    }
-    SymbolsPopup.show(e, f);
-  }
+  void call(Editor e, FileBuffer f) => SymbolsPopup.show(e, f);
 }
 
 /// Show hover info (K).
@@ -59,12 +42,8 @@ class Hover extends Action {
 
   @override
   void call(Editor e, FileBuffer f) {
-    final lsp = e.lsp;
-    if (lsp == null) {
-      e.showMessage(.error('LSP not available'));
-      return;
-    }
-    lsp.hover(e, f);
+    final t = lspTarget(e, f);
+    if (t != null) t.lsp.hover(t);
   }
 }
 
@@ -80,12 +59,13 @@ class ShowLineDiagnostic extends Action {
       return;
     }
 
-    if (f.absolutePath == null) {
+    final path = f.absolutePath;
+    if (path == null) {
       e.showMessage(.error('File not saved'));
       return;
     }
 
-    final uri = fileUri(f.absolutePath!);
+    final uri = fileUri(path);
     final diagnostics = lsp.getDiagnostics(uri);
 
     if (diagnostics.isEmpty) {
@@ -121,9 +101,7 @@ class ShowCodeActions extends Action {
   const ShowCodeActions();
 
   @override
-  void call(Editor e, FileBuffer f) {
-    CodeActionsPopup.show(e, f);
-  }
+  void call(Editor e, FileBuffer f) => CodeActionsPopup.show(e, f);
 }
 
 /// Rename symbol at cursor (gR).
@@ -131,9 +109,7 @@ class LspRename extends Action {
   const LspRename();
 
   @override
-  void call(Editor e, FileBuffer f) {
-    RenamePopup.show(e, f);
-  }
+  void call(Editor e, FileBuffer f) => RenamePopup.show(e, f);
 }
 
 /// Jump back to previous location (go).

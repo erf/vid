@@ -1,5 +1,4 @@
 import '../editor.dart';
-import '../error_or.dart';
 import '../features/lsp/lsp_command_actions.dart';
 import '../file_buffer/file_buffer.dart';
 import 'action_base.dart';
@@ -31,21 +30,7 @@ class WriteAndQuit extends Action {
   const WriteAndQuit();
 
   @override
-  void call(Editor e, FileBuffer f) {
-    _saveAndQuit(e, f);
-  }
-
-  Future<void> _saveAndQuit(Editor e, FileBuffer f) async {
-    // Format on save if configured
-    await maybeFormatOnSave(e, f);
-
-    ErrorOr result = f.save(e, f.path);
-    if (result.hasError) {
-      e.showMessage(.error(result.error!));
-    } else {
-      e.quit();
-    }
-  }
+  void call(Editor e, FileBuffer f) => saveAllAndQuit(e);
 }
 
 /// Save file.
@@ -53,20 +38,48 @@ class Save extends Action {
   const Save();
 
   @override
-  void call(Editor e, FileBuffer f) {
-    _save(e, f);
-  }
+  void call(Editor e, FileBuffer f) => _save(e, f);
 
   Future<void> _save(Editor e, FileBuffer f) async {
-    // Format on save if configured
-    final formatted = await maybeFormatOnSave(e, f);
-
-    ErrorOr result = f.save(e, f.path);
-    if (result.hasError) {
-      e.showMessage(.error(result.error!));
+    final (:error, :formatted) = await saveBuffer(e, f, f.path);
+    if (error != null) {
+      e.showMessage(.error(error));
     } else {
-      final msg = formatted ? 'Saved (formatted)' : 'File saved';
-      e.showMessage(.info(msg));
+      e.showMessage(.info(formatted ? 'Saved (formatted)' : 'File saved'));
     }
+  }
+}
+
+/// Format [f] on save (if configured) and write it to [path].
+/// Returns the error message (null on success) and whether it was formatted.
+Future<({String? error, bool formatted})> saveBuffer(
+  Editor e,
+  FileBuffer f,
+  String? path,
+) async {
+  final formatted = await maybeFormatOnSave(e, f);
+  final result = f.save(e, path);
+  return (error: result.hasError ? result.error : null, formatted: formatted);
+}
+
+/// Save every modified buffer, then quit. If any buffer can't be saved,
+/// shows the first error and stays open.
+Future<void> saveAllAndQuit(Editor e) async {
+  final errors = <String>[];
+  for (final buffer in e.buffers) {
+    if (!buffer.modified) continue;
+    final path = buffer.path;
+    if (path == null || path.isEmpty) {
+      final name = buffer.relativePath ?? '[No Name]';
+      errors.add('No file name for buffer \'$name\'');
+      continue;
+    }
+    final (:error, formatted: _) = await saveBuffer(e, buffer, path);
+    if (error != null) errors.add(error);
+  }
+  if (errors.isNotEmpty) {
+    e.showMessage(.error(errors.first));
+  } else {
+    e.quit();
   }
 }

@@ -2,6 +2,7 @@ import '../../editor.dart';
 import '../../file_buffer/file_buffer.dart';
 import '../../message.dart';
 import '../../popup/popup.dart';
+import 'lsp_feature.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 
@@ -9,24 +10,9 @@ import 'lsp_protocol.dart';
 class CodeActionsPopup {
   /// Show code actions popup for cursor position.
   static Future<void> show(Editor editor, FileBuffer file) async {
-    if (file.absolutePath == null) {
-      editor.showMessage(Message.error('File not saved'));
-      return;
-    }
-
-    final lsp = editor.lsp;
-    if (lsp == null) {
-      editor.showMessage(Message.error('LSP not available'));
-      return;
-    }
-
-    final protocol = lsp.getProtocolForPath(file.absolutePath!);
-    if (protocol == null) {
-      editor.showMessage(Message.error('No LSP server for this file type'));
-      return;
-    }
-
-    final uri = fileUri(file.absolutePath!);
+    final t = lspTarget(editor, file);
+    if (t == null) return;
+    final (:lsp, :protocol, :uri, line: _, character: _) = t;
 
     // Use selection range (supports visual mode selections for refactorings)
     final selection = file.selections.first;
@@ -49,10 +35,12 @@ class CodeActionsPopup {
     try {
       final actions = await protocol.codeAction(
         uri,
-        startLine,
-        startChar,
-        endLine,
-        endChar,
+        LspRange(
+          startLine: startLine,
+          startChar: startChar,
+          endLine: endLine,
+          endChar: endChar,
+        ),
         diagnostics: rangeDiagnostics.isNotEmpty ? rangeDiagnostics : null,
       );
 

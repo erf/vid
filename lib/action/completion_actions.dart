@@ -6,6 +6,7 @@ import '../features/lsp/lsp_feature.dart';
 import '../features/lsp/lsp_protocol.dart';
 import '../popup/popup.dart';
 import 'action_base.dart';
+import '../regex.dart';
 
 /// Show word completion popup using LSP.
 class ShowCompletion extends Action {
@@ -33,7 +34,7 @@ class ShowCompletion extends Action {
     int start = f.cursor;
     while (start > 0) {
       final prevChar = f.text[start - 1];
-      if (!RegExp(r'[\w\u00C0-\u024F]').hasMatch(prevChar)) break;
+      if (!Regex.wordChar.hasMatch(prevChar)) break;
       start--;
     }
 

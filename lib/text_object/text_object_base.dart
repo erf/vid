@@ -1,6 +1,8 @@
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../range.dart';
+import '../regex.dart';
+import '../string_ext.dart';
 
 /// Base class for text object actions.
 ///
@@ -30,80 +32,22 @@ abstract class TextObjectAction {
     String close,
   ) {
     final text = f.text;
+    final char = offset < text.length ? text[offset] : '';
 
-    // Search backwards for opening bracket, counting nesting
-    var openPos = -1;
-    var depth = 0;
-    var pos = offset;
-
-    // First check if cursor is on a bracket
-    if (pos < text.length) {
-      final char = text[pos];
-      if (char == open) {
-        // Cursor is on opening bracket, search forward from here
-        openPos = pos;
-      } else if (char == close) {
-        // Cursor is on closing bracket, treat it as being inside
-        // Start search from before the closing bracket with depth 1
-        depth = 1;
-        pos = offset - 1;
-        while (pos >= 0) {
-          final c = text[pos];
-          if (c == close) {
-            depth++;
-          } else if (c == open) {
-            depth--;
-            if (depth == 0) {
-              openPos = pos;
-              break;
-            }
-          }
-          pos--;
-        }
-        if (openPos != -1) {
-          return (openPos, offset);
-        }
-        return (-1, -1);
-      }
+    // On a closing bracket: treat it as being inside the pair
+    if (char == close) {
+      final openPos = text.matchBackward(offset - 1, open, close);
+      return openPos == -1 ? (-1, -1) : (openPos, offset);
     }
 
-    // Search backwards for opening bracket
-    if (openPos == -1) {
-      pos = offset - 1;
-      while (pos >= 0) {
-        final char = text[pos];
-        if (char == close) {
-          depth++;
-        } else if (char == open) {
-          if (depth == 0) {
-            openPos = pos;
-            break;
-          }
-          depth--;
-        }
-        pos--;
-      }
-    }
-
+    // On an opening bracket, or search backwards for the enclosing one
+    final openPos = char == open
+        ? offset
+        : text.matchBackward(offset - 1, open, close);
     if (openPos == -1) return (-1, -1);
 
-    // Search forward from opening bracket for matching close
-    depth = 1;
-    pos = openPos + 1;
-    while (pos < text.length) {
-      final char = text[pos];
-      if (char == open) {
-        depth++;
-      } else if (char == close) {
-        depth--;
-        if (depth == 0) {
-          return (openPos, pos);
-        }
-      }
-      pos++;
-    }
-
-    return (-1, -1);
+    final closePos = text.matchForward(openPos + 1, open, close);
+    return closePos == -1 ? (-1, -1) : (openPos, closePos);
   }
 
   /// Find quote pair on same line containing offset.
@@ -111,15 +55,8 @@ abstract class TextObjectAction {
   (int, int) findQuotePair(FileBuffer f, int offset, String quote) {
     final text = f.text;
 
-    // Find line boundaries
-    var lineStart = offset;
-    while (lineStart > 0 && text[lineStart - 1] != '\n') {
-      lineStart--;
-    }
-    var lineEnd = offset;
-    while (lineEnd < text.length && text[lineEnd] != '\n') {
-      lineEnd++;
-    }
+    final lineStart = f.lineStart(offset);
+    final lineEnd = f.lineEnd(offset);
 
     // Find all quote positions on the line
     final quotePositions = <int>[];
@@ -155,14 +92,8 @@ abstract class TextObjectAction {
     return (-1, -1);
   }
 
-  /// Word character check (same as vim: letters, digits, underscore)
-  bool isWordChar(String char) {
-    final c = char.codeUnitAt(0);
-    return (c >= 0x41 && c <= 0x5A) || // A-Z
-        (c >= 0x61 && c <= 0x7A) || // a-z
-        (c >= 0x30 && c <= 0x39) || // 0-9
-        c == 0x5F; // _
-  }
+  /// Word character check (Unicode-aware, see [Regex.wordChar])
+  bool isWordChar(String char) => Regex.wordChar.hasMatch(char);
 
   /// Whitespace check
   bool isWhitespace(String char) {
