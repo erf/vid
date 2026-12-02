@@ -88,6 +88,8 @@ enum ActionType {
   popupMoveDown,
   popupMoveUp,
   popupFilterBackspace,
+  popupFilterDelete,
+  popupFilterDeleteWord,
   popupFilterCursorLeft,
   popupFilterCursorRight,
   popupFilterCursorToStart,

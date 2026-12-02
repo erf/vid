@@ -307,11 +307,14 @@ const lineEditSearchBackwardBindings = <String, Command>{
 
 const popupBindings = <String, Command>{
   Keys.escape: ActionCommand(.popupCancel),
+  Keys.ctrlC: ActionCommand(.popupCancel),
   Keys.newline: ActionCommand(.popupSelect),
   Keys.ctrlN: ActionCommand(.popupMoveDown),
   Keys.ctrlP: ActionCommand(.popupMoveUp),
   Keys.arrowDown: ActionCommand(.popupMoveDown),
   Keys.arrowUp: ActionCommand(.popupMoveUp),
+  Keys.tab: ActionCommand(.popupMoveDown),
+  Keys.shiftTab: ActionCommand(.popupMoveUp),
   Keys.arrowLeft: ActionCommand(.popupFilterCursorLeft),
   Keys.arrowRight: ActionCommand(.popupFilterCursorRight),
   Keys.home: ActionCommand(.popupFilterCursorToStart),
@@ -319,8 +322,13 @@ const popupBindings = <String, Command>{
   Keys.ctrlA: ActionCommand(.popupFilterCursorToStart),
   Keys.ctrlE: ActionCommand(.popupFilterCursorToEnd),
   Keys.backspace: ActionCommand(.popupFilterBackspace),
+  Keys.ctrlH: ActionCommand(.popupFilterBackspace),
+  Keys.delete: ActionCommand(.popupFilterDelete),
+  Keys.ctrlW: ActionCommand(.popupFilterDeleteWord),
   Keys.ctrlD: ActionCommand(.popupPageDown),
   Keys.ctrlU: ActionCommand(.popupPageUp),
+  Keys.pageDown: ActionCommand(.popupPageDown),
+  Keys.pageUp: ActionCommand(.popupPageUp),
 };
 const popupFallback = InputCommand(PopupActions.filterInput);
 

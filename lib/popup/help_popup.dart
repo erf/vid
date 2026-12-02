@@ -92,6 +92,9 @@ class HelpPopup {
     Keys.arrowRight => 'Right',
     Keys.home => 'Home',
     Keys.end => 'End',
+    Keys.delete => 'Delete',
+    Keys.pageUp => 'PageUp',
+    Keys.pageDown => 'PageDown',
     _
         when key.length == 1 &&
             key.codeUnitAt(0) >= 1 &&

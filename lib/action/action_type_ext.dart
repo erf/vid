@@ -104,6 +104,8 @@ extension ActionTypeExt on ActionType {
     .popupMoveDown => const PopupMove(.down),
     .popupMoveUp => const PopupMove(.up),
     .popupFilterBackspace => const PopupFilterBackspace(),
+    .popupFilterDelete => const PopupFilterDelete(),
+    .popupFilterDeleteWord => const PopupFilterDeleteWord(),
     .popupFilterCursorLeft => const PopupFilterCursor(.left),
     .popupFilterCursorRight => const PopupFilterCursor(.right),
     .popupFilterCursorToStart => const PopupFilterCursor(.start),

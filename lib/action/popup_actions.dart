@@ -69,6 +69,36 @@ class PopupFilterBackspace extends Action {
   }
 }
 
+/// Delete character after cursor in filter (Delete).
+class PopupFilterDelete extends Action {
+  const PopupFilterDelete();
+
+  @override
+  void call(Editor e, FileBuffer f) {
+    if (e.popup == null) return;
+    final oldItem = e.popup!.selectedItem;
+    e.popup = e.popup!.removeFilterCharForward();
+    if (e.popup!.selectedItem != oldItem) {
+      e.notifyPopupHighlight();
+    }
+  }
+}
+
+/// Delete word before cursor in filter (Ctrl-W).
+class PopupFilterDeleteWord extends Action {
+  const PopupFilterDeleteWord();
+
+  @override
+  void call(Editor e, FileBuffer f) {
+    if (e.popup == null) return;
+    final oldItem = e.popup!.selectedItem;
+    e.popup = e.popup!.removeFilterWord();
+    if (e.popup!.selectedItem != oldItem) {
+      e.notifyPopupHighlight();
+    }
+  }
+}
+
 enum FilterCursorPos { left, right, start, end }
 
 /// Move filter cursor (Left/Right/Home/End/Ctrl-A/Ctrl-E).
@@ -90,9 +120,11 @@ class PopupFilterCursor extends Action {
 
 /// Utility class for popup actions that aren't mapped to ActionType.
 class PopupActions {
-  /// Add character to filter.
+  /// Add character to filter. Unbound control keys and escape sequences
+  /// (Tab, Ctrl-K, F-keys, ...) are ignored rather than inserted.
   static void filterInput(Editor e, FileBuffer f, String char) {
     if (e.popup == null) return;
+    if (char.codeUnits.any((c) => c < 0x20 || c == 0x7f)) return;
     final oldItem = e.popup!.selectedItem;
     e.popup = e.popup!.addFilterText(char);
     if (e.popup!.selectedItem != oldItem) {
