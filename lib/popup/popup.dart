@@ -24,6 +24,9 @@ typedef PopupSelectCallback<T> = void Function(PopupItem<T> item);
 /// Callback when popup is cancelled.
 typedef PopupCancelCallback = void Function();
 
+/// Callback for typed text and filter-editing keys, in place of the filter.
+typedef PopupInputCallback = void Function(String key);
+
 /// Callback when filter text changes (for custom filtering).
 typedef PopupFilterCallback<T> = List<PopupItem<T>> Function(
   List<PopupItem<T>> items,
@@ -65,6 +68,18 @@ class PopupState<T> {
   /// Custom filter function (optional).
   final PopupFilterCallback<T>? customFilter;
 
+  /// Handles typed text and filter-editing keys (Backspace, Delete, Ctrl-W,
+  /// filter cursor keys) instead of the filter, e.g. completion types into
+  /// the buffer and sets the filter itself.
+  final PopupInputCallback? onInput;
+
+  /// Draw next to the buffer cursor, sized to the items, instead of centered.
+  final bool atCursor;
+
+  /// Rank equal matches in item order instead of shorter labels first, for
+  /// items that are already ranked (completion).
+  final bool keepOrder;
+
   /// Whether to show filter input.
   final bool showFilter;
 
@@ -86,6 +101,9 @@ class PopupState<T> {
     this.onHighlight,
     this.onCancel,
     this.customFilter,
+    this.onInput,
+    this.atCursor = false,
+    this.keepOrder = false,
     this.showFilter = true,
     this.maxVisibleItems = 15,
     this.maxWidth,
@@ -99,6 +117,9 @@ class PopupState<T> {
     PopupSelectCallback<T>? onHighlight,
     PopupCancelCallback? onCancel,
     PopupFilterCallback<T>? customFilter,
+    PopupInputCallback? onInput,
+    bool atCursor = false,
+    bool keepOrder = false,
     bool showFilter = true,
     int maxVisibleItems = 15,
     int? maxWidth,
@@ -115,6 +136,9 @@ class PopupState<T> {
       onHighlight: onHighlight,
       onCancel: onCancel,
       customFilter: customFilter,
+      onInput: onInput,
+      atCursor: atCursor,
+      keepOrder: keepOrder,
       showFilter: showFilter,
       maxVisibleItems: maxVisibleItems,
       maxWidth: maxWidth,
@@ -156,6 +180,9 @@ class PopupState<T> {
     PopupSelectCallback<T>? onHighlight,
     PopupCancelCallback? onCancel,
     PopupFilterCallback<T>? customFilter,
+    PopupInputCallback? onInput,
+    bool? atCursor,
+    bool? keepOrder,
     bool? showFilter,
     int? maxVisibleItems,
     int? maxWidth,
@@ -172,6 +199,9 @@ class PopupState<T> {
       onHighlight: onHighlight ?? this.onHighlight,
       onCancel: onCancel ?? this.onCancel,
       customFilter: customFilter ?? this.customFilter,
+      onInput: onInput ?? this.onInput,
+      atCursor: atCursor ?? this.atCursor,
+      keepOrder: keepOrder ?? this.keepOrder,
       showFilter: showFilter ?? this.showFilter,
       maxVisibleItems: maxVisibleItems ?? this.maxVisibleItems,
       maxWidth: maxWidth ?? this.maxWidth,
@@ -371,6 +401,6 @@ class PopupState<T> {
   List<PopupItem<T>> _filterItems(String filter) {
     if (filter.isEmpty) return allItems;
     return customFilter?.call(allItems, filter) ??
-        fuzzyFilter(allItems, filter);
+        fuzzyFilter(allItems, filter, keepOrder: keepOrder);
   }
 }

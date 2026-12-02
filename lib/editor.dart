@@ -465,10 +465,13 @@ class Editor {
           _processInputEvents(text);
         case PasteContent(:final content):
           // With a popup open, paste goes into the popup filter (e.g. some
-          // terminals wrap emoji-picker input in bracketed paste).
-          if (popup != null) {
+          // terminals wrap emoji-picker input in bracketed paste), unless
+          // the popup takes its own input (completion): then it closes and
+          // the paste goes into the buffer.
+          if (popup case final p? when p.onInput == null) {
             PopupActions.pasteFilter(this, content);
           } else {
+            if (popup != null) closePopup();
             BracketedPasteHandler.insertContent(file, content, config);
           }
       }

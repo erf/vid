@@ -319,16 +319,24 @@ class Renderer {
         bufferCount,
         diagnosticCount,
       );
+      final cursorCol = _cursorScreenCol(
+        config,
+        cursorRenderCol,
+        viewportCol,
+        layout.cursorWrapCol,
+      );
       if (file.mode == .popup && popup != null) {
-        popupRenderer.draw(buffer, popup, config);
-      } else {
-        _drawCursor(
+        popupRenderer.draw(
+          buffer,
+          popup,
           config,
-          cursorRenderCol,
-          layout.cursorScreenRow,
-          viewportCol,
-          layout.cursorWrapCol,
+          cursorX: cursorCol,
+          cursorY: layout.cursorScreenRow,
         );
+      }
+      // A popup without a filter line leaves the cursor in the buffer.
+      if (file.mode != .popup || popup == null || !popup.showFilter) {
+        _drawCursor(cursorCol, layout.cursorScreenRow);
       }
     }
     buffer.write(Ansi.cursorVisible(true));
@@ -808,10 +816,10 @@ class Renderer {
     }
   }
 
-  void _drawCursor(
+  /// Screen column (1-based) of the cursor.
+  int _cursorScreenCol(
     Config config,
     int cursorRenderCol,
-    int cursorScreenRow,
     int viewportCol,
     int cursorWrapCol,
   ) {
@@ -826,8 +834,10 @@ class Renderer {
     }
 
     // Offset by gutter width
-    screenCol += gutterWidth;
+    return screenCol + gutterWidth;
+  }
 
+  void _drawCursor(int screenCol, int cursorScreenRow) {
     // Apply theme cursor color via OSC 12 if set
     final theme = highlighter.theme;
     if (theme.cursorColor != null && theme.cursorColor != _lastCursorColor) {

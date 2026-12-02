@@ -105,6 +105,16 @@ void main() {
       ]);
     });
 
+    test('keepOrder ranks ties in item order', () {
+      final items = [
+        for (final l in ['printError', 'print']) PopupItem(label: l, value: l),
+      ];
+      expect(fuzzyFilter(items, 'pr', keepOrder: true).map((i) => i.label), [
+        'printError',
+        'print',
+      ]);
+    });
+
     test('keeps items whose score is negative', () {
       expect(filter(['a${'x' * 200}b'], 'ab'), hasLength(1));
     });

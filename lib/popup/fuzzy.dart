@@ -17,8 +17,13 @@ const _gapExtend = 1;
 /// Filter and rank [items] by fuzzy matching [filter] against their labels.
 ///
 /// The filter is split on whitespace into terms, and every term must match.
-/// Ties keep shorter labels first, then the original order.
-List<PopupItem<T>> fuzzyFilter<T>(List<PopupItem<T>> items, String filter) {
+/// Ties keep shorter labels first, then the original order; with
+/// [keepOrder], only the original order.
+List<PopupItem<T>> fuzzyFilter<T>(
+  List<PopupItem<T>> items,
+  String filter, {
+  bool keepOrder = false,
+}) {
   final terms = _terms(filter);
   if (terms.isEmpty) return items;
   final results = <(PopupItem<T>, int, int)>[];
@@ -36,6 +41,7 @@ List<PopupItem<T>> fuzzyFilter<T>(List<PopupItem<T>> items, String filter) {
   }
   results.sort((a, b) {
     if (a.$2 != b.$2) return b.$2.compareTo(a.$2);
+    if (keepOrder) return a.$3.compareTo(b.$3);
     final lengths = a.$1.label.length.compareTo(b.$1.label.length);
     if (lengths != 0) return lengths;
     return a.$3.compareTo(b.$3);

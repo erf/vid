@@ -50,33 +50,78 @@ class PopupRenderer {
   /// Number of item rows [draw] shows for [popup] at the current terminal
   /// size (popup height minus header, and filter row if shown).
   int visibleRows(PopupState popup) {
+    if (popup.atCursor) {
+      // Fits above or below the cursor row, whichever has more room.
+      return ((terminal.height - 2) ~/ 2 - 1).clamp(1, _atCursorMaxRows);
+    }
     final popupHeight = terminal.height - (_verticalMargin * 2);
     return max(1, popupHeight - (popup.showFilter ? 3 : 2));
   }
 
-  /// Draw popup menu overlay into [buffer].
-  void draw(StringBuffer buffer, PopupState popup, Config config) {
+  /// Most item rows for a popup drawn at the cursor.
+  static const _atCursorMaxRows = 10;
+
+  /// Draw popup menu overlay into [buffer]. [cursorX] and [cursorY] are the
+  /// buffer cursor's 1-based screen position, for [PopupState.atCursor].
+  void draw(
+    StringBuffer buffer,
+    PopupState popup,
+    Config config, {
+    int cursorX = 1,
+    int cursorY = 1,
+  }) {
     popupRowMap.clear();
 
-    final horizontalMargin = _horizontalMargin;
-    final verticalMargin = _verticalMargin;
-
-    // Calculate popup size with margins
-    var popupWidth = terminal.width - (horizontalMargin * 2);
+    const innerPadding = 1; // Space inside popup on left and right
+    final items = popup.items;
+    final totalItems = popup.allItems.length;
+    final countStr = totalItems != items.length
+        ? '${items.length}/$totalItems'
+        : '${items.length}';
+    var header = '${popup.title} ($countStr)';
     // Config takes precedence, then popup's own maxWidth
     final maxWidth = config.popupMaxWidth ?? popup.maxWidth;
-    if (maxWidth != null && popupWidth > maxWidth) {
-      popupWidth = maxWidth;
-    }
-    final popupHeight = terminal.height - (verticalMargin * 2);
-    const innerPadding = 1; // Space inside popup on left and right
-    final contentWidth = popupWidth - (innerPadding * 2);
-    final maxVisible = visibleRows(popup);
-    final items = popup.items;
 
-    // Center the popup
-    final left = (terminal.width - popupWidth) ~/ 2;
-    final top = verticalMargin;
+    final int left, top, popupWidth, popupHeight, maxVisible;
+    if (popup.atCursor) {
+      // Sized to the items, below the cursor row or else above it.
+      maxVisible = min(visibleRows(popup), max(1, items.length));
+      popupHeight = maxVisible + (popup.showFilter ? 2 : 1);
+      var widest = header.length;
+      for (final item in items) {
+        final detail = item.detail;
+        final length =
+            item.label.length + (detail != null ? detail.length + 1 : 0);
+        widest = max(widest, length);
+      }
+      popupWidth = min(
+        widest + innerPadding * 2,
+        min(terminal.width, maxWidth ?? terminal.width),
+      );
+      final cursorRow = cursorY - 1;
+      top = cursorRow + 1 + popupHeight <= terminal.height - 1
+          ? cursorRow + 1
+          : max(0, cursorRow - popupHeight);
+      // Line the item text up with the cursor column.
+      left = (cursorX - 1 - innerPadding).clamp(
+        0,
+        max(0, terminal.width - popupWidth),
+      );
+    } else {
+      final verticalMargin = _verticalMargin;
+      // Calculate popup size with margins
+      var width = terminal.width - (_horizontalMargin * 2);
+      if (maxWidth != null && width > maxWidth) {
+        width = maxWidth;
+      }
+      popupWidth = width;
+      popupHeight = terminal.height - (verticalMargin * 2);
+      maxVisible = visibleRows(popup);
+      // Center the popup
+      left = (terminal.width - popupWidth) ~/ 2;
+      top = verticalMargin;
+    }
+    final contentWidth = popupWidth - (innerPadding * 2);
 
     // Store bounds for mouse detection
     popupLeft = left;
@@ -88,11 +133,6 @@ class PopupRenderer {
     buffer.write(Ansi.cursor(x: left + 1, y: top + 1));
     buffer.write(Ansi.inverse(true));
     buffer.write(' ' * innerPadding);
-    final totalItems = popup.allItems.length;
-    final countStr = totalItems != items.length
-        ? '${items.length}/$totalItems'
-        : '${items.length}';
-    var header = '${popup.title} ($countStr)';
     if (header.length > contentWidth) {
       header = '${header.substring(0, contentWidth - 1)}…';
     }
@@ -160,18 +200,11 @@ class PopupRenderer {
 
     // Position cursor in filter input if shown
     if (popup.showFilter) {
-      final cursorX =
-          left +
-          1 +
-          innerPadding +
-          2 +
-          popup.filterCursor; // after padding + "> "
-      final cursorY = top + 2 + maxVisible;
+      // After padding + "> "
+      final filterX = left + 1 + innerPadding + 2 + popup.filterCursor;
+      final filterY = top + 2 + maxVisible;
       buffer.write(Ansi.cursorStyle(CursorStyle.steadyBar));
-      buffer.write(Ansi.cursor(x: cursorX, y: cursorY));
-    } else {
-      // Hide cursor
-      buffer.write(Ansi.cursor(x: 1, y: terminal.height));
+      buffer.write(Ansi.cursor(x: filterX, y: filterY));
     }
   }
 

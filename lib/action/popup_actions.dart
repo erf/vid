@@ -1,6 +1,17 @@
+import 'package:termio/termio.dart';
+
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import 'action_base.dart';
+
+/// Pass [key] to the popup's [PopupState.onInput] if it has one, in place of
+/// editing the filter. Returns whether it was passed.
+bool _passInput(Editor e, String key) {
+  final onInput = e.popup?.onInput;
+  if (onInput == null) return false;
+  onInput(key);
+  return true;
+}
 
 enum PopupMoveType { down, up, pageDown, pageUp }
 
@@ -61,6 +72,7 @@ class PopupFilterBackspace extends Action {
   @override
   void call(Editor e, FileBuffer f) {
     if (e.popup == null) return;
+    if (_passInput(e, Keys.backspace)) return;
     final oldItem = e.popup!.selectedItem;
     e.popup = e.popup!.removeFilterChar();
     if (e.popup!.selectedItem != oldItem) {
@@ -76,6 +88,7 @@ class PopupFilterDelete extends Action {
   @override
   void call(Editor e, FileBuffer f) {
     if (e.popup == null) return;
+    if (_passInput(e, Keys.delete)) return;
     final oldItem = e.popup!.selectedItem;
     e.popup = e.popup!.removeFilterCharForward();
     if (e.popup!.selectedItem != oldItem) {
@@ -91,6 +104,7 @@ class PopupFilterDeleteWord extends Action {
   @override
   void call(Editor e, FileBuffer f) {
     if (e.popup == null) return;
+    if (_passInput(e, Keys.ctrlW)) return;
     final oldItem = e.popup!.selectedItem;
     e.popup = e.popup!.removeFilterWord();
     if (e.popup!.selectedItem != oldItem) {
@@ -109,6 +123,13 @@ class PopupFilterCursor extends Action {
   @override
   void call(Editor e, FileBuffer f) {
     if (e.popup == null) return;
+    final key = switch (position) {
+      .left => Keys.arrowLeft,
+      .right => Keys.arrowRight,
+      .start => Keys.home,
+      .end => Keys.end,
+    };
+    if (_passInput(e, key)) return;
     e.popup = switch (position) {
       .left => e.popup!.moveFilterCursorLeft(),
       .right => e.popup!.moveFilterCursorRight(),
@@ -125,6 +146,7 @@ class PopupActions {
   static void filterInput(Editor e, FileBuffer f, String char) {
     if (e.popup == null) return;
     if (char.codeUnits.any((c) => c < 0x20 || c == 0x7f)) return;
+    if (_passInput(e, char)) return;
     final oldItem = e.popup!.selectedItem;
     e.popup = e.popup!.addFilterText(char);
     if (e.popup!.selectedItem != oldItem) {

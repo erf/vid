@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:termio/termio.dart';
+
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../lsp/lsp.dart';
 import '../lsp/lsp_protocol.dart';
 import '../popup/popup.dart';
 import 'action_base.dart';
+import 'insert_actions.dart';
 import '../regex.dart';
 
 /// Show word completion popup using LSP.
@@ -20,11 +23,7 @@ class ShowCompletion extends Action {
       return;
     }
 
-    // Capture word boundaries upfront before async operations
-    final wordStart = getWordStart(f);
-    final wordEnd = f.cursor;
-
-    showLspCompletion(e, f, wordStart, wordEnd, lsp);
+    showLspCompletion(e, f, lsp);
   }
 
   /// Get the start offset of the word being completed.
@@ -41,14 +40,11 @@ class ShowCompletion extends Action {
     return start;
   }
 
+  /// The word before the cursor, which filters the completion items.
+  String word(FileBuffer f) => f.text.substring(getWordStart(f), f.cursor);
+
   /// Show LSP-based completion.
-  void showLspCompletion(
-    Editor e,
-    FileBuffer f,
-    int wordStart,
-    int wordEnd,
-    Lsp lsp,
-  ) async {
+  void showLspCompletion(Editor e, FileBuffer f, Lsp lsp) async {
     final path = f.absolutePath!;
     final uri = fileUri(path);
     final line = f.lineNumber(f.cursor);
@@ -78,7 +74,7 @@ class ShowCompletion extends Action {
         );
       }).toList();
 
-      showCompletionPopup(e, f, wordStart, wordEnd, popupItems);
+      showCompletionPopup(e, f, popupItems);
     } on TimeoutException {
       if (f.mode != .insert) return;
       e.showMessage(.info('Completion timed out'));
@@ -90,30 +86,62 @@ class ShowCompletion extends Action {
     }
   }
 
-  /// Show the completion popup.
+  /// Show the completion popup next to the cursor. Typing goes on into
+  /// the buffer and narrows the items to the word before the cursor.
   void showCompletionPopup(
     Editor e,
     FileBuffer f,
-    int wordStart,
-    int wordEnd,
     List<PopupItem<String>> items,
   ) {
     final popup = PopupState<String>.create(
       title: 'Complete',
       items: items,
       showFilter: false,
+      atCursor: true,
+      keepOrder: true,
       onSelect: (item) {
-        f.replace(wordStart, wordEnd, item.value, config: e.config);
-        f.cursor = wordStart + item.value.length;
+        final start = getWordStart(f);
+        f.replace(start, f.cursor, item.value, config: e.config);
+        f.cursor = start + item.value.length;
         e.closePopup();
-        f.setMode(e, .insert);
       },
-      onCancel: () {
-        e.closePopup();
-        f.setMode(e, .insert);
-      },
+      onCancel: e.closePopup,
+      onInput: (key) => _onInput(e, f, key),
     );
-
-    e.showPopup(popup);
+    // The server already matched the word; keep its items if our filter
+    // would drop them all.
+    final filtered = popup.setFilter(word(f));
+    e.showPopup(filtered.items.isEmpty ? popup : filtered);
   }
+
+  /// Handle a key typed with the completion popup open: word characters and
+  /// Backspace edit the word and narrow the items; other text closes the
+  /// popup and is inserted; other keys only close the popup.
+  void _onInput(Editor e, FileBuffer f, String key) {
+    if (key == Keys.backspace && word(f).isNotEmpty) {
+      InsertActions.backspaceImpl(e, f);
+    } else if (key.runes.every(_isWordChar)) {
+      InsertActions.insert(e, f, key);
+    } else {
+      e.closePopup();
+      if (key == Keys.backspace) {
+        InsertActions.backspaceImpl(e, f);
+      } else if (key.codeUnits.every((c) => c >= 0x20 && c != 0x7f)) {
+        InsertActions.insert(e, f, key);
+      }
+      return;
+    }
+    final popup = e.popup;
+    if (popup == null) return;
+    final filtered = popup.setFilter(word(f));
+    if (filtered.items.isEmpty) {
+      e.closePopup();
+    } else {
+      e.popup = filtered;
+      e.notifyPopupHighlight();
+    }
+  }
+
+  static bool _isWordChar(int rune) =>
+      Regex.wordChar.hasMatch(String.fromCharCode(rune));
 }
