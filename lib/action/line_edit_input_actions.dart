@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import '../bindings.dart';
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
+import '../input_state.dart';
 import '../motion/motion.dart';
 import '../regex.dart';
 import '../string_ext.dart';
@@ -54,6 +57,67 @@ class LineEditExecuteCommand extends Action {
     f.input.lineEdit = '';
     f.setMode(e, .normal);
     e.showMessage(.error('Unknown command: \'$command\''));
+  }
+}
+
+/// Complete the command name in line edit buffer (Tab).
+///
+/// Extends the input to the longest common prefix of matching commands. If
+/// that adds nothing and there are several matches, lists them; pressing Tab
+/// again cycles through them.
+class LineEditComplete extends Action {
+  const LineEditComplete();
+
+  @override
+  void call(Editor e, FileBuffer f) {
+    final input = f.input;
+    final prefix = input.lineEdit;
+
+    // Tab again after listing: cycle, unless the input was edited since.
+    final completions = input.completions;
+    final index = input.completionIndex;
+    if (completions.isNotEmpty && index >= 0 && completions[index] == prefix) {
+      _select(e, input, (index + 1) % completions.length);
+      return;
+    }
+    input.completions = [];
+
+    // Only the command name is completed, not its arguments.
+    if (prefix.contains(' ')) return;
+    final matches =
+        lineEditCommands.keys
+            .where((k) => k.isNotEmpty && k.startsWith(prefix))
+            .toList()
+          ..sort();
+    if (matches.isEmpty) {
+      e.showMessage(.error('No matching command: \'$prefix\''));
+      return;
+    }
+    final common = matches.reduce(_commonPrefix);
+    if (common.length > prefix.length) {
+      input.lineEdit = common;
+    } else if (matches.length > 1) {
+      input.completions = matches;
+      // Keep the input if it is a command itself, else take the first match.
+      _select(e, input, max(matches.indexOf(prefix), 0));
+    }
+  }
+
+  static void _select(Editor e, InputState input, int index) {
+    input.completionIndex = index;
+    input.lineEdit = input.completions[index];
+    final list = [
+      for (final (i, c) in input.completions.indexed) i == index ? '[$c]' : c,
+    ];
+    e.showMessage(.info(list.join(' ')));
+  }
+
+  static String _commonPrefix(String a, String b) {
+    var i = 0;
+    while (i < a.length && i < b.length && a[i] == b[i]) {
+      i++;
+    }
+    return a.substring(0, i);
   }
 }
 

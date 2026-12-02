@@ -289,6 +289,7 @@ const lineEditInputBindings = <String, Command>{
   Keys.escape: ModeCommand(.normal),
   Keys.backspace: ActionCommand(.lineEditBackspace),
   Keys.newline: ActionCommand(.lineEditExecuteCommand),
+  Keys.tab: ActionCommand(.lineEditComplete),
 };
 const lineEditInputFallback = InputCommand(LineEditInputActions.input);
 

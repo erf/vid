@@ -1,5 +1,7 @@
+import 'package:termio/termio.dart';
 import 'package:termio/testing.dart';
 import 'package:test/test.dart';
+import 'package:vid/config.dart';
 import 'package:vid/line_edit/line_edit_actions.dart';
 import 'package:vid/editor.dart';
 
@@ -76,5 +78,74 @@ void main() {
     f.cursor = 0;
     e.input(':s\n');
     expect(f.text, 'abc\n');
+  });
+
+  group('tab completion', () {
+    Editor editor(String input) {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      e.input(':$input\t');
+      return e;
+    }
+
+    test('completes unique prefix', () {
+      final e = editor('selc');
+      expect(e.file.input.lineEdit, 'selclear');
+    });
+
+    test('extends to longest common prefix', () {
+      final e = editor('bu');
+      expect(e.file.input.lineEdit, 'buf');
+    });
+
+    test('lists matches when prefix cannot be extended', () {
+      final e = editor('buf');
+      expect(e.file.input.lineEdit, 'buf');
+      expect(e.message?.text, '[buf] buffer buffers');
+    });
+
+    test('tab again cycles through matches', () {
+      final e = editor('d');
+      expect(e.file.input.lineEdit, 'd');
+      e.input('\t');
+      expect(e.file.input.lineEdit, 'da');
+      expect(e.message?.text, 'd [da] diagnostics');
+      e.input('\t');
+      expect(e.file.input.lineEdit, 'diagnostics');
+      e.input('\t');
+      expect(e.file.input.lineEdit, 'd');
+    });
+
+    test('takes first match when input is not a command', () {
+      final e = editor('');
+      expect(e.file.input.lineEdit, 'b');
+    });
+
+    test('typing after cycling starts a new completion', () {
+      final e = editor('d');
+      e.input('\t'); // da
+      e.input(Keys.backspace); // d
+      e.input('i\t');
+      expect(e.file.input.lineEdit, 'diagnostics');
+    });
+
+    test('reports no match', () {
+      final e = editor('zz');
+      expect(e.file.input.lineEdit, 'zz');
+      expect(e.message?.text, contains('No matching command'));
+    });
+
+    test('does not complete arguments', () {
+      final e = editor('e fo');
+      expect(e.file.input.lineEdit, 'e fo');
+    });
+
+    test('completed command executes', () {
+      final e = editor('charw');
+      e.input('\n');
+      expect(e.config.wrapMode, WrapMode.char);
+    });
   });
 }

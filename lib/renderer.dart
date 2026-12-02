@@ -306,6 +306,7 @@ class Renderer {
     buffer.write(Ansi.eraseLine());
 
     if (file.mode case .command || .search || .searchBackward) {
+      if (message != null) messageRenderer.draw(buffer, message);
       statusBar.drawLineEdit(buffer, file);
     } else {
       if (message != null) messageRenderer.draw(buffer, message);

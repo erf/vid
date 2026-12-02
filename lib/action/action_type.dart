@@ -78,6 +78,7 @@ enum ActionType {
   // Line edit input actions
   lineEditBackspace,
   lineEditExecuteCommand,
+  lineEditComplete,
   lineEditExecuteSearch,
   lineEditExecuteSearchBackward,
 
