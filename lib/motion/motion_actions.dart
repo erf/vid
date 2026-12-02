@@ -135,6 +135,21 @@ class WordPrevMotion extends MotionAction {
   }
 }
 
+/// Move to just after the end of the word under or after the cursor, across
+/// lines and past empty lines (Alt-Right in insert mode, as in most editors).
+/// Stays put at the end of the text.
+class WordEndAfterMotion extends MotionAction {
+  const WordEndAfterMotion();
+
+  @override
+  int call(Editor e, FileBuffer f, int offset) {
+    for (final m in Regex.word.allMatches(f.text, offset)) {
+      if (m.end > offset && m[0] != '\n') return m.end;
+    }
+    return offset;
+  }
+}
+
 /// Move to end of word/WORD (e/E) - inclusive
 /// Returns the position of the last character of the word.
 class WordEndMotion extends MotionAction {

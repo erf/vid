@@ -92,9 +92,15 @@ class HelpPopup {
     Keys.arrowRight => 'Right',
     Keys.home => 'Home',
     Keys.end => 'End',
+    Keys.altArrowLeft => 'Alt+Left',
+    Keys.altArrowRight => 'Alt+Right',
+    Keys.ctrlArrowLeft => 'Ctrl+Left',
+    Keys.ctrlArrowRight => 'Ctrl+Right',
     Keys.delete => 'Delete',
     Keys.pageUp => 'PageUp',
     Keys.pageDown => 'PageDown',
+    _ when key.length == 2 && key.startsWith(Keys.escape) =>
+      'Alt+${key[1].toUpperCase()}',
     _
         when key.length == 1 &&
             key.codeUnitAt(0) >= 1 &&

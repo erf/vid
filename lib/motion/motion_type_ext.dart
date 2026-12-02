@@ -17,6 +17,7 @@ extension MotionTypeExt on MotionType {
     .wordPrev => WordPrevMotion(Regex.word),
     .wordEnd => WordEndMotion(Regex.word),
     .wordEndPrev => WordEndPrevMotion(Regex.word),
+    .wordEndAfter => const WordEndAfterMotion(),
     .wordCapNext => WordNextMotion(Regex.wordCap),
     .wordCapPrev => WordPrevMotion(Regex.wordCap),
     .wordCapEnd => WordEndMotion(Regex.wordCap),

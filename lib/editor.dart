@@ -485,15 +485,30 @@ class Editor {
   /// Process input string through the normal event parsing and handling.
   void _processInputEvents(String str) {
     final events = _inputParser.parseString(str);
-    for (final event in events) {
-      switch (event) {
+    for (var i = 0; i < events.length; i++) {
+      switch (events[i]) {
         case KeyInputEvent key:
+          // Terminals send Alt+key as ESC then the key in one write (Ghostty
+          // and Terminal.app send Option+Left/Right as ESC b / ESC f). Take
+          // the pair as one key if the mode binds it, else as Esc then key.
+          if (key.raw == Keys.escape && i + 1 < events.length) {
+            if (events[i + 1] case KeyInputEvent next
+                when _bindsKey(Keys.escape + next.raw)) {
+              _handleInput(Keys.escape + next.raw);
+              i++;
+              continue;
+            }
+          }
           _handleInput(key.raw);
         case MouseInputEvent mouse:
           _handleMouseEvent(mouse.event);
       }
     }
   }
+
+  /// Whether the current mode has a binding for exactly [key].
+  bool _bindsKey(String key) =>
+      keyBindings[file.mode]!.bindings.containsKey(key);
 
   /// Handle mouse events (clicks and scroll)
   void _handleMouseEvent(MouseEvent mouse) {

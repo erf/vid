@@ -16,6 +16,7 @@ enum MotionType {
   wordPrev,
   wordEnd,
   wordEndPrev,
+  wordEndAfter,
   wordCapNext,
   wordCapPrev,
   wordCapEnd,

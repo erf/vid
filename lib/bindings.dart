@@ -102,6 +102,13 @@ const insertBindings = <String, Command>{
   Keys.arrowDown: MotionCommand(Motion(.lineDown, linewise: true)),
   Keys.home: MotionCommand(Motion(.lineStart)),
   Keys.end: MotionCommand(Motion(.lineEnd, inclusive: true)),
+  Keys.altArrowLeft: MotionCommand(Motion(.wordPrev)),
+  Keys.altArrowRight: MotionCommand(Motion(.wordEndAfter)),
+  Keys.ctrlArrowLeft: MotionCommand(Motion(.wordPrev)),
+  Keys.ctrlArrowRight: MotionCommand(Motion(.wordEndAfter)),
+  // Alt+B / Alt+F: what Ghostty and Terminal.app send for Option+Left/Right
+  '\x1bb': MotionCommand(Motion(.wordPrev)),
+  '\x1bf': MotionCommand(Motion(.wordEndAfter)),
 };
 const insertFallback = InputCommand(InsertActions.input);
 
@@ -140,6 +147,12 @@ const motionCommands = <String, Command>{
   'w': MotionCommand(Motion(.wordNext)),
   'W': MotionCommand(Motion(.wordCapNext)),
   'b': MotionCommand(Motion(.wordPrev)),
+  Keys.altArrowRight: MotionCommand(Motion(.wordNext)),
+  Keys.altArrowLeft: MotionCommand(Motion(.wordPrev)),
+  Keys.ctrlArrowRight: MotionCommand(Motion(.wordNext)),
+  Keys.ctrlArrowLeft: MotionCommand(Motion(.wordPrev)),
+  '\x1bf': MotionCommand(Motion(.wordNext)), // Alt+F / Option+Right
+  '\x1bb': MotionCommand(Motion(.wordPrev)), // Alt+B / Option+Left
   'B': MotionCommand(Motion(.wordCapPrev)),
   'e': MotionCommand(Motion(.wordEnd, inclusive: true)),
   'E': MotionCommand(Motion(.wordCapEnd, inclusive: true)),
