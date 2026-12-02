@@ -109,6 +109,11 @@ const insertBindings = <String, Command>{
   // Alt+B / Alt+F: what Ghostty and Terminal.app send for Option+Left/Right
   '\x1bb': MotionCommand(Motion(.wordPrev)),
   '\x1bf': MotionCommand(Motion(.wordEndAfter)),
+  // Ctrl+A / Ctrl+E: what Ghostty sends for Cmd+Left/Right
+  Keys.ctrlA: MotionCommand(Motion(.lineStart)),
+  Keys.ctrlE: MotionCommand(Motion(.lineEnd, inclusive: true)),
+  Keys.ctrlHome: MotionCommand(Motion(.textStart)),
+  Keys.ctrlEnd: MotionCommand(Motion(.textEnd)),
 };
 const insertFallback = InputCommand(InsertActions.input);
 
@@ -153,6 +158,8 @@ const motionCommands = <String, Command>{
   Keys.ctrlArrowLeft: MotionCommand(Motion(.wordPrev)),
   '\x1bf': MotionCommand(Motion(.wordNext)), // Alt+F / Option+Right
   '\x1bb': MotionCommand(Motion(.wordPrev)), // Alt+B / Option+Left
+  Keys.ctrlHome: MotionCommand(Motion(.fileStart, linewise: true)),
+  Keys.ctrlEnd: MotionCommand(Motion(.fileEnd, linewise: true)),
   'B': MotionCommand(Motion(.wordCapPrev)),
   'e': MotionCommand(Motion(.wordEnd, inclusive: true)),
   'E': MotionCommand(Motion(.wordCapEnd, inclusive: true)),

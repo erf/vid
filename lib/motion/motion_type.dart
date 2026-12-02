@@ -25,6 +25,8 @@ enum MotionType {
   // File motions
   fileStart,
   fileEnd,
+  textStart,
+  textEnd,
 
   // Find char motions (f/F/t/T)
   findNextChar,

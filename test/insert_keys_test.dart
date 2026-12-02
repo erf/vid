@@ -207,6 +207,34 @@ void main() {
     });
   });
 
+  group('line and text start/end', () {
+    test('Ctrl+A and Ctrl+E (Cmd+Left/Right in Ghostty)', () {
+      final e = insert('x\n  ab|c\ny\n');
+      e.input(Keys.ctrlA);
+      expect(show(e), 'x\n|  abc\ny\n');
+      e.input(Keys.ctrlE);
+      expect(show(e), 'x\n  abc|\ny\n');
+      expect(e.file.mode, Mode.insert);
+    });
+
+    test('Ctrl+Home and Ctrl+End go to start and end of text', () {
+      final e = insert('  ab\ncd|\nef\n');
+      e.input(Keys.ctrlEnd);
+      expect(show(e), '  ab\ncd\nef|\n');
+      e.input(Keys.ctrlHome);
+      expect(show(e), '|  ab\ncd\nef\n');
+    });
+
+    test('Ctrl+Home and Ctrl+End in normal mode work like gg and G', () {
+      final e = insert('  ab\ncd|\n  ef\n');
+      e.input(Keys.escape);
+      e.input(Keys.ctrlEnd);
+      expect(show(e), '  ab\ncd\n  |ef\n');
+      e.input(Keys.ctrlHome);
+      expect(show(e), '  |ab\ncd\n  ef\n');
+    });
+  });
+
   group('Delete', () {
     test('deletes the grapheme after the cursor', () {
       final e = insert('a|😀b\n');

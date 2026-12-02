@@ -96,6 +96,8 @@ class HelpPopup {
     Keys.altArrowRight => 'Alt+Right',
     Keys.ctrlArrowLeft => 'Ctrl+Left',
     Keys.ctrlArrowRight => 'Ctrl+Right',
+    Keys.ctrlHome => 'Ctrl+Home',
+    Keys.ctrlEnd => 'Ctrl+End',
     Keys.delete => 'Delete',
     Keys.pageUp => 'PageUp',
     Keys.pageDown => 'PageDown',

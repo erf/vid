@@ -223,6 +223,23 @@ class FileEnd extends MotionAction {
   }
 }
 
+/// Move to the very start of the text (Ctrl-Home in insert mode).
+class TextStart extends MotionAction {
+  const TextStart();
+
+  @override
+  int call(Editor e, FileBuffer f, int offset) => 0;
+}
+
+/// Move to the very end of the text, before the final newline (Ctrl-End in
+/// insert mode).
+class TextEnd extends MotionAction {
+  const TextEnd();
+
+  @override
+  int call(Editor e, FileBuffer f, int offset) => f.text.length - 1;
+}
+
 /// Find next character (f) - inclusive
 /// Returns the position of the matched character.
 class FindNextChar extends MotionAction {
