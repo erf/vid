@@ -23,7 +23,6 @@ class FileBrowser {
         items: <PopupItem<String>>[],
         onSelect: (item) => _onSelect(editor, item),
         onCancel: onCancel,
-        customFilter: (items, filter) => _fuzzyFilter(items, filter),
       ),
     );
 
@@ -139,51 +138,5 @@ class FileBrowser {
     if (result.hasError) {
       editor.showMessage(Message.error(result.error!));
     }
-  }
-
-  /// Fuzzy filter for file paths.
-  static List<PopupItem<String>> _fuzzyFilter(
-    List<PopupItem<String>> items,
-    String filter,
-  ) {
-    if (filter.isEmpty) return items;
-    final lowerFilter = filter.toLowerCase();
-    final results = <(PopupItem<String>, int)>[];
-    for (final item in items) {
-      final score = _fuzzyScore(item.label.toLowerCase(), lowerFilter);
-      if (score > 0) results.add((item, score));
-    }
-    results.sort((a, b) => b.$2.compareTo(a.$2));
-    return results.map((r) => r.$1).toList();
-  }
-
-  /// Calculate fuzzy match score.
-  static int _fuzzyScore(String text, String pattern) {
-    if (pattern.isEmpty) return 1;
-    if (text.isEmpty) return 0;
-    // Exact substring match gets high score
-    if (text.contains(pattern)) {
-      if (text.startsWith(pattern)) return 100 + pattern.length;
-      // Bonus for matching filename part
-      final lastSlash = text.lastIndexOf('/');
-      if (lastSlash >= 0 && text.substring(lastSlash + 1).contains(pattern)) {
-        return 80 + pattern.length;
-      }
-      return 50 + pattern.length;
-    }
-    // Check if all pattern chars exist in order
-    var patternIndex = 0;
-    var score = 0;
-    var prevMatched = false;
-    for (var i = 0; i < text.length && patternIndex < pattern.length; i++) {
-      if (text[i] == pattern[patternIndex]) {
-        patternIndex++;
-        score += prevMatched ? 2 : 1;
-        prevMatched = true;
-      } else {
-        prevMatched = false;
-      }
-    }
-    return patternIndex == pattern.length ? score : 0;
   }
 }

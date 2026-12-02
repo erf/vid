@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../regex.dart';
 import '../string_ext.dart';
+import 'fuzzy.dart';
 
 /// A generic popup menu item.
 class PopupItem<T> {
@@ -362,16 +363,7 @@ class PopupState<T> {
   /// Filter items based on filter text.
   List<PopupItem<T>> _filterItems(String filter) {
     if (filter.isEmpty) return allItems;
-
-    // Use custom filter if provided
-    if (customFilter != null) {
-      return customFilter!(allItems, filter);
-    }
-
-    // Default: case-insensitive substring match on label
-    final lowerFilter = filter.toLowerCase();
-    return allItems
-        .where((item) => item.label.toLowerCase().contains(lowerFilter))
-        .toList();
+    return customFilter?.call(allItems, filter) ??
+        fuzzyFilter(allItems, filter);
   }
 }
