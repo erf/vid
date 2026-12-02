@@ -4,6 +4,7 @@ import 'package:termio/termio.dart';
 
 import '../config.dart';
 import '../highlighting/highlighter.dart';
+import '../string_ext.dart';
 import 'popup.dart';
 
 /// Result of a popup hit-test.
@@ -129,7 +130,7 @@ class PopupRenderer {
         }
         content = content.padRight(contentWidth);
 
-        buffer.write(content);
+        _writeHighlighted(buffer, content, popup.matchPositions(item));
 
         if (isSelected) {
           highlighter.theme.resetCode(buffer);
@@ -173,6 +174,38 @@ class PopupRenderer {
       buffer.write(Ansi.cursor(x: 1, y: terminal.height));
     }
   }
+
+  /// Write [text] with the grapheme clusters containing [positions] (sorted
+  /// offsets) in bold and underline, leaving colors and background as set.
+  void _writeHighlighted(
+    StringBuffer buffer,
+    String text,
+    List<int> positions,
+  ) {
+    if (positions.isEmpty) {
+      buffer.write(text);
+      return;
+    }
+    var p = 0;
+    var on = false;
+    for (var i = 0; i < text.length;) {
+      final next = text.nextGraphemeAt(i);
+      while (p < positions.length && positions[p] < i) {
+        p++;
+      }
+      final match = p < positions.length && positions[p] < next;
+      if (match != on) {
+        buffer.write(match ? _matchOn : _matchOff);
+        on = match;
+      }
+      buffer.write(text.substring(i, next));
+      i = next;
+    }
+    if (on) buffer.write(_matchOff);
+  }
+
+  static const _matchOn = '\x1b[1;4m';
+  static const _matchOff = '\x1b[22;24m';
 
   /// Hit-test a mouse click at 1-based terminal coordinates [x], [y].
   ///

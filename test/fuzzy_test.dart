@@ -1,6 +1,10 @@
+import 'package:termio/testing.dart';
 import 'package:test/test.dart';
+import 'package:vid/config.dart';
+import 'package:vid/highlighting/highlighter.dart';
 import 'package:vid/popup/fuzzy.dart';
 import 'package:vid/popup/popup.dart';
+import 'package:vid/popup/popup_renderer.dart';
 
 List<String> filter(List<String> labels, String query) => fuzzyFilter([
   for (final l in labels) PopupItem(label: l, value: l),
@@ -113,5 +117,74 @@ void main() {
     ];
     final p = PopupState.create(title: 't', items: items).setFilter('fb');
     expect(p.items.map((i) => i.label), ['file_browser']);
+  });
+
+  group('fuzzyPositions', () {
+    test('returns offsets of the best alignment', () {
+      // Word starts, not the first 'p' in 'lsp'.
+      expect(fuzzyPositions('lsp/popup_filter', 'pf'), [4, 10]);
+    });
+
+    test('prefers consecutive run', () {
+      expect(fuzzyPositions('a_abc', 'abc'), [2, 3, 4]);
+    });
+
+    test('combines terms, sorted and without duplicates', () {
+      expect(fuzzyPositions('open theme', 'the op'), [0, 1, 5, 6, 7]);
+      expect(fuzzyPositions('abc', 'a a'), [0]);
+    });
+
+    test('empty when a term does not match', () {
+      expect(fuzzyPositions('abc', 'a x'), isEmpty);
+    });
+
+    test('empty filter has no positions', () {
+      expect(fuzzyPositions('abc', ''), isEmpty);
+    });
+  });
+
+  group('match highlighting', () {
+    const on = '\x1b[1;4m';
+    const off = '\x1b[22;24m';
+
+    String draw(PopupState<String> popup) {
+      final r = PopupRenderer(
+        terminal: TestTerminal(width: 80, height: 24),
+        highlighter: Highlighter(),
+      );
+      final buffer = StringBuffer();
+      r.draw(buffer, popup, Config());
+      return buffer.toString();
+    }
+
+    PopupState<String> popup(List<String> labels) => PopupState.create(
+      title: 't',
+      items: [for (final l in labels) PopupItem(label: l, value: l)],
+    );
+
+    test('wraps matched characters', () {
+      final out = draw(popup(['file_browser']).setFilter('fbr'));
+      expect(out, contains('${on}f${off}ile_${on}br${off}owser'));
+    });
+
+    test('no highlight without filter', () {
+      final out = draw(popup(['file_browser']));
+      expect(out, isNot(contains(on)));
+    });
+
+    test('no highlight with custom filter', () {
+      final p = PopupState<String>(
+        title: 't',
+        allItems: [const PopupItem(label: 'abc', value: 'abc')],
+        items: [const PopupItem(label: 'abc', value: 'abc')],
+        customFilter: (items, _) => items,
+      ).setFilter('a');
+      expect(draw(p), isNot(contains(on)));
+    });
+
+    test('highlights whole grapheme, not half an emoji', () {
+      final out = draw(popup(['x😀y']).setFilter('😀'));
+      expect(out, contains('x$on😀${off}y'));
+    });
   });
 }

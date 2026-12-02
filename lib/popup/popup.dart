@@ -360,6 +360,13 @@ class PopupState<T> {
     return copyWith(filterCursor: filterText.length);
   }
 
+  /// Offsets in [item]'s label matched by the filter, for highlighting.
+  /// Empty with a custom filter, which may not match by characters.
+  List<int> matchPositions(PopupItem<T> item) {
+    if (filterText.isEmpty || customFilter != null) return const [];
+    return fuzzyPositions(item.label, filterText);
+  }
+
   /// Filter items based on filter text.
   List<PopupItem<T>> _filterItems(String filter) {
     if (filter.isEmpty) return allItems;

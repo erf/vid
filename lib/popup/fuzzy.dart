@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'popup.dart';
 
 /// Score for each matched character.
@@ -21,7 +19,7 @@ const _gapExtend = 1;
 /// The filter is split on whitespace into terms, and every term must match.
 /// Ties keep shorter labels first, then the original order.
 List<PopupItem<T>> fuzzyFilter<T>(List<PopupItem<T>> items, String filter) {
-  final terms = filter.split(' ').where((t) => t.isNotEmpty).toList();
+  final terms = _terms(filter);
   if (terms.isEmpty) return items;
   final results = <(PopupItem<T>, int, int)>[];
   for (final (index, item) in items.indexed) {
@@ -45,11 +43,31 @@ List<PopupItem<T>> fuzzyFilter<T>(List<PopupItem<T>> items, String filter) {
   return [for (final r in results) r.$1];
 }
 
+/// Offsets in [text] matched by the terms of [filter], sorted, for
+/// highlighting. Empty if any term doesn't match.
+List<int> fuzzyPositions(String text, String filter) {
+  final positions = <int>{};
+  for (final term in _terms(filter)) {
+    final match = _align(text, term, trace: true);
+    if (match == null) return const [];
+    positions.addAll(match.$2!);
+  }
+  return positions.toList()..sort();
+}
+
 /// Score the best alignment of [pattern] in [text] as a subsequence, or
 /// null if it doesn't match. Case-insensitive unless [pattern] has an
 /// uppercase letter.
-int? fuzzyScore(String text, String pattern) {
-  if (pattern.isEmpty) return 0;
+int? fuzzyScore(String text, String pattern) =>
+    _align(text, pattern, trace: false)?.$1;
+
+List<String> _terms(String filter) =>
+    filter.split(' ').where((t) => t.isNotEmpty).toList();
+
+/// Best alignment of [pattern] in [text]: its score and, if [trace], the
+/// matched offsets.
+(int, List<int>?)? _align(String text, String pattern, {required bool trace}) {
+  if (pattern.isEmpty) return (0, trace ? const [] : null);
   final caseSensitive = pattern.codeUnits.any((c) => _fold(c) != c);
   final t = caseSensitive
       ? text.codeUnits
@@ -66,30 +84,61 @@ int? fuzzyScore(String text, String pattern) {
   if (pi < p.length) return null;
 
   // best[i]: best score with the current pattern char matched at text[i].
+  // from[j][i]: where pattern char j - 1 was matched, for that score.
   var best = List.filled(t.length, _none);
+  final from = trace ? <List<int>>[] : null;
   for (var i = 0; i < t.length; i++) {
     if (t[i] == p[0]) best[i] = _match + _bonus(text, i);
   }
   for (var j = 1; j < p.length; j++) {
     final next = List.filled(t.length, _none);
+    final prevAt = trace ? List.filled(t.length, -1) : null;
     // Max of best[k] + k * _gapExtend over k <= i - 2, so a gap from k to i
     // costs _gapStart + (i - k - 2) * _gapExtend.
     var gapBest = _none;
+    var gapFrom = -1;
     for (var i = j; i < t.length; i++) {
       if (i >= 2 && best[i - 2] != _none) {
-        gapBest = max(gapBest, best[i - 2] + (i - 2) * _gapExtend);
+        final candidate = best[i - 2] + (i - 2) * _gapExtend;
+        if (candidate > gapBest) {
+          gapBest = candidate;
+          gapFrom = i - 2;
+        }
       }
       if (t[i] != p[j]) continue;
       var score = _none;
-      if (best[i - 1] != _none) score = best[i - 1] + _consecutive;
-      if (gapBest != _none) {
-        score = max(score, gapBest - _gapStart - (i - 2) * _gapExtend);
+      var at = -1;
+      if (best[i - 1] != _none) {
+        score = best[i - 1] + _consecutive;
+        at = i - 1;
       }
-      if (score != _none) next[i] = score + _match + _bonus(text, i);
+      if (gapBest != _none) {
+        final gapScore = gapBest - _gapStart - (i - 2) * _gapExtend;
+        if (gapScore > score) {
+          score = gapScore;
+          at = gapFrom;
+        }
+      }
+      if (score != _none) {
+        next[i] = score + _match + _bonus(text, i);
+        prevAt?[i] = at;
+      }
     }
     best = next;
+    from?.add(prevAt!);
   }
-  return best.reduce(max);
+
+  var end = 0;
+  for (var i = 1; i < best.length; i++) {
+    if (best[i] > best[end]) end = i;
+  }
+  if (from == null) return (best[end], null);
+  final positions = List.filled(p.length, 0);
+  positions[p.length - 1] = end;
+  for (var j = p.length - 1; j > 0; j--) {
+    positions[j - 1] = from[j - 1][positions[j]];
+  }
+  return (best[end], positions);
 }
 
 const _none = -(1 << 30);
