@@ -281,6 +281,8 @@ const lineEditCommands = <String, LineEditCommand>{
   'help': LineEditCommand(.help),
   'h': LineEditCommand(.help),
   'keys': LineEditCommand(.help),
+  'bindings': LineEditCommand(.help),
+  'keybindings': LineEditCommand(.help),
 };
 
 const lineEditInputBindings = <String, Command>{
