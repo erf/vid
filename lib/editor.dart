@@ -545,10 +545,12 @@ class Editor {
       // Visual/visualLine with no operator: apply motion to all selection cursors,
       // preserving anchors.
       _applyMotionToSelections(motion, edit.count);
-    } else if ((mode == .normal || mode == .operatorPending) &&
+    } else if ((mode == .normal ||
+            mode == .operatorPending ||
+            mode == .insert) &&
         file.hasMultipleCursors) {
-      // Multi-cursor normal/operator-pending with no operator: apply motion to
-      // all cursors, collapsing selections.
+      // Multi-cursor normal/operator-pending/insert with no operator: apply
+      // motion to all cursors, collapsing selections.
       _applyMotionToSelections(motion, edit.count, collapsed: true);
     } else {
       // Single cursor, no operator - just move cursor.

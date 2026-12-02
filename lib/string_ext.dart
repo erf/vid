@@ -2,6 +2,7 @@ import 'package:characters/characters.dart';
 import 'package:termio/termio.dart';
 
 import 'grapheme/unicode.dart';
+import 'regex.dart';
 
 extension StringExt on String {
   /// A [RegExp] that matches this string literally, with all regex
@@ -52,6 +53,29 @@ extension StringExt on String {
     final range = CharacterRange.at(this, offset);
     if (!range.moveBack()) return 0;
     return range.stringBeforeLength;
+  }
+
+  /// Start of the word before [offset], as Ctrl-W deletes it: blanks before
+  /// [offset], then a run of word characters or a run of other non-blank
+  /// characters. Doesn't go before [limit].
+  int prevWordStartAt(int offset, [int limit = 0]) {
+    var start = offset;
+    bool? word;
+    while (start > limit) {
+      final prev = prevGraphemeAt(start);
+      final g = substring(prev, start);
+      if (g.trim().isEmpty) {
+        if (word != null) break;
+      } else {
+        final isWord = Regex.wordChar.hasMatch(
+          String.fromCharCode(g.runes.first),
+        );
+        word ??= isWord;
+        if (isWord != word) break;
+      }
+      start = prev;
+    }
+    return start;
   }
 
   /// Offset of the last grapheme of a non-empty match ending at [end], or

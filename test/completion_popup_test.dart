@@ -111,13 +111,19 @@ void main() {
     expect(e.file.text, 'prin\n');
   });
 
-  test('editing keys close the popup without inserting', () {
-    for (final key in [Keys.arrowLeft, Keys.delete, Keys.ctrlW, Keys.ctrlA]) {
+  test('editing keys close the popup and act as in insert mode', () {
+    for (final (key, after) in [
+      (Keys.arrowLeft, 'pr|i\n'),
+      (Keys.ctrlA, '|pri\n'),
+      (Keys.delete, 'pri|\n'),
+      (Keys.ctrlW, '|\n'),
+    ]) {
       final e = complete('pri|\n');
       e.input(key);
-      expect(e.popup, isNull, reason: key);
+      expect(e.popup, isNull, reason: after);
       expect(e.file.mode, Mode.insert);
-      expect(e.file.text, 'pri\n');
+      final f = e.file;
+      expect(f.text.replaceRange(f.cursor, f.cursor, '|'), after);
     }
   });
 

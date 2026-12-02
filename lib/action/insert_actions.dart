@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:termio/termio.dart';
 
 import '../selection.dart';
+import '../string_ext.dart';
 
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
@@ -8,6 +11,14 @@ import 'action_base.dart';
 
 /// Utility methods for insert mode actions.
 class InsertActions {
+  /// Typed input (insert mode fallback): insert it, unless it's an unbound
+  /// escape sequence or control key (arrows, F-keys, Ctrl-K, ...). Tab is
+  /// text.
+  static void input(Editor e, FileBuffer f, String s) {
+    if (s.codeUnits.any((c) => (c < 0x20 && c != 0x09) || c == 0x7f)) return;
+    insert(e, f, s);
+  }
+
   /// Insert character(s) at all cursor positions.
   static void insert(Editor e, FileBuffer f, String s) {
     final items = f.selections
@@ -82,38 +93,53 @@ class InsertActions {
     return ' ' * (currentLen > 0 ? currentLen : e.config.tabWidth);
   }
 
-  /// Delete character before all cursor positions.
-  static void backspaceImpl(Editor e, FileBuffer f) {
-    // Build deletions - skip cursors at start of file.
-    final items = <CursorEdit>[];
-    final unchanged = <Selection>[]; // cursors at start-of-file (no edit)
-    final primaryAtStart = f.selections.first.cursor == 0;
-    for (final sel in f.selections) {
-      if (sel.cursor == 0) {
-        unchanged.add(Selection.collapsed(sel.cursor));
-        continue;
-      }
-      items.add(
-        CursorEdit.atStart(
-          TextEdit.delete(f.prevGrapheme(sel.cursor), sel.cursor),
-        ),
-      );
+  /// Delete the grapheme before each cursor.
+  static void backspaceImpl(Editor e, FileBuffer f) =>
+      deleteAtCursors(e, f, (c) => (f.prevGrapheme(c), c));
+
+  /// Delete the grapheme after each cursor (not the final newline).
+  static void deleteImpl(Editor e, FileBuffer f) =>
+      deleteAtCursors(e, f, (c) => (c, f.nextGrapheme(c)));
+
+  /// Delete the word before each cursor (Ctrl-W), within the line; at the
+  /// start of a line, join it with the line above.
+  static void deleteWordImpl(Editor e, FileBuffer f) =>
+      deleteAtCursors(e, f, (c) {
+        final lineStart = f.lineStart(c);
+        if (c == lineStart) return (f.prevGrapheme(c), c);
+        return (f.text.prevWordStartAt(c, lineStart), c);
+      });
+
+  /// Delete the range [range] gives for each cursor, leaving each cursor at
+  /// the start of its deletion. Ranges that run into another cursor's are
+  /// clipped, so cursors deleting towards each other don't overlap.
+  static void deleteAtCursors(
+    Editor e,
+    FileBuffer f,
+    (int, int) Function(int cursor) range,
+  ) {
+    final ranges = [for (final sel in f.selections) range(sel.cursor)];
+    final order = [for (var i = 0; i < ranges.length; i++) i]
+      ..sort((a, b) => ranges[a].$1.compareTo(ranges[b].$1));
+    var prevEnd = 0;
+    for (final i in order) {
+      final (start, end) = ranges[i];
+      ranges[i] = (min(max(start, prevEnd), end), end);
+      prevEnd = max(prevEnd, end);
     }
+    // Never delete the final newline.
+    final last = f.text.length - 1;
+    for (var i = 0; i < ranges.length; i++) {
+      final (start, end) = ranges[i];
+      ranges[i] = (min(start, last), min(end, last));
+    }
+    if (ranges.every((r) => r.$1 == r.$2)) return;
 
-    if (items.isEmpty) return;
-
-    // Primary is at items[0] unless the original primary was already at SOF.
-    final edited = applyEditsWithCursors(
-      f,
-      e.config,
-      items,
-      primaryEditIndex: primaryAtStart ? null : 0,
-    );
-
-    // Primary goes first: unchanged.first if it was at SOF, otherwise
-    // edited.first (post-promotion).
     f.selections = mergeSelections(
-      primaryAtStart ? [...unchanged, ...edited] : [...edited, ...unchanged],
+      applyEditsWithCursors(f, e.config, [
+        for (final (start, end) in ranges)
+          CursorEdit.atStart(TextEdit.delete(start, end)),
+      ], primaryEditIndex: 0),
     );
   }
 }
@@ -172,4 +198,20 @@ class InsertBackspace extends Action {
   void call(Editor e, FileBuffer f) {
     InsertActions.backspaceImpl(e, f);
   }
+}
+
+/// Delete character after cursor (Delete).
+class InsertDelete extends Action {
+  const InsertDelete();
+
+  @override
+  void call(Editor e, FileBuffer f) => InsertActions.deleteImpl(e, f);
+}
+
+/// Delete word before cursor (Ctrl-W).
+class InsertDeleteWord extends Action {
+  const InsertDeleteWord();
+
+  @override
+  void call(Editor e, FileBuffer f) => InsertActions.deleteWordImpl(e, f);
 }

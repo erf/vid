@@ -88,13 +88,22 @@ const normalCommands = <String, Command>{
 
 const insertBindings = <String, Command>{
   Keys.backspace: ActionCommand(.insertBackspace),
+  Keys.ctrlH: ActionCommand(.insertBackspace),
+  Keys.delete: ActionCommand(.insertDelete),
+  Keys.ctrlW: ActionCommand(.insertDeleteWord),
   Keys.newline: ActionCommand(.insertEnter),
   Keys.escape: ActionCommand(.insertEscape),
   Keys.ctrlC: ActionCommand(.insertEscape),
   Keys.ctrlN: ActionCommand(.showCompletion),
   Keys.ctrlP: ActionCommand(.showCompletion),
+  Keys.arrowLeft: MotionCommand(Motion(.charPrev)),
+  Keys.arrowRight: MotionCommand(Motion(.charNext)),
+  Keys.arrowUp: MotionCommand(Motion(.lineUp, linewise: true)),
+  Keys.arrowDown: MotionCommand(Motion(.lineDown, linewise: true)),
+  Keys.home: MotionCommand(Motion(.lineStart)),
+  Keys.end: MotionCommand(Motion(.lineEnd, inclusive: true)),
 };
-const insertFallback = InputCommand(InsertActions.insert);
+const insertFallback = InputCommand(InsertActions.input);
 
 const replaceBindings = <String, Command>{
   Keys.escape: ActionCommand(.replaceEscape),

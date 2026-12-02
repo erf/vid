@@ -37,6 +37,8 @@ enum ActionType {
 
   // Insert mode actions
   insertBackspace,
+  insertDelete,
+  insertDeleteWord,
   insertEnter,
   insertEscape,
 

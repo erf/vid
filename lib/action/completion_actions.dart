@@ -7,6 +7,8 @@ import '../file_buffer/file_buffer.dart';
 import '../lsp/lsp.dart';
 import '../lsp/lsp_protocol.dart';
 import '../popup/popup.dart';
+import '../bindings.dart';
+import '../modes.dart';
 import 'action_base.dart';
 import 'insert_actions.dart';
 import '../regex.dart';
@@ -115,8 +117,8 @@ class ShowCompletion extends Action {
   }
 
   /// Handle a key typed with the completion popup open: word characters and
-  /// Backspace edit the word and narrow the items; other text closes the
-  /// popup and is inserted; other keys only close the popup.
+  /// Backspace edit the word and narrow the items; other keys close the
+  /// popup and then do what they do in insert mode.
   void _onInput(Editor e, FileBuffer f, String key) {
     if (key == Keys.backspace && word(f).isNotEmpty) {
       InsertActions.backspaceImpl(e, f);
@@ -124,11 +126,8 @@ class ShowCompletion extends Action {
       InsertActions.insert(e, f, key);
     } else {
       e.closePopup();
-      if (key == Keys.backspace) {
-        InsertActions.backspaceImpl(e, f);
-      } else if (key.codeUnits.every((c) => c >= 0x20 && c != 0x7f)) {
-        InsertActions.insert(e, f, key);
-      }
+      final (_, command) = keyBindings[Mode.insert]!.match(key);
+      command?.execute(e, f, key);
       return;
     }
     final popup = e.popup;

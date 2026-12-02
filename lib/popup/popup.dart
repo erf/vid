@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import '../regex.dart';
 import '../string_ext.dart';
 import 'fuzzy.dart';
 
@@ -345,22 +344,7 @@ class PopupState<T> {
   /// then a run of word characters or a run of other non-blank characters.
   PopupState<T> removeFilterWord() {
     if (filterCursor == 0) return this;
-    var start = filterCursor;
-    bool? word;
-    while (start > 0) {
-      final prev = filterText.prevGraphemeAt(start);
-      final g = filterText.substring(prev, start);
-      if (g.trim().isEmpty) {
-        if (word != null) break;
-      } else {
-        final isWord = Regex.wordChar.hasMatch(
-          String.fromCharCode(g.runes.first),
-        );
-        word ??= isWord;
-        if (isWord != word) break;
-      }
-      start = prev;
-    }
+    final start = filterText.prevWordStartAt(filterCursor);
     final newText =
         filterText.substring(0, start) + filterText.substring(filterCursor);
     return setFilter(newText, cursor: start);

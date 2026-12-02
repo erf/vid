@@ -53,6 +53,8 @@ extension ActionTypeExt on ActionType {
 
     // Insert mode
     .insertBackspace => const InsertBackspace(),
+    .insertDelete => const InsertDelete(),
+    .insertDeleteWord => const InsertDeleteWord(),
     .insertEnter => const InsertEnter(),
     .insertEscape => const InsertEscape(),
 
