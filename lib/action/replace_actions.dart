@@ -1,6 +1,7 @@
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../range.dart';
+import '../string_ext.dart';
 import 'action_base.dart';
 
 /// Utility methods for replace mode actions.
@@ -9,6 +10,8 @@ class ReplaceActions {
   /// Cursor stays in place (vim behavior).
   static void replaceSingle(Editor e, FileBuffer f, String s) {
     f.setMode(e, .normal);
+    // r followed by an arrow or other control key cancels
+    if (s.isControlKey) return;
     // Nothing to replace on an empty line (cursor on the newline)
     if (f.text[f.cursor] == '\n') return;
     f.replaceAt(f.cursor, s, config: e.config);
@@ -19,6 +22,8 @@ class ReplaceActions {
   /// If at newline, insert instead of replace (allows extending past line end).
   /// Advances cursor after replacement.
   static void replace(Editor e, FileBuffer f, String s) {
+    // Unbound control keys and escape sequences are not text
+    if (s.isControlKey) return;
     // If at newline or at end of text, insert instead of replace
     if (f.cursor >= f.text.length - 1 || f.text[f.cursor] == '\n') {
       f.insertAt(f.cursor, s, config: e.config);

@@ -15,7 +15,7 @@ class InsertActions {
   /// escape sequence or control key (arrows, F-keys, Ctrl-K, ...). Tab is
   /// text.
   static void input(Editor e, FileBuffer f, String s) {
-    if (s.codeUnits.any((c) => (c < 0x20 && c != 0x09) || c == 0x7f)) return;
+    if (s.isControlKey) return;
     insert(e, f, s);
   }
 

@@ -1,6 +1,7 @@
 import 'package:termio/termio.dart';
 
 import '../editor.dart';
+import '../string_ext.dart';
 import '../file_buffer/file_buffer.dart';
 import 'action_base.dart';
 
@@ -145,7 +146,7 @@ class PopupActions {
   /// (Tab, Ctrl-K, F-keys, ...) are ignored rather than inserted.
   static void filterInput(Editor e, FileBuffer f, String char) {
     if (e.popup == null) return;
-    if (char.codeUnits.any((c) => c < 0x20 || c == 0x7f)) return;
+    if (char.isControlKey) return;
     if (_passInput(e, char)) return;
     final oldItem = e.popup!.selectedItem;
     e.popup = e.popup!.addFilterText(char);

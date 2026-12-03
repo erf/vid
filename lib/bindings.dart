@@ -86,16 +86,8 @@ const normalCommands = <String, Command>{
   Keys.ctrlN: ActionCommand(.selectWordUnderCursor),
 };
 
-const insertBindings = <String, Command>{
-  Keys.backspace: ActionCommand(.insertBackspace),
-  Keys.ctrlH: ActionCommand(.insertBackspace),
-  Keys.delete: ActionCommand(.insertDelete),
-  Keys.ctrlW: ActionCommand(.insertDeleteWord),
-  Keys.newline: ActionCommand(.insertEnter),
-  Keys.escape: ActionCommand(.insertEscape),
-  Keys.ctrlC: ActionCommand(.insertEscape),
-  Keys.ctrlN: ActionCommand(.showCompletion),
-  Keys.ctrlP: ActionCommand(.showCompletion),
+// Cursor keys for modes that type text (insert, replace)
+const textMotionCommands = <String, Command>{
   Keys.arrowLeft: MotionCommand(Motion(.charPrev)),
   Keys.arrowRight: MotionCommand(Motion(.charNext)),
   Keys.arrowUp: MotionCommand(Motion(.lineUp, linewise: true)),
@@ -115,12 +107,26 @@ const insertBindings = <String, Command>{
   Keys.ctrlHome: MotionCommand(Motion(.textStart)),
   Keys.ctrlEnd: MotionCommand(Motion(.textEnd)),
 };
+
+const insertBindings = <String, Command>{
+  Keys.backspace: ActionCommand(.insertBackspace),
+  Keys.ctrlH: ActionCommand(.insertBackspace),
+  Keys.delete: ActionCommand(.insertDelete),
+  Keys.ctrlW: ActionCommand(.insertDeleteWord),
+  Keys.newline: ActionCommand(.insertEnter),
+  Keys.escape: ActionCommand(.insertEscape),
+  Keys.ctrlC: ActionCommand(.insertEscape),
+  Keys.ctrlN: ActionCommand(.showCompletion),
+  Keys.ctrlP: ActionCommand(.showCompletion),
+  ...textMotionCommands,
+};
 const insertFallback = InputCommand(InsertActions.input);
 
 const replaceBindings = <String, Command>{
   Keys.escape: ActionCommand(.replaceEscape),
   Keys.ctrlC: ActionCommand(.replaceEscape),
   Keys.backspace: ActionCommand(.replaceBackspace),
+  ...textMotionCommands,
 };
 const replaceFallback = InputCommand(ReplaceActions.replace);
 
@@ -315,7 +321,8 @@ const lineEditCommands = <String, LineEditCommand>{
 };
 
 const lineEditInputBindings = <String, Command>{
-  Keys.escape: ModeCommand(.normal),
+  Keys.escape: ActionCommand(.lineEditEscape),
+  Keys.ctrlC: ActionCommand(.lineEditEscape),
   Keys.backspace: ActionCommand(.lineEditBackspace),
   Keys.newline: ActionCommand(.lineEditExecuteCommand),
   Keys.tab: ActionCommand(.lineEditComplete),
@@ -323,13 +330,15 @@ const lineEditInputBindings = <String, Command>{
 const lineEditInputFallback = InputCommand(LineEditInputActions.input);
 
 const lineEditSearchBindings = <String, Command>{
-  Keys.escape: ModeCommand(.normal),
+  Keys.escape: ActionCommand(.lineEditEscape),
+  Keys.ctrlC: ActionCommand(.lineEditEscape),
   Keys.backspace: ActionCommand(.lineEditBackspace),
   Keys.newline: ActionCommand(.lineEditExecuteSearch),
 };
 
 const lineEditSearchBackwardBindings = <String, Command>{
-  Keys.escape: ModeCommand(.normal),
+  Keys.escape: ActionCommand(.lineEditEscape),
+  Keys.ctrlC: ActionCommand(.lineEditEscape),
   Keys.backspace: ActionCommand(.lineEditBackspace),
   Keys.newline: ActionCommand(.lineEditExecuteSearchBackward),
 };

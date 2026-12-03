@@ -55,6 +55,11 @@ extension StringExt on String {
     return range.stringBeforeLength;
   }
 
+  /// Whether this typed input is a control key or escape sequence (arrows,
+  /// F-keys, Ctrl-K, ...) rather than text. Tab and newline count as text.
+  bool get isControlKey =>
+      codeUnits.any((c) => (c < 0x20 && c != 0x09 && c != 0x0a) || c == 0x7f);
+
   /// Start of the word before [offset], as Ctrl-W deletes it: blanks before
   /// [offset], then a run of word characters or a run of other non-blank
   /// characters. Doesn't go before [limit].

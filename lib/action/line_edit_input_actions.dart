@@ -14,7 +14,20 @@ import '../line_edit/line_edit_actions.dart';
 class LineEditInputActions {
   /// Add character to line edit buffer.
   static void input(Editor e, FileBuffer f, String s) {
+    // Unbound control keys and escape sequences (arrows, ...) are not text
+    if (s.isControlKey) return;
     f.input.lineEdit += s;
+  }
+}
+
+/// Leave the command or search line, discarding what was typed (Esc).
+class LineEditEscape extends Action {
+  const LineEditEscape();
+
+  @override
+  void call(Editor e, FileBuffer f) {
+    f.input.lineEdit = '';
+    f.setMode(e, .normal);
   }
 }
 
