@@ -80,6 +80,8 @@ enum ActionType {
   // Line edit input actions
   lineEditBackspace,
   lineEditEscape,
+  lineEditHistoryPrev,
+  lineEditHistoryNext,
   lineEditDelete,
   lineEditDeleteWord,
   lineEditCursorLeft,

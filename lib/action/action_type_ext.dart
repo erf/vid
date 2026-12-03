@@ -96,6 +96,8 @@ extension ActionTypeExt on ActionType {
     // Line edit input
     .lineEditBackspace => const LineEditBackspace(),
     .lineEditEscape => const LineEditEscape(),
+    .lineEditHistoryPrev => const LineEditHistoryMove(older: true),
+    .lineEditHistoryNext => const LineEditHistoryMove(older: false),
     .lineEditDelete => const LineEditDelete(),
     .lineEditDeleteWord => const LineEditDeleteWord(),
     .lineEditCursorLeft => const LineEditCursor(.left),

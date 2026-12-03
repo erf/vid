@@ -15,6 +15,11 @@ class InputState {
     lineEditCursor = text.length;
   }
 
+  /// Position while browsing history with Up/Down (history length: the
+  /// typed text), and the typed text that entries must start with.
+  int? historyIndex;
+  var historyPrefix = '';
+
   /// Command candidates being cycled with Tab, and the current index.
   var completions = <String>[];
   var completionIndex = -1;

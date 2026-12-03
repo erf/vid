@@ -31,6 +31,44 @@ class LineEditInputActions {
   }
 }
 
+/// Recall an older or newer line from history (Up/Down). Only entries that
+/// start with the text typed before browsing are shown; going past the
+/// newest brings that text back.
+class LineEditHistoryMove extends Action {
+  final bool older;
+  const LineEditHistoryMove({required this.older});
+
+  @override
+  void call(Editor e, FileBuffer f) {
+    final history = f.mode == .command ? e.commandHistory : e.searchHistory;
+    final entries = history.entries;
+    final input = f.input;
+
+    // Start browsing anew unless the line still shows where we went.
+    final index = input.historyIndex;
+    final browsing =
+        index != null &&
+        index <= entries.length &&
+        input.lineEdit ==
+            (index < entries.length ? entries[index] : input.historyPrefix);
+    if (!browsing) {
+      input.historyPrefix = input.lineEdit;
+      input.historyIndex = entries.length;
+    }
+
+    final from = input.historyIndex!;
+    final prefix = input.historyPrefix;
+    final found = history.find(from, prefix, older: older);
+    if (found != null) {
+      input.historyIndex = found;
+      input.lineEdit = entries[found];
+    } else if (!older && from < entries.length) {
+      input.historyIndex = entries.length;
+      input.lineEdit = prefix;
+    }
+  }
+}
+
 enum LineEditCursorPos { left, right, start, end, wordLeft, wordRight }
 
 /// Move the cursor in the command or search line.
@@ -113,6 +151,7 @@ class LineEditExecuteCommand extends Action {
   @override
   void call(Editor e, FileBuffer f) {
     final String command = f.input.lineEdit;
+    e.commandHistory.add(command);
     List<String> args = command.split(' ');
     String cmd = args.isNotEmpty ? args.first : command;
     if (lineEditCommands.containsKey(cmd)) {
@@ -207,6 +246,7 @@ class LineEditExecuteSearch extends Action {
       .backward => Motion(.searchPrev),
     };
     f.edit.findStr = f.input.lineEdit;
+    e.searchHistory.add(f.input.lineEdit);
     f.input.lineEdit = '';
     e.commitEdit(f.edit.build());
   }

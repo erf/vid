@@ -19,6 +19,7 @@ import 'gutter.dart';
 import 'highlighting/highlighter.dart';
 import 'highlighting/theme.dart';
 import 'jump_list.dart';
+import 'line_edit/line_edit_history.dart';
 import 'lsp/lsp.dart';
 import 'lsp/lsp_protocol.dart';
 import 'message.dart';
@@ -73,6 +74,10 @@ class Editor {
 
   /// Jump list for Ctrl-o / Ctrl-i navigation.
   final jumpList = JumpList();
+
+  /// History of `:` commands, and of `/` and `?` searches.
+  final commandHistory = LineEditHistory();
+  final searchHistory = LineEditHistory();
 
   /// Buffer accessors — delegated to the BufferManager.
   FileBuffer get file => _bufferManager.current;
