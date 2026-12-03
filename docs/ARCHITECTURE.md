@@ -23,7 +23,9 @@ history of replace operations, with each undo step restoring both text and
 cursor position.
 
 Beyond the core engine, vid supports multiple buffers, multiple selections
-(Kakoune-style), built-in tokenizers for syntax highlighting across various
+(in the style of [vis](https://github.com/martanne/vis): vim's verb-object
+grammar applied to many cursors at once), built-in tokenizers for syntax
+highlighting across various
 file types, and LSP integration (go to definition, find references, semantic
 tokens, diagnostics, and more). Each buffer maintains a list of `Selection`
 objects (anchor + cursor pairs) that motions and operators apply to
@@ -53,7 +55,8 @@ Separate files configure editor settings and LSP servers.
 
 - **`Selection`** (`lib/selection.dart`) — `(anchor, cursor)` offset pair.
   `isCollapsed` when anchor == cursor (a bare cursor); otherwise a visual
-  range. Multiple selections drive Kakoune-style multi-cursor editing;
+  range. Multiple selections drive vis-style multi-cursor editing: in normal
+  mode they are bare cursors, and they become ranges in visual mode;
   overlapping selections are merged automatically.
 
 - **`Editor`** (`lib/editor.dart`, ~700 lines) — top-level coordinator. Owns
