@@ -228,7 +228,12 @@ class Lsp {
     final uri = fileUri(path);
     final serverKey = _documents.serverFor(uri);
     if (serverKey == null) return;
-    _protocols[serverKey]?.didSave(uri);
+    final client = _clients[serverKey];
+    if (client == null || !client.supportsSave) return;
+    _protocols[serverKey]?.didSave(
+      uri,
+      text: client.saveIncludesText ? file.text : null,
+    );
   }
 
   void onTextChange(

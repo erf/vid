@@ -29,6 +29,12 @@ class LspClient {
   /// Whether the server supports incremental text sync.
   var _supportsIncrementalSync = false;
 
+  /// Whether the server wants `textDocument/didSave` notifications.
+  var _supportsSave = false;
+
+  /// Whether `textDocument/didSave` should include the document text.
+  var _saveIncludesText = false;
+
   /// Handles server→client requests not handled by the client itself (e.g.
   /// `workspace/applyEdit`). Returns the response `result`.
   Object? Function(String method, Map<String, dynamic>? params)? requestHandler;
@@ -53,6 +59,12 @@ class LspClient {
 
   /// Whether the server supports incremental text document sync.
   bool get supportsIncrementalSync => _supportsIncrementalSync;
+
+  /// Whether the server wants `textDocument/didSave` notifications.
+  bool get supportsSave => _supportsSave;
+
+  /// Whether `textDocument/didSave` should include the document text.
+  bool get saveIncludesText => _saveIncludesText;
 
   /// Start the LSP server process for [config] and initialize the
   /// connection.
@@ -135,6 +147,10 @@ class LspClient {
       } else if (textDocumentSync is Map) {
         final change = textDocumentSync['change'];
         _supportsIncrementalSync = change == 2;
+        // save is boolean | SaveOptions ({includeText?: boolean}).
+        final save = textDocumentSync['save'];
+        _supportsSave = save == true || save is Map;
+        _saveIncludesText = save is Map && save['includeText'] == true;
       }
     } catch (_) {
       // Default to full sync on error
