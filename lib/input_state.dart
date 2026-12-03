@@ -1,7 +1,19 @@
 /// Input state - key matching and line edit
 class InputState {
   var cmdKey = '';
-  var lineEdit = '';
+
+  /// Text of the command or search line.
+  String get lineEdit => _lineEdit;
+  var _lineEdit = '';
+
+  /// Cursor offset in [lineEdit].
+  var lineEditCursor = 0;
+
+  /// Setting the text puts the cursor at its end.
+  set lineEdit(String text) {
+    _lineEdit = text;
+    lineEditCursor = text.length;
+  }
 
   /// Command candidates being cycled with Tab, and the current index.
   var completions = <String>[];

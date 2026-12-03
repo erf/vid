@@ -16,7 +16,65 @@ class LineEditInputActions {
   static void input(Editor e, FileBuffer f, String s) {
     // Unbound control keys and escape sequences (arrows, ...) are not text
     if (s.isControlKey) return;
-    f.input.lineEdit += s;
+    final input = f.input;
+    final text = input.lineEdit;
+    final cursor = input.lineEditCursor;
+    input.lineEdit = text.replaceRange(cursor, cursor, s);
+    input.lineEditCursor = cursor + s.length;
+  }
+
+  /// Delete [start, end) from the line and put the cursor at [start].
+  static void delete(FileBuffer f, int start, int end) {
+    final input = f.input;
+    input.lineEdit = input.lineEdit.replaceRange(start, end, '');
+    input.lineEditCursor = start;
+  }
+}
+
+enum LineEditCursorPos { left, right, start, end, wordLeft, wordRight }
+
+/// Move the cursor in the command or search line.
+class LineEditCursor extends Action {
+  final LineEditCursorPos position;
+  const LineEditCursor(this.position);
+
+  @override
+  void call(Editor e, FileBuffer f) {
+    final input = f.input;
+    final text = input.lineEdit;
+    final cursor = input.lineEditCursor;
+    input.lineEditCursor = switch (position) {
+      .left => text.prevGraphemeAt(cursor),
+      .right => text.nextGraphemeAt(cursor),
+      .start => 0,
+      .end => text.length,
+      .wordLeft => text.prevWordStartAt(cursor),
+      .wordRight => text.nextWordEndAt(cursor),
+    };
+  }
+}
+
+/// Delete the character after the cursor in the command or search line.
+class LineEditDelete extends Action {
+  const LineEditDelete();
+
+  @override
+  void call(Editor e, FileBuffer f) {
+    final cursor = f.input.lineEditCursor;
+    final next = f.input.lineEdit.nextGraphemeAt(cursor);
+    LineEditInputActions.delete(f, cursor, next);
+  }
+}
+
+/// Delete the word before the cursor in the command or search line.
+class LineEditDeleteWord extends Action {
+  const LineEditDeleteWord();
+
+  @override
+  void call(Editor e, FileBuffer f) {
+    final cursor = f.input.lineEditCursor;
+    final start = f.input.lineEdit.prevWordStartAt(cursor);
+    LineEditInputActions.delete(f, start, cursor);
   }
 }
 
@@ -31,7 +89,8 @@ class LineEditEscape extends Action {
   }
 }
 
-/// Delete last character in line edit buffer, or exit if empty.
+/// Delete the character before the cursor in the line, or leave the line
+/// if it is empty.
 class LineEditBackspace extends Action {
   const LineEditBackspace();
 
@@ -41,10 +100,8 @@ class LineEditBackspace extends Action {
     if (lineEdit.isEmpty) {
       f.setMode(e, .normal);
     } else {
-      f.input.lineEdit = lineEdit.substring(
-        0,
-        lineEdit.prevGraphemeAt(lineEdit.length),
-      );
+      final cursor = f.input.lineEditCursor;
+      LineEditInputActions.delete(f, lineEdit.prevGraphemeAt(cursor), cursor);
     }
   }
 }

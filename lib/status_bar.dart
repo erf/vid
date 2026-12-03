@@ -24,7 +24,8 @@ class StatusBar {
     } else {
       buffer.write(':$lineEdit ');
     }
-    int cursor = lineEdit.length + 2;
+    final beforeCursor = lineEdit.substring(0, file.input.lineEditCursor);
+    final cursor = beforeCursor.renderLength() + 2;
     buffer.write(Ansi.cursorStyle(.steadyBar));
     buffer.write(Ansi.cursor(x: cursor, y: terminal.height));
   }

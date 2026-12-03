@@ -143,10 +143,8 @@ class WordEndAfterMotion extends MotionAction {
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    for (final m in Regex.word.allMatches(f.text, offset)) {
-      if (m.end > offset && m[0] != '\n') return m.end;
-    }
-    return offset;
+    final end = f.text.nextWordEndAt(offset);
+    return end < f.text.length ? end : offset;
   }
 }
 

@@ -60,6 +60,15 @@ extension StringExt on String {
   bool get isControlKey =>
       codeUnits.any((c) => (c < 0x20 && c != 0x09 && c != 0x0a) || c == 0x7f);
 
+  /// End of the word under or after [offset], skipping blanks and newlines,
+  /// or [length] if there is none.
+  int nextWordEndAt(int offset) {
+    for (final m in Regex.word.allMatches(this, offset)) {
+      if (m.end > offset && m[0] != '\n') return m.end;
+    }
+    return length;
+  }
+
   /// Start of the word before [offset], as Ctrl-W deletes it: blanks before
   /// [offset], then a run of word characters or a run of other non-blank
   /// characters. Doesn't go before [limit].

@@ -320,26 +320,42 @@ const lineEditCommands = <String, LineEditCommand>{
   'keybindings': LineEditCommand(.help),
 };
 
-const lineEditInputBindings = <String, Command>{
+// Editing keys for the command and search lines
+const lineEditEditCommands = <String, Command>{
   Keys.escape: ActionCommand(.lineEditEscape),
   Keys.ctrlC: ActionCommand(.lineEditEscape),
   Keys.backspace: ActionCommand(.lineEditBackspace),
+  Keys.ctrlH: ActionCommand(.lineEditBackspace),
+  Keys.delete: ActionCommand(.lineEditDelete),
+  Keys.ctrlW: ActionCommand(.lineEditDeleteWord),
+  Keys.arrowLeft: ActionCommand(.lineEditCursorLeft),
+  Keys.arrowRight: ActionCommand(.lineEditCursorRight),
+  Keys.home: ActionCommand(.lineEditCursorToStart),
+  Keys.end: ActionCommand(.lineEditCursorToEnd),
+  Keys.ctrlA: ActionCommand(.lineEditCursorToStart),
+  Keys.ctrlE: ActionCommand(.lineEditCursorToEnd),
+  Keys.altArrowLeft: ActionCommand(.lineEditWordLeft),
+  Keys.altArrowRight: ActionCommand(.lineEditWordRight),
+  Keys.ctrlArrowLeft: ActionCommand(.lineEditWordLeft),
+  Keys.ctrlArrowRight: ActionCommand(.lineEditWordRight),
+  '\x1bb': ActionCommand(.lineEditWordLeft),
+  '\x1bf': ActionCommand(.lineEditWordRight),
+};
+
+const lineEditInputBindings = <String, Command>{
+  ...lineEditEditCommands,
   Keys.newline: ActionCommand(.lineEditExecuteCommand),
   Keys.tab: ActionCommand(.lineEditComplete),
 };
 const lineEditInputFallback = InputCommand(LineEditInputActions.input);
 
 const lineEditSearchBindings = <String, Command>{
-  Keys.escape: ActionCommand(.lineEditEscape),
-  Keys.ctrlC: ActionCommand(.lineEditEscape),
-  Keys.backspace: ActionCommand(.lineEditBackspace),
+  ...lineEditEditCommands,
   Keys.newline: ActionCommand(.lineEditExecuteSearch),
 };
 
 const lineEditSearchBackwardBindings = <String, Command>{
-  Keys.escape: ActionCommand(.lineEditEscape),
-  Keys.ctrlC: ActionCommand(.lineEditEscape),
-  Keys.backspace: ActionCommand(.lineEditBackspace),
+  ...lineEditEditCommands,
   Keys.newline: ActionCommand(.lineEditExecuteSearchBackward),
 };
 
