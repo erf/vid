@@ -81,7 +81,12 @@ class StatusBar {
         : 0;
     int diagVisibleLen = diagnosticCount > 0 ? ' !$diagnosticCount'.length : 0;
 
-    var right = ' ${cursorLine + 1}, ${cursorCol + 1} ';
+    // Keys of a partly typed command, like vim's showcmd
+    final pending = file.input.pendingKeys;
+    final showPending = pending.isNotEmpty && !pending.isControlKey;
+    var right = showPending
+        ? ' $pending  ${cursorLine + 1}, ${cursorCol + 1} '
+        : ' ${cursorLine + 1}, ${cursorCol + 1} ';
     // Keep the status line one column short of the terminal width: filling
     // the last column triggers auto-wrap in most terminals, which would
     // push the content rows up and hide the top row. If the left side is

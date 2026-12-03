@@ -2,6 +2,10 @@
 class InputState {
   var cmdKey = '';
 
+  /// Keys of a partly typed command (count, operator, prefix), shown in the
+  /// status bar.
+  var pendingKeys = '';
+
   /// Takes the next key instead of matching it against bindings (the target
   /// of f/F/t/T).
   void Function(String key)? pendingChar;

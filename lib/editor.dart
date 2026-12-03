@@ -540,23 +540,33 @@ class Editor {
   /// the key that started it and are not recorded.
   var _dispatching = false;
 
+  /// Whether a command is partly typed: a count, operator, key prefix or a
+  /// key waiting for its argument.
+  bool get _hasPending =>
+      file.input.cmdKey.isNotEmpty ||
+      file.input.pendingChar != null ||
+      file.edit.op != null ||
+      file.edit.count != null;
+
   /// Normal mode with nothing pending: a change starts or ends here.
-  bool get _isIdle =>
-      file.mode == .normal &&
-      file.input.cmdKey.isEmpty &&
-      file.input.pendingChar == null &&
-      file.edit.op == null &&
-      file.edit.count == null;
+  bool get _isIdle => file.mode == .normal && !_hasPending;
 
   bool get _inUnrepeatableMode => switch (file.mode) {
     .command || .search || .searchBackward || .popup => true,
     _ => false,
   };
 
-  /// Handle one key and record it as part of the current change.
+  /// Handle one key, keeping the keys of a partly typed command for the
+  /// status bar.
   void _handleInput(String key) {
     if (_dispatching) return _dispatchKey(key);
+    final pending = file.input.pendingKeys + key;
+    _recordChange(key);
+    file.input.pendingKeys = _hasPending ? pending : '';
+  }
 
+  /// Dispatch [key] and record it as part of the current change.
+  void _recordChange(String key) {
     if (_isIdle) {
       _changeKeys = [];
       _changeFile = file;
