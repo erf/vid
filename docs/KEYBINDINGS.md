@@ -99,7 +99,7 @@ Operators can be combined with motions or text objects (e.g., `dw` deletes a wor
 | `gu` | Convert to lowercase |
 | `gU` | Convert to uppercase |
 
-Double an operator to apply to the whole line: `dd` (delete line), `cc` (change line), `yy` (yank line), `guu` (lowercase line), `gUU` (uppercase line).
+Double an operator to apply to the whole line: `dd` (delete line), `cc` (change line), `yy` (yank line), `guu` or `gugu` (lowercase line), `gUU` or `gUgU` (uppercase line), `g~~` or `g~g~` (toggle case of line).
 
 ### View Control
 

@@ -204,6 +204,9 @@ const operatorPendingSameCommands = <String, Command>{
   'u': OperatorPendingSameCommand(.lowerCase),
   'U': OperatorPendingSameCommand(.upperCase),
   '~': OperatorPendingSameCommand(.toggleCase),
+  'gu': OperatorPendingSameCommand(.lowerCase),
+  'gU': OperatorPendingSameCommand(.upperCase),
+  'g~': OperatorPendingSameCommand(.toggleCase),
 };
 
 // Text objects for use in operator-pending mode (di(, da{, ciw, etc.)

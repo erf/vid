@@ -371,6 +371,39 @@ void main() {
     expect(f.mode, Mode.normal);
   });
 
+  for (final (keys, text, expected) in [
+    ('gugu', 'ABC\nDEF\n', 'abc\nDEF\n'),
+    ('gUgU', 'abc\ndef\n', 'ABC\ndef\n'),
+    ('g~g~', 'aBc\ndef\n', 'AbC\ndef\n'),
+    ('2gUgU', 'abc\ndef\nghi\n', 'ABC\nDEF\nghi\n'),
+  ]) {
+    test('$keys changes case of lines', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = text;
+      f.cursor = 0;
+      e.input(keys);
+      expect(f.text, expected);
+      expect(f.mode, Mode.normal);
+    });
+  }
+
+  test('dgu cancels', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'ABC\n';
+    f.cursor = 0;
+    e.input('dgu');
+    expect(f.text, 'ABC\n');
+    expect(f.mode, Mode.normal);
+  });
+
   test('gu with multi-cursor changes case (not deletes)', () {
     final e = Editor(
       terminal: TestTerminal(width: 80, height: 24),
