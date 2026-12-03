@@ -426,7 +426,7 @@ class Editor {
   }
 
   void alias(String str) {
-    int? count = file.edit.count;
+    final count = file.edit.count;
     file.edit.reset();
     file.edit.count = count;
     file.input.resetCmdKey();
