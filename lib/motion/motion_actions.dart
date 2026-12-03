@@ -241,11 +241,12 @@ class TextEnd extends MotionAction {
 /// Find next character (f) - inclusive
 /// Returns the position of the matched character.
 class FindNextChar extends MotionAction {
-  const FindNextChar();
+  final String? findStr;
+  const FindNextChar(this.findStr);
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final findStr = f.edit.findStr;
+    final findStr = this.findStr;
     if (findStr == null) return offset;
     return findStr.literal.nextMatch(f.text, offset);
   }
@@ -253,11 +254,12 @@ class FindNextChar extends MotionAction {
 
 /// Find previous character (F) - inclusive
 class FindPrevChar extends MotionAction {
-  const FindPrevChar();
+  final String? findStr;
+  const FindPrevChar(this.findStr);
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final findStr = f.edit.findStr;
+    final findStr = this.findStr;
     if (findStr == null) return offset;
     return findStr.literal.prevMatch(f.text, offset);
   }
@@ -265,11 +267,12 @@ class FindPrevChar extends MotionAction {
 
 /// Find till next character (t) - inclusive, stops one before
 class FindTillNextChar extends MotionAction {
-  const FindTillNextChar();
+  final String? findStr;
+  const FindTillNextChar(this.findStr);
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final next = const FindNextChar().call(e, f, offset);
+    final next = FindNextChar(findStr).call(e, f, offset);
     // Move back one grapheme, but not past original position
     if (next > offset) {
       return max(f.prevGrapheme(next), offset);
@@ -280,11 +283,12 @@ class FindTillNextChar extends MotionAction {
 
 /// Find till previous character (T) - inclusive, stops one after
 class FindTillPrevChar extends MotionAction {
-  const FindTillPrevChar();
+  final String? findStr;
+  const FindTillPrevChar(this.findStr);
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final prev = const FindPrevChar().call(e, f, offset);
+    final prev = FindPrevChar(findStr).call(e, f, offset);
     // Move forward one grapheme, but not past original position
     if (prev < offset) {
       return min(f.nextGrapheme(prev), offset);
@@ -339,7 +343,7 @@ enum SameWordDir { next, prev }
 ///
 /// If the cursor is not on a word, moves to the start of the next word.
 /// If the cursor is on a word, finds the next (or previous) occurrence
-/// of that exact word and stores it in `findStr`.
+/// of that exact word. [wordAt] gives the word, for `n` and `N`.
 ///
 /// Note: matching is a plain substring search without word boundaries,
 /// so a word like `cat` also matches inside `concat` (unlike vim's `*`,
@@ -349,38 +353,36 @@ class SameWordMotion extends MotionAction {
   const SameWordMotion(this.direction);
 
   @override
-  int call(Editor e, FileBuffer f, int offset, {int chunkSize = 1000}) {
+  int call(Editor e, FileBuffer f, int offset) {
     final text = f.text;
-    // Find word containing cursor - search backwards in chunks
+    final match = _wordMatch(text, offset);
+    if (match == null) return offset;
+    // We are not on the word - move to its start
+    if (offset < match.start || offset >= match.end) {
+      return match.start;
+    }
+    // We are on the word - find the next/prev same word
+    final pattern = match[0]!.literal;
+    final int index = direction == .next
+        ? text.indexOf(pattern, match.end)
+        : text.lastIndexOf(pattern, max(0, match.start - 1));
+    return index == -1 ? match.start : index;
+  }
+
+  /// The word under or after [offset], or null if there is none.
+  static String? wordAt(String text, int offset) =>
+      _wordMatch(text, offset)?[0];
+
+  /// The word containing [offset], or the first word after it. Searches
+  /// backwards in chunks for the start of the word.
+  static Match? _wordMatch(String text, int offset, {int chunkSize = 1000}) {
     int searchStart = max(0, offset - chunkSize);
-
     while (true) {
-      final matches = Regex.word.allMatches(text, searchStart);
-      Match? match;
-      for (final m in matches) {
-        if (offset < m.end) {
-          match = m;
-          break;
-        }
+      for (final m in Regex.word.allMatches(text, searchStart)) {
+        if (offset < m.end) return m;
       }
-
-      if (match != null) {
-        final word = text.substring(match.start, match.end);
-        f.edit.findStr = word;
-        // We are not on the word - move to its start
-        if (offset < match.start || offset >= match.end) {
-          return match.start;
-        }
-        // We are on the word - find the next/prev same word
-        final pattern = word.literal;
-        final int index = direction == .next
-            ? text.indexOf(pattern, match.end)
-            : text.lastIndexOf(pattern, max(0, match.start - 1));
-        return index == -1 ? match.start : index;
-      }
-
       // No match found - expand search or give up
-      if (searchStart == 0) return offset;
+      if (searchStart == 0) return null;
       searchStart = max(0, searchStart - chunkSize);
     }
   }
@@ -388,22 +390,22 @@ class SameWordMotion extends MotionAction {
 
 /// Search next (n)
 class SearchNext extends MotionAction {
-  const SearchNext();
+  final String pattern;
+  const SearchNext(this.pattern);
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final String pattern = f.edit.findStr ?? '';
     return pattern.literal.nextMatch(f.text, offset, skip: 1);
   }
 }
 
 /// Search previous (N)
 class SearchPrev extends MotionAction {
-  const SearchPrev();
+  final String pattern;
+  const SearchPrev(this.pattern);
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final String pattern = f.edit.findStr ?? '';
     return pattern.literal.prevMatch(f.text, offset);
   }
 }

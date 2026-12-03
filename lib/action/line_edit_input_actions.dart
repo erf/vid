@@ -241,11 +241,11 @@ class LineEditExecuteSearch extends Action {
   @override
   void call(Editor e, FileBuffer f) {
     f.setMode(e, .normal);
+    final pattern = f.input.lineEdit;
     f.edit.motion = switch (dir) {
-      .forward => Motion(.searchNext),
-      .backward => Motion(.searchPrev),
+      .forward => Motion(.searchNext, findStr: pattern),
+      .backward => Motion(.searchPrev, findStr: pattern),
     };
-    f.edit.findStr = f.input.lineEdit;
     e.searchHistory.add(f.input.lineEdit);
     f.input.lineEdit = '';
     e.commitEdit(f.edit.build());

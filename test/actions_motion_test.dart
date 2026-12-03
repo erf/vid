@@ -352,6 +352,36 @@ void main() {
     expect(const SameWordMotion(.prev)(e, f, 13), 7); // fint -> fint
   });
 
+  test('n after * searches for the word', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'cat concat cat\n';
+    f.cursor = 0;
+    e.input('*');
+    expect(f.cursor, 7); // 'cat' inside 'concat'
+    e.input('n');
+    expect(f.cursor, 11); // the next 'cat', not 'concat'
+  });
+
+  test('n after # searches backward for the word', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'ab x ab y ab\n';
+    f.cursor = 10;
+    e.input('#');
+    expect(f.cursor, 5);
+    e.input('n');
+    expect(f.cursor, 0);
+    e.input('N');
+    expect(f.cursor, 5);
+  });
+
   test('motionFirstNoneBlank', () {
     final e = Editor(
       terminal: TestTerminal(width: 80, height: 24),
@@ -388,8 +418,7 @@ void main() {
     );
     final f = e.file;
     f.text = 'test.\n';
-    f.edit.findStr = '.';
-    expect(const FindNextChar()(e, f, 0), 4);
+    expect(const FindNextChar('.')(e, f, 0), 4);
   });
 
   test('FindPrevCharMotion with dot', () {
@@ -399,8 +428,7 @@ void main() {
     );
     final f = e.file;
     f.text = 'hello. test.\n';
-    f.edit.findStr = '.';
-    expect(const FindPrevChar()(e, f, 10), 5);
+    expect(const FindPrevChar('.')(e, f, 10), 5);
   });
 
   test(

@@ -5,6 +5,7 @@ import 'editor.dart';
 import 'file_buffer/file_buffer.dart';
 import 'modes.dart';
 import 'motion/motion.dart';
+import 'motion/motion_actions.dart';
 import 'motion/motion_type_ext.dart';
 import 'selection.dart';
 import 'string_ext.dart';
@@ -99,15 +100,25 @@ class MotionCommand extends Command {
 
   @override
   void execute(Editor e, FileBuffer f, String s) {
-    f.edit.motion = motion;
-    if (motion.type.needsChar && f.edit.findStr == null) {
+    if (motion.type.needsChar) {
       // Wait for the target key (f/F/t/T), then run the motion.
       f.input.pendingChar = (key) {
-        f.edit.findStr = key;
+        f.edit.motion = motion.withFindStr(key);
         e.commitEdit(f.edit.build());
       };
       return;
     }
+    f.edit.motion = switch (motion.type) {
+      // * and # remember the word, for n and N
+      .sameWordNext || .sameWordPrev => switch (SameWordMotion.wordAt(
+        f.text,
+        f.cursor,
+      )) {
+        final word? => motion.withFindStr(word),
+        null => motion,
+      },
+      _ => motion,
+    };
     e.commitEdit(f.edit.build());
   }
 }

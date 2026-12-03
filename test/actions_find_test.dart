@@ -17,12 +17,9 @@ void main() {
     // Looking for 'a' from offset 0 -> next 'a' is at offset 3
     // Looking for 'b' from offset 0 -> 'b' is at offset 1
     // Looking for 'c' from offset 0 -> 'c' is at offset 2
-    f.edit.findStr = 'a';
-    expect(const FindNextChar()(e, f, 0), 3);
-    f.edit.findStr = 'b';
-    expect(const FindNextChar()(e, f, 0), 1);
-    f.edit.findStr = 'c';
-    expect(const FindNextChar()(e, f, 0), 2);
+    expect(const FindNextChar('a')(e, f, 0), 3);
+    expect(const FindNextChar('b')(e, f, 0), 1);
+    expect(const FindNextChar('c')(e, f, 0), 2);
   });
 
   test('motionFindPrevChar', () {
@@ -36,12 +33,9 @@ void main() {
     // Looking for 'a' from offset 2 -> 'a' is at offset 0
     // Looking for 'b' from offset 2 -> 'b' is at offset 1
     // Looking for 'c' from offset 2 -> 'c' is at offset 2 (itself)
-    f.edit.findStr = 'a';
-    expect(const FindPrevChar()(e, f, 2), 0);
-    f.edit.findStr = 'b';
-    expect(const FindPrevChar()(e, f, 2), 1);
-    f.edit.findStr = 'c';
-    expect(const FindPrevChar()(e, f, 2), 2);
+    expect(const FindPrevChar('a')(e, f, 2), 0);
+    expect(const FindPrevChar('b')(e, f, 2), 1);
+    expect(const FindPrevChar('c')(e, f, 2), 2);
   });
 
   test('till with delete operator', () {
@@ -90,10 +84,9 @@ void main() {
     );
     final f = e.file;
     f.text = 'foo bar foo baz foo\n';
-    f.edit.findStr = 'foo';
     // Direct motion test
-    expect(const SearchPrev()(e, f, 16), 8); // From third 'foo' to second
-    expect(const SearchPrev()(e, f, 8), 0); // From second 'foo' to first
+    expect(const SearchPrev('foo')(e, f, 16), 8); // From third 'foo' to second
+    expect(const SearchPrev('foo')(e, f, 8), 0); // From second 'foo' to first
   });
 
   test('N reverses search direction', () {

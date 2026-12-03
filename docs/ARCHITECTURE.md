@@ -63,9 +63,11 @@ Separate files configure editor settings and LSP servers.
   `EditOperation` via `commitEdit`.
 
 - **`EditOperation`** (`lib/edit_operation.dart`) — the unit of work produced
-  by parsing input: `motion`, optional `op` (operator), `count`, plus the
-  `findStr` of f/t and search motions. `Editor.commitEdit` consumes one and routes to operator
-  application, multi-selection motion, or single-cursor motion.
+  by parsing input: `motion`, optional `op` (operator) and `count`. A
+  `Motion` carries its own argument in `findStr`: the f/t character, the
+  search pattern or the `*`/`#` word. `Editor.commitEdit` consumes one and
+  routes to operator application, multi-selection motion, or single-cursor
+  motion.
 
 - **`Config`** (`lib/config.dart`) — immutable settings, mutated only via
   `copyWith`. Loaded from YAML by `ConfigLoader` (`lib/config_loader.dart`).
@@ -87,14 +89,15 @@ Separate files configure editor settings and LSP servers.
      each cursor, collapsing selections.
    - **Single cursor, no operator:** advance the cursor `count` times.
 4. After dispatch, `commitEdit` saves find-like motions (f/t, search, `*`,
-   `#`) as `FileBuffer.lastFind` for `;` `,` `n` `N`, clears `desiredColumn`
+   `#`) as `FileBuffer.lastFind` for `;` `,` `n` `N` (after `*`/`#`, a
+   search for the word), clears `desiredColumn`
    for non-vertical motions, and resets the edit builder.
 5. Any text change is published to listeners via `FileBuffer.addListener`,
    which `Editor` forwards to `Lsp.onTextChange`.
 
-Keys that need the next key as an argument (f/F/t/T) set
+Motions that need the next key as their argument (f/F/t/T) set
 `InputState.pendingChar`; `Editor` hands it the next key instead of matching
-bindings.
+bindings, and the motion runs with that key as its `findStr`.
 
 ## Repeat (`.`)
 

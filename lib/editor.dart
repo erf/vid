@@ -676,10 +676,6 @@ class Editor {
     final op = edit.op;
     final linewise = motion.linewise;
 
-    // Set findStr on builder for motions like f/t that need it.
-    // Motions may also write to this during execution (capturing char for repeat).
-    file.edit.findStr = edit.findStr;
-
     if (op != null) {
       // Apply operator with motion to all cursors (works for single and multi-cursor)
       _applyOperator(motion, edit.count, op, linewise);
@@ -703,7 +699,7 @@ class Editor {
       file.cursor = pos;
     }
 
-    _saveForRepeat(edit);
+    _saveForRepeat(motion);
     _clearDesiredColumnIfNeeded(motion.type);
     file.edit.reset();
   }
@@ -784,13 +780,16 @@ class Editor {
     applyOperatorToRanges(this, file, op, ranges, linewise: linewise);
   }
 
-  /// Save a find-like motion for repeat with ; , n N.
-  void _saveForRepeat(EditOperation edit) {
-    // Motions like f/t, search, * and # leave a find string for ; , n N
-    final findStr = file.edit.findStr;
-    if (findStr != null) {
-      file.lastFind = EditOperation(motion: edit.motion, findStr: findStr);
-    }
+  /// Save a find-like motion (f/t, search, * and #) for repeat with ; , n N.
+  void _saveForRepeat(Motion motion) {
+    final findStr = motion.findStr;
+    if (findStr == null) return;
+    file.lastFind = switch (motion.type) {
+      // n and N after * and # search for the word
+      .sameWordNext => Motion(.searchNext, findStr: findStr),
+      .sameWordPrev => Motion(.searchPrev, findStr: findStr),
+      _ => motion,
+    };
   }
 
   void setWrapMode(WrapMode wrapMode) {

@@ -55,19 +55,12 @@ class RepeatFind extends Action {
     final count = f.edit.count ?? 1;
     switch (dir) {
       case .forward:
-        e.commitEdit(
-          EditOperation(
-            motion: prev.motion,
-            count: count,
-            findStr: prev.findStr,
-          ),
-        );
+        e.commitEdit(EditOperation(motion: prev, count: count));
       case .reverse:
-        final reversedMotion = prev.motion.reversed;
+        // Not through commitEdit, which would make the reversed motion the
+        // last find
+        final reversedMotion = prev.reversed;
         if (reversedMotion == null) return;
-
-        // Set findStr for the motion to use
-        f.edit.findStr = prev.findStr;
 
         // Execute the motion count times
         var newPos = f.cursor;

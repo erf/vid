@@ -4,8 +4,9 @@ import 'motion_base.dart';
 import 'motion_type.dart';
 
 extension MotionTypeExt on MotionType {
-  /// The action that implements this motion
-  MotionAction get fn => switch (this) {
+  /// The action that implements this motion. [findStr] is the target of
+  /// find and search motions.
+  MotionAction fn([String? findStr]) => switch (this) {
     .charNext => const CharNext(),
     .charPrev => const CharPrev(),
     .lineDown => const LineDown(),
@@ -26,18 +27,18 @@ extension MotionTypeExt on MotionType {
     .fileEnd => const FileEnd(),
     .textStart => const TextStart(),
     .textEnd => const TextEnd(),
-    .findNextChar => const FindNextChar(),
-    .findPrevChar => const FindPrevChar(),
-    .findTillNextChar => const FindTillNextChar(),
-    .findTillPrevChar => const FindTillPrevChar(),
+    .findNextChar => FindNextChar(findStr),
+    .findPrevChar => FindPrevChar(findStr),
+    .findTillNextChar => FindTillNextChar(findStr),
+    .findTillPrevChar => FindTillPrevChar(findStr),
     .paragraphNext => const ParagraphNext(),
     .paragraphPrev => const ParagraphPrev(),
     .sentenceNext => const SentenceNext(),
     .sentencePrev => const SentencePrev(),
     .sameWordNext => const SameWordMotion(.next),
     .sameWordPrev => const SameWordMotion(.prev),
-    .searchNext => const SearchNext(),
-    .searchPrev => const SearchPrev(),
+    .searchNext => SearchNext(findStr ?? ''),
+    .searchPrev => SearchPrev(findStr ?? ''),
     .matchBracket => const MatchBracket(),
     .linewise => const Linewise(),
   };

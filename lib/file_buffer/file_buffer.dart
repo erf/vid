@@ -2,12 +2,12 @@
 import 'package:termio/termio.dart';
 
 import '../edit_builder.dart';
-import '../edit_operation.dart';
 import '../input_state.dart';
 import '../selection.dart';
 
 import '../line_info.dart';
 import '../modes.dart';
+import '../motion/motion.dart';
 import '../text_op.dart';
 import '../error_or.dart';
 import 'file_buffer_io.dart';
@@ -120,7 +120,7 @@ class FileBuffer {
   var input = InputState();
 
   /// The last find-like motion (f/t, search, * and #), repeated by ; , n N.
-  EditOperation? lastFind;
+  Motion? lastFind;
 
   /// The desired visual column for vertical cursor movements.
   /// Used to implement vim-like sticky column behavior where j/k preserve
