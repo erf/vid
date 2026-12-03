@@ -114,6 +114,17 @@ extension StringExt on String {
     return characters.fold(0, (prev, curr) => prev + curr.charWidth(tabWidth));
   }
 
+  /// This string cut or padded with spaces to exactly [width] columns, by
+  /// rendered width. Cut text ends with '…'. Keeps whole grapheme clusters,
+  /// and the kept text is a prefix, so offsets into it stay valid.
+  String fitWidth(int width) {
+    if (width <= 0) return '';
+    final w = renderLength();
+    if (w <= width) return this + ' ' * (width - w);
+    final cut = visibleLine(0, width - 1);
+    return '$cut…${' ' * (width - 1 - cut.renderLength())}';
+  }
+
   /// Get the visible portion of this string for the given viewport.
   /// [scrollOffset] is the number of columns to skip (horizontal scroll).
   /// [viewportWidth] is the maximum columns to display.

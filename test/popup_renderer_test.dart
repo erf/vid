@@ -1,0 +1,102 @@
+import 'package:termio/testing.dart';
+import 'package:test/test.dart';
+import 'package:vid/config.dart';
+import 'package:vid/highlighting/highlighter.dart';
+import 'package:vid/popup/popup.dart';
+import 'package:vid/popup/popup_renderer.dart';
+import 'package:vid/string_ext.dart';
+
+PopupRenderer renderer() => PopupRenderer(
+  terminal: TestTerminal(width: 40, height: 20),
+  highlighter: Highlighter(),
+);
+
+PopupState<String> popup(List<String> labels, {bool atCursor = false}) =>
+    PopupState.create(
+      title: 't',
+      items: [for (final l in labels) PopupItem(label: l, value: l)],
+      atCursor: atCursor,
+    );
+
+String draw(PopupRenderer r, PopupState<String> p) {
+  final buffer = StringBuffer();
+  r.draw(buffer, p, Config(), cursorX: 5, cursorY: 2);
+  return buffer.toString();
+}
+
+void main() {
+  group('fitWidth', () {
+    test('pads short text', () {
+      expect('ab'.fitWidth(4), 'ab  ');
+    });
+
+    test('cuts long text with an ellipsis', () {
+      expect('abcdef'.fitWidth(4), 'abc…');
+    });
+
+    test('counts wide characters as two columns', () {
+      expect('日本'.fitWidth(5), '日本 ');
+      expect('日本語'.fitWidth(5), '日本…');
+    });
+
+    test('pads when a wide character does not fit before the ellipsis', () {
+      final fitted = '日本語'.fitWidth(4);
+      expect(fitted, '日… ');
+      expect(fitted.renderLength(), 4);
+    });
+
+    test('keeps emoji whole', () {
+      final fitted = 'a😀b'.fitWidth(3);
+      expect(fitted, 'a… ');
+      expect('a😀b'.fitWidth(4), 'a😀b');
+    });
+
+    test('zero width', () {
+      expect('abc'.fitWidth(0), '');
+    });
+  });
+
+  group('popup rows', () {
+    test('wide labels are cut by screen width', () {
+      final r = renderer();
+      // 40 wide terminal: popup 76% of width, minus padding.
+      final out = draw(r, popup(['日本語' * 20]));
+      // The selected row's text runs up to the escape that resets its colors.
+      final row = RegExp('(日[^\x1b]*)').firstMatch(out)!.group(1)!;
+      expect(row, contains('…'));
+      final contentWidth = r.popupRight - r.popupLeft - 2;
+      expect(row.renderLength(), contentWidth);
+    });
+
+    test('control characters in labels and details are drawn as spaces', () {
+      final p = PopupState<String>.create(
+        title: 't',
+        items: [const PopupItem(label: 'a\tb', detail: 'x\ny', value: '')],
+      );
+      final out = draw(renderer(), p);
+      expect(out, contains('a b x y'));
+      expect(out, isNot(contains('x\ny')));
+    });
+
+    test('popup at cursor is as wide as its widest row on screen', () {
+      final r = renderer();
+      draw(r, popup(['日本語', 'ab'], atCursor: true));
+      // '日本語' is 6 columns, plus one padding column on each side.
+      expect(r.popupRight - r.popupLeft, 8);
+    });
+
+    test('highlights still line up after control characters', () {
+      final out = draw(renderer(), popup(['a\tbc']).setFilter('bc'));
+      expect(out, contains('a \x1b[1;4mbc\x1b[22;24m'));
+    });
+
+    test('filter cursor is placed by screen width', () {
+      final r = renderer();
+      final p = popup(['日本']).setFilter('日');
+      final out = draw(r, p);
+      final m = RegExp(r'\x1b\[(\d+);(\d+)H').allMatches(out).last;
+      // left + 1 (1-based) + 1 padding + '> ' + wide char.
+      expect(int.parse(m.group(2)!), r.popupLeft + 1 + 1 + 2 + 2);
+    });
+  });
+}

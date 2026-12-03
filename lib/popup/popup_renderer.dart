@@ -87,12 +87,9 @@ class PopupRenderer {
       // Sized to the items, below the cursor row or else above it.
       maxVisible = min(visibleRows(popup), max(1, items.length));
       popupHeight = maxVisible + (popup.showFilter ? 2 : 1);
-      var widest = header.length;
+      var widest = header.renderLength();
       for (final item in items) {
-        final detail = item.detail;
-        final length =
-            item.label.length + (detail != null ? detail.length + 1 : 0);
-        widest = max(widest, length);
+        widest = max(widest, _rowText(item).renderLength());
       }
       popupWidth = min(
         widest + innerPadding * 2,
@@ -133,10 +130,7 @@ class PopupRenderer {
     buffer.write(Ansi.cursor(x: left + 1, y: top + 1));
     buffer.write(Ansi.inverse(true));
     buffer.write(' ' * innerPadding);
-    if (header.length > contentWidth) {
-      header = '${header.substring(0, contentWidth - 1)}…';
-    }
-    buffer.write(header.padRight(contentWidth));
+    buffer.write(header.fitWidth(contentWidth));
     buffer.write(' ' * innerPadding);
     buffer.write(Ansi.inverse(false));
 
@@ -160,16 +154,8 @@ class PopupRenderer {
           buffer.write(selectionBg);
         }
 
-        // Build item content
-        final detailStr = item.detail != null ? ' ${item.detail}' : '';
-        var content = '${item.label}$detailStr';
-
-        // Truncate if needed and pad to width
-        if (content.length > contentWidth) {
-          content = '${content.substring(0, contentWidth - 1)}…';
-        }
-        content = content.padRight(contentWidth);
-
+        // Fit content to the width by screen columns
+        final content = _rowText(item).fitWidth(contentWidth);
         _writeHighlighted(buffer, content, popup.matchPositions(item));
 
         if (isSelected) {
@@ -192,21 +178,39 @@ class PopupRenderer {
       final filterRow = top + 2 + maxVisible;
       buffer.write(Ansi.cursor(x: left + 1, y: filterRow));
       buffer.write(' ' * innerPadding);
-      final filterContent = '> ${popup.filterText}';
-      final padded = filterContent.padRight(contentWidth);
-      buffer.write(padded.substring(0, contentWidth));
+      final filterContent = '> ${_printable(popup.filterText)}';
+      buffer.write(
+        filterContent.visibleLine(0, contentWidth).fitWidth(contentWidth),
+      );
       buffer.write(' ' * innerPadding);
     }
 
     // Position cursor in filter input if shown
     if (popup.showFilter) {
-      // After padding + "> "
-      final filterX = left + 1 + innerPadding + 2 + popup.filterCursor;
+      // After padding + "> ", by screen columns
+      final beforeCursor = popup.filterText.substring(0, popup.filterCursor);
+      final cursorCol = min(
+        2 + _printable(beforeCursor).renderLength(),
+        contentWidth,
+      );
+      final filterX = left + 1 + innerPadding + cursorCol;
       final filterY = top + 2 + maxVisible;
       buffer.write(Ansi.cursorStyle(CursorStyle.steadyBar));
       buffer.write(Ansi.cursor(x: filterX, y: filterY));
     }
   }
+
+  /// Item label and detail as drawn in a row.
+  static String _rowText(PopupItem item) {
+    final detail = item.detail;
+    return _printable(detail != null ? '${item.label} $detail' : item.label);
+  }
+
+  /// [text] with control characters (newlines, tabs, ...) as spaces, so they
+  /// can't break the layout. Keeps offsets, for match highlighting.
+  static String _printable(String text) => text.replaceAll(_controlChars, ' ');
+
+  static final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
 
   /// Write [text] with the grapheme clusters containing [positions] (sorted
   /// offsets) in bold and underline, leaving colors and background as set.

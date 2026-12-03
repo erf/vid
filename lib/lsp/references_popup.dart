@@ -2,6 +2,7 @@ import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../message.dart';
 import '../popup/popup.dart';
+import '../string_ext.dart';
 import 'lsp.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
@@ -81,10 +82,10 @@ PopupItem<LspLocation> _locationItem(Editor editor, LspLocation loc) {
   );
 }
 
-/// Trimmed line content, truncated to 50 characters.
+/// Trimmed line content, cut to 50 columns.
 String _linePreview(FileBuffer buffer, int line) {
   final text = buffer.lineTextAt(line).trim();
-  return text.length > 50 ? '${text.substring(0, 47)}...' : text;
+  return text.renderLength() > 50 ? '${text.visibleLine(0, 47)}...' : text;
 }
 
 /// Last two path components, for display.
