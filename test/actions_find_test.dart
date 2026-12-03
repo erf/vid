@@ -52,8 +52,7 @@ void main() {
     final f = e.file;
     f.text = 'this is a test\n';
     f.cursor = 0;
-    f.edit.findStr = 't';
-    e.input('dt');
+    e.input('dtt');
     expect(f.text, 'test\n');
   });
 
@@ -65,8 +64,7 @@ void main() {
     final f = e.file;
     f.text = 'this is a test\n';
     f.cursor = 0;
-    f.edit.findStr = 't';
-    e.input('df');
+    e.input('dft');
     expect(f.text, 'est\n');
   });
 
@@ -125,8 +123,7 @@ void main() {
     final f = e.file;
     f.text = 'abxcdef\n';
     f.cursor = 5;
-    f.edit.findStr = 'x';
-    e.input('dF');
+    e.input('dFx');
     expect(f.text, 'abef\n');
   });
 
@@ -138,8 +135,7 @@ void main() {
     final f = e.file;
     f.text = 'abxcdef\n';
     f.cursor = 5;
-    f.edit.findStr = 'x';
-    e.input('dT');
+    e.input('dTx');
     expect(f.text, 'abxef\n');
   });
 

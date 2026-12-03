@@ -294,8 +294,7 @@ void main() {
     final f = e.file;
     f.text = 'abc abc abc abc\n';
     f.cursor = 0;
-    f.edit.findStr = 'c';
-    e.input('f;;');
+    e.input('fc;;');
     expect(f.cursor, 10); // third 'c'
   });
 
