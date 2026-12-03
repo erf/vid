@@ -440,6 +440,12 @@ const visualLineCommands = <String, Command>{
   Keys.ctrlA: ActionCommand(.selectAllMatchesOfSelection),
 };
 
+// Normal commands in the visual modes, where i and a start text objects
+final _visualNormalCommands = {
+  for (final MapEntry(:key, :value) in normalCommands.entries)
+    if (key != 'i' && key != 'a') key: value,
+};
+
 final keyBindings = <Mode, ModeBindings<Command>>{
   .normal: ModeBindings({
     ...countCommands,
@@ -475,16 +481,18 @@ final keyBindings = <Mode, ModeBindings<Command>>{
   .popup: ModeBindings(popupBindings, fallback: popupFallback),
   .visual: ModeBindings({
     ...countCommands,
-    ...normalCommands, // Include all normal commands (x, p, u, etc.)
+    ..._visualNormalCommands, // Normal commands (x, p, u, etc.)
     ...motionCommands,
     ...operatorCommands,
+    ...textObjectCommands, // viw, va(, etc.
     ...visualCommands, // Visual-specific overrides LAST (highest priority)
   }),
   .visualLine: ModeBindings({
     ...countCommands,
-    ...normalCommands,
+    ..._visualNormalCommands,
     ...motionCommands,
     ...operatorCommands,
+    ...textObjectCommands, // Vip, etc.
     ...visualLineCommands, // Visual line overrides LAST
   }),
 };

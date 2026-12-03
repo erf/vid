@@ -162,7 +162,8 @@ Double an operator to apply to the whole line: `dd` (delete line), `cc` (change 
 
 ## Text Objects
 
-Text objects are used with operators in the form `{operator}{a|i}{object}`.
+Text objects are used with operators in the form `{operator}{a|i}{object}`,
+or in visual mode to select the object (`viw`, `va(`, `Vip`).
 - `a` = "around" (includes delimiters/whitespace)
 - `i` = "inside" (excludes delimiters)
 
@@ -222,6 +223,7 @@ Any other key replaces the character under cursor.
 ## Visual Mode
 
 In visual mode, motions extend the selection. Operators act on the selection.
+Text objects (`iw`, `a(`, ...) select the object at each cursor.
 
 | Key | Action |
 |-----|--------|

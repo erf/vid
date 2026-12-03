@@ -7,6 +7,7 @@ import 'modes.dart';
 import 'motion/motion.dart';
 import 'motion/motion_type_ext.dart';
 import 'selection.dart';
+import 'string_ext.dart';
 import 'action/action_type.dart';
 import 'action/action_type_ext.dart';
 import 'line_edit/line_edit_type.dart';
@@ -191,7 +192,11 @@ class TextObjectCommand extends Command {
 
   @override
   void execute(Editor e, FileBuffer f, String s) {
-    // Text objects only work in operator-pending mode
+    if (f.mode case .visual || .visualLine) {
+      _select(e, f);
+      f.edit.reset();
+      return;
+    }
     if (f.mode != .operatorPending) return;
 
     final op = f.edit.op;
@@ -220,5 +225,20 @@ class TextObjectCommand extends Command {
     }
 
     f.edit.reset();
+  }
+
+  /// Select the text object at each selection's cursor (viw, va(, Vip).
+  /// Selections without the text object are kept.
+  void _select(Editor e, FileBuffer f) {
+    final selections = f.selections.map((sel) {
+      final range = type.fn(e, f, sel.cursor).norm;
+      if (range.start == range.end) return sel;
+      final last = f.text.lastGraphemeIn(range.start, range.end);
+      final selected = Selection(range.start, last);
+      return f.mode == .visualLine
+          ? f.expandSelectionToLines(selected)
+          : selected;
+    }).toList();
+    f.selections = mergeSelections(selections);
   }
 }

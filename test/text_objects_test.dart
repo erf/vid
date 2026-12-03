@@ -1,6 +1,8 @@
 import 'package:termio/testing.dart';
 import 'package:test/test.dart';
 import 'package:vid/editor.dart';
+import 'package:vid/modes.dart';
+import 'package:vid/selection.dart';
 
 void main() {
   group('Parentheses text objects', () {
@@ -541,5 +543,59 @@ void main() {
     f.cursor = 4;
     e.input('ciwx');
     expect(f.text, 'un x noir\n');
+  });
+
+  group('text objects in visual mode', () {
+    Editor editor(String text, int cursor) {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      e.file.text = text;
+      e.file.cursor = cursor;
+      return e;
+    }
+
+    test('viw selects the word', () {
+      final e = editor('foo bar baz\n', 5);
+      e.input('viw');
+      expect(e.file.mode, Mode.visual);
+      expect(e.file.selections.first, Selection(4, 6));
+      e.input('d');
+      expect(e.file.text, 'foo  baz\n');
+    });
+
+    test('vi( selects inside parentheses', () {
+      final e = editor('f(a, b)\n', 3);
+      e.input('vi(d');
+      expect(e.file.text, 'f()\n');
+    });
+
+    test('va( selects around parentheses', () {
+      final e = editor('f(a, b)\n', 3);
+      e.input('va(d');
+      expect(e.file.text, 'f\n');
+    });
+
+    test('Vip selects the paragraph', () {
+      final e = editor('a\nb\n\nc\n', 0);
+      e.input('Vip');
+      expect(e.file.mode, Mode.visualLine);
+      e.input('d');
+      expect(e.file.text, '\nc\n');
+    });
+
+    test('i in visual mode does not enter insert mode', () {
+      final e = editor('abc\n', 0);
+      e.input('vi');
+      expect(e.file.mode, Mode.visual);
+    });
+
+    test('a text object that is not found keeps the selection', () {
+      final e = editor('abc\n', 1);
+      e.input('vi(');
+      expect(e.file.mode, Mode.visual);
+      expect(e.file.selections.first, Selection.collapsed(1));
+    });
   });
 }
