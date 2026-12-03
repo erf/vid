@@ -107,5 +107,14 @@ void main() {
       // left + 1 (1-based) + 1 padding + '> ' + wide char.
       expect(int.parse(m.group(2)!), r.popupLeft + 1 + 1 + 2 + 2);
     });
+
+    test('filter prompt is drawn and cursor placed after it', () {
+      final r = renderer();
+      final p = popup(['a']).copyWith(filterPrompt: 'New name: ');
+      final out = draw(r, p.setFilter('ab'));
+      expect(out, contains('New name: ab'));
+      final m = RegExp(r'\x1b\[(\d+);(\d+)H').allMatches(out).last;
+      expect(int.parse(m.group(2)!), r.popupLeft + 1 + 1 + 10 + 2);
+    });
   });
 }

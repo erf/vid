@@ -82,6 +82,9 @@ class PopupState<T> {
   /// Whether to show filter input.
   final bool showFilter;
 
+  /// Text drawn before the filter input.
+  final String filterPrompt;
+
   /// Maximum visible items (popup height).
   final int maxVisibleItems;
 
@@ -104,6 +107,7 @@ class PopupState<T> {
     this.atCursor = false,
     this.keepOrder = false,
     this.showFilter = true,
+    this.filterPrompt = '> ',
     this.maxVisibleItems = 15,
     this.maxWidth,
   });
@@ -183,6 +187,7 @@ class PopupState<T> {
     bool? atCursor,
     bool? keepOrder,
     bool? showFilter,
+    String? filterPrompt,
     int? maxVisibleItems,
     int? maxWidth,
   }) {
@@ -202,6 +207,7 @@ class PopupState<T> {
       atCursor: atCursor ?? this.atCursor,
       keepOrder: keepOrder ?? this.keepOrder,
       showFilter: showFilter ?? this.showFilter,
+      filterPrompt: filterPrompt ?? this.filterPrompt,
       maxVisibleItems: maxVisibleItems ?? this.maxVisibleItems,
       maxWidth: maxWidth ?? this.maxWidth,
     );

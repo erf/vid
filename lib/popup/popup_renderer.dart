@@ -178,7 +178,8 @@ class PopupRenderer {
       final filterRow = top + 2 + maxVisible;
       buffer.write(Ansi.cursor(x: left + 1, y: filterRow));
       buffer.write(' ' * innerPadding);
-      final filterContent = '> ${_printable(popup.filterText)}';
+      final filterContent =
+          '${popup.filterPrompt}${_printable(popup.filterText)}';
       buffer.write(
         filterContent.visibleLine(0, contentWidth).fitWidth(contentWidth),
       );
@@ -187,10 +188,11 @@ class PopupRenderer {
 
     // Position cursor in filter input if shown
     if (popup.showFilter) {
-      // After padding + "> ", by screen columns
+      // After padding + prompt, by screen columns
       final beforeCursor = popup.filterText.substring(0, popup.filterCursor);
       final cursorCol = min(
-        2 + _printable(beforeCursor).renderLength(),
+        popup.filterPrompt.renderLength() +
+            _printable(beforeCursor).renderLength(),
         contentWidth,
       );
       final filterX = left + 1 + innerPadding + cursorCol;

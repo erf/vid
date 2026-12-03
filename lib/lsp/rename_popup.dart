@@ -113,12 +113,13 @@ class RenamePopup {
 
     editor.showPopup(
       PopupState<LspLocation>(
-        title: 'Rename (${locations.length} in $fileText)',
+        title: "Rename '$currentName' in $fileCount $fileText",
         allItems: items,
         items: items, // All items always visible
         filterText: currentName, // Pre-fill with current name
         filterCursor: currentName.length, // Cursor at end of pre-filled text
         showFilter: true,
+        filterPrompt: 'New name: ',
         customFilter: noFilter,
         onSelect: (item) {
           // Read from editor.popup which has the current state with updated filterText
