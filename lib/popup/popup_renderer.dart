@@ -197,7 +197,7 @@ class PopupRenderer {
       );
       final filterX = left + 1 + innerPadding + cursorCol;
       final filterY = top + 2 + maxVisible;
-      buffer.write(Ansi.cursorStyle(CursorStyle.steadyBar));
+      buffer.write(Ansi.cursorStyle(.steadyBar));
       buffer.write(Ansi.cursor(x: filterX, y: filterY));
     }
   }

@@ -247,7 +247,7 @@ class Editor {
     terminal.write(Ansi.altBuffer(true));
     terminal.write(Ansi.altScroll(true));
     terminal.write(Ansi.mouseMode(true));
-    terminal.write(Ansi.cursorStyle(CursorStyle.steadyBlock));
+    terminal.write(Ansi.cursorStyle(.steadyBlock));
     terminal.write(
       Ansi.bracketedPasteMode(true),
     ); // Enable bracketed paste mode
