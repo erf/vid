@@ -43,6 +43,9 @@ extension MotionTypeExt on MotionType {
     .linewise => const Linewise(),
   };
 
+  /// Whether the motion stops next to its target (t/T).
+  bool get isTill => this == .findTillNextChar || this == .findTillPrevChar;
+
   /// Whether the motion takes the next typed key as its target (f/F/t/T).
   bool get needsChar => switch (this) {
     .findNextChar ||

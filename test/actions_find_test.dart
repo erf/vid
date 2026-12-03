@@ -199,4 +199,70 @@ void main() {
       expect(e.file.cursor, 3);
     });
   });
+
+  group('till with repeat and count (as in vim)', () {
+    Editor editor(String text, [int cursor = 0]) {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      e.file.text = text;
+      e.file.cursor = cursor;
+      return e;
+    }
+
+    test('t does not move when the target is next to the cursor', () {
+      final e = editor('axbxcx\n');
+      e.input('tx');
+      expect(e.file.cursor, 0);
+    });
+
+    test('; after t goes on to the next target', () {
+      final e = editor('axbxcx\n');
+      e.input('tx;');
+      expect(e.file.cursor, 2);
+      e.input(';');
+      expect(e.file.cursor, 4);
+    });
+
+    test('; after T goes on to the previous target', () {
+      final e = editor('xbxcd\n', 4);
+      e.input('Tx');
+      expect(e.file.cursor, 3);
+      e.input(';');
+      expect(e.file.cursor, 1);
+    });
+
+    test(', after t goes back past the target next to the cursor', () {
+      final e = editor('xaxbx\n');
+      e.input('tx;');
+      expect(e.file.cursor, 3);
+      e.input(',');
+      expect(e.file.cursor, 1);
+    });
+
+    test('; stays when there is no further target', () {
+      final e = editor('axb\n');
+      e.input('tx;');
+      expect(e.file.cursor, 0);
+    });
+
+    test('count on t stops before the count-th target', () {
+      final e = editor('axbxcx\n');
+      e.input('2tx');
+      expect(e.file.cursor, 2);
+    });
+
+    test('count on ; counts the target next to the cursor', () {
+      final e = editor('axbxcx\n');
+      e.input('tx2;');
+      expect(e.file.cursor, 2);
+    });
+
+    test('d2t deletes up to the second target', () {
+      final e = editor('abxcxd\n');
+      e.input('d2tx');
+      expect(e.file.text, 'xd\n');
+    });
+  });
 }

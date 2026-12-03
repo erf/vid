@@ -1,3 +1,5 @@
+import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
 import 'motion_base.dart';
 import 'motion_type.dart';
 import 'motion_type_ext.dart';
@@ -9,12 +11,14 @@ import 'motion_type_ext.dart';
 ///   in operator ranges. For cursor movement, this has no effect.
 /// - [linewise]: If true, operators expand the range to full lines.
 /// - [findStr]: The target of find and search motions (f/t, `/`, `*`).
+/// - [repeated]: Whether it runs as a repeat with ; or ,.
 class Motion {
   const Motion(
     this.type, {
     this.inclusive = false,
     this.linewise = false,
     this.findStr,
+    this.repeated = false,
   });
 
   final MotionType type;
@@ -32,12 +36,52 @@ class Motion {
   /// target key is typed.
   final String? findStr;
 
+  /// Whether this motion runs as a repeat with ; or , (see [run]).
+  final bool repeated;
+
   /// Execute this motion
   MotionAction get fn => type.fn(findStr);
 
+  /// Run this motion [count] times from [offset].
+  ///
+  /// A till motion (t/T) stops next to its target, so each further step
+  /// starts one character on, past that target. A repeat with ; or , and no
+  /// count starts past it too, as in vim; otherwise it would not move.
+  int run(Editor e, FileBuffer f, int offset, int count) {
+    final action = fn;
+    var pos = offset;
+    for (var i = 0; i < count; i++) {
+      if (type.isTill && (i > 0 || (repeated && count == 1))) {
+        final start = type == .findTillNextChar
+            ? f.nextGrapheme(pos)
+            : f.prevGrapheme(pos);
+        final next = action(e, f, start);
+        if (next == start) return pos; // No further target
+        pos = next;
+      } else {
+        pos = action(e, f, pos);
+      }
+    }
+    return pos;
+  }
+
   /// This motion with [findStr] as its target.
-  Motion withFindStr(String findStr) =>
-      Motion(type, inclusive: inclusive, linewise: linewise, findStr: findStr);
+  Motion withFindStr(String findStr) => Motion(
+    type,
+    inclusive: inclusive,
+    linewise: linewise,
+    findStr: findStr,
+    repeated: repeated,
+  );
+
+  /// This motion as a repeat with ; or ,.
+  Motion asRepeat() => Motion(
+    type,
+    inclusive: inclusive,
+    linewise: linewise,
+    findStr: findStr,
+    repeated: true,
+  );
 
   /// Returns the reversed motion, or null if not reversible
   Motion? get reversed {
@@ -48,6 +92,7 @@ class Motion {
       inclusive: inclusive,
       linewise: linewise,
       findStr: findStr,
+      repeated: repeated,
     );
   }
 }

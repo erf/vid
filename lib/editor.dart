@@ -692,11 +692,7 @@ class Editor {
       _applyMotionToSelections(motion, edit.count, collapsed: true);
     } else {
       // Single cursor, no operator - just move cursor.
-      var pos = file.cursor;
-      for (var i = 0; i < edit.count; i++) {
-        pos = motion.fn(this, file, pos);
-      }
-      file.cursor = pos;
+      file.cursor = motion.run(this, file, file.cursor, edit.count);
     }
 
     _saveForRepeat(motion);
@@ -725,10 +721,7 @@ class Editor {
     final isVisualLineMode = file.mode == .visualLine;
 
     for (final sel in file.selections) {
-      var newCursor = sel.cursor;
-      for (var i = 0; i < count; i++) {
-        newCursor = motion.fn(this, file, newCursor);
-      }
+      final newCursor = motion.run(this, file, sel.cursor, count);
 
       if (collapsed) {
         newSelections.add(Selection.collapsed(newCursor));
@@ -758,10 +751,7 @@ class Editor {
     final ranges = <Selection>[];
     for (final sel in file.selections) {
       final start = sel.cursor;
-      var end = start;
-      for (var i = 0; i < count; i++) {
-        end = motion.fn(this, file, end);
-      }
+      final end = motion.run(this, file, start, count);
       var range = Range(start, end).norm;
       // Inclusive motions include the character at the far end of the range,
       // whichever direction the motion moved.
