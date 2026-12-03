@@ -437,10 +437,7 @@ class Editor {
     // Clear untimed messages (like diagnostics) from PREVIOUS input
     // This must happen before processing new input so messages shown
     // during this input cycle aren't immediately cleared.
-    if (_messageUntimed && message != null) {
-      message = null;
-      _messageUntimed = false;
-    }
+    if (_messageUntimed) clearMessage();
 
     // Handle bracketed paste sequences: paste content is inserted as bulk,
     // everything else goes through the normal event flow.
