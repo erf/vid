@@ -5,6 +5,7 @@ import 'editor.dart';
 import 'file_buffer/file_buffer.dart';
 import 'modes.dart';
 import 'motion/motion.dart';
+import 'motion/motion_type_ext.dart';
 import 'selection.dart';
 import 'action/action_type.dart';
 import 'action/action_type_ext.dart';
@@ -29,7 +30,11 @@ class ActionCommand extends Command {
   const ActionCommand(this.type);
 
   @override
-  void execute(Editor e, FileBuffer f, String s) => type.fn(e, f);
+  void execute(Editor e, FileBuffer f, String s) {
+    type.fn(e, f);
+    // A count or pending edit applies to this command only.
+    f.edit.reset();
+  }
 }
 
 /// Command that executes an action with the input character.
@@ -60,7 +65,10 @@ class ModeCommand extends Command {
   const ModeCommand(this.mode);
 
   @override
-  void execute(Editor e, FileBuffer f, String s) => f.setMode(e, mode);
+  void execute(Editor e, FileBuffer f, String s) {
+    f.setMode(e, mode);
+    f.edit.reset();
+  }
 }
 
 /// Command that handles count prefix (0-9).
@@ -92,6 +100,14 @@ class MotionCommand extends Command {
   @override
   void execute(Editor e, FileBuffer f, String s) {
     f.edit.motion = motion;
+    if (motion.type.needsChar && f.edit.findStr == null) {
+      // Wait for the target key (f/F/t/T), then run the motion.
+      f.input.pendingChar = (key) {
+        f.edit.findStr = key;
+        e.commitEdit(f.edit.build());
+      };
+      return;
+    }
     e.commitEdit(f.edit.build());
   }
 }

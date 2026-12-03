@@ -125,4 +125,30 @@ void main() {
     e.input(Keys.escape);
     expect(f.edit.count, null);
   });
+
+  test('count does not leak past an action', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'a\nb\nc\nd\ne\nf\n';
+    f.cursor = 0;
+    e.input('3zz');
+    e.input('j');
+    expect(f.lineNumber(f.cursor), 1);
+  });
+
+  test('count does not leak past a mode switch', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'abcdef\n';
+    f.cursor = 0;
+    e.input('3i');
+    e.input(Keys.arrowRight);
+    expect(f.cursor, 1);
+  });
 }

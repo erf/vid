@@ -42,6 +42,15 @@ extension MotionTypeExt on MotionType {
     .linewise => const Linewise(),
   };
 
+  /// Whether the motion takes the next typed key as its target (f/F/t/T).
+  bool get needsChar => switch (this) {
+    .findNextChar ||
+    .findPrevChar ||
+    .findTillNextChar ||
+    .findTillPrevChar => true,
+    _ => false,
+  };
+
   /// The reversed motion type, or null if not reversible
   MotionType? get reversed => switch (this) {
     .charNext => .charPrev,

@@ -202,7 +202,7 @@ extension FileBufferNav on FileBuffer {
     if (mode == Mode.insert || mode == Mode.replace) {
       beginUndoGroup();
     }
-    if (e.file.mode == mode) {
+    if (this.mode == mode) {
       return;
     }
     switch (mode) {

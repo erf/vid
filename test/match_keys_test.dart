@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:vid/bindings.dart';
 import 'package:vid/mode_bindings.dart';
 
 void main() {
@@ -20,5 +21,22 @@ void main() {
     final bindings = ModeBindings<String>({'a': 'matched'});
     expect(bindings.match('a'), (KeyMatch.match, 'matched'));
     expect(bindings.match('x'), (KeyMatch.none, null));
+  });
+
+  test('no binding is a prefix of a longer binding in the same mode', () {
+    // match() prefers a full match, so a prefix key would hide the longer
+    // binding. Escape sequences are parsed as whole keys and are exempt.
+    for (final MapEntry(key: mode, value: b) in keyBindings.entries) {
+      final keys = b.bindings.keys.where((k) => !k.startsWith('\x1b'));
+      for (final k in keys) {
+        for (final other in b.bindings.keys) {
+          expect(
+            other == k || !other.startsWith(k),
+            isTrue,
+            reason: '$mode: "$k" hides "$other"',
+          );
+        }
+      }
+    }
   });
 }

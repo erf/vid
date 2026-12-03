@@ -2,6 +2,10 @@
 class InputState {
   var cmdKey = '';
 
+  /// Takes the next key instead of matching it against bindings (the target
+  /// of f/F/t/T).
+  void Function(String key)? pendingChar;
+
   /// Text of the command or search line.
   String get lineEdit => _lineEdit;
   var _lineEdit = '';

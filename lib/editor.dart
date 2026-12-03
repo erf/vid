@@ -34,6 +34,7 @@ import 'popup/popup.dart';
 import 'range.dart';
 import 'renderer.dart';
 import 'selection.dart';
+import 'string_ext.dart';
 import 'yank_buffer.dart';
 
 class Editor {
@@ -450,7 +451,7 @@ class Editor {
     file.edit.reset();
     file.edit.count = count;
     file.input.resetCmdKey();
-    input(str);
+    _processInputEvents(str);
   }
 
   void input(String str) {
@@ -523,6 +524,18 @@ class Editor {
   /// match input against key bindings for executing commands
   void _handleInput(String char) {
     final state = file.input;
+
+    // A command waiting for a key (f/F/t/T) takes it; a control key cancels.
+    if (state.pendingChar case final pending?) {
+      state.pendingChar = null;
+      if (char.isControlKey) {
+        if (file.mode == .operatorPending) file.setMode(this, .normal);
+        file.edit.reset();
+      } else {
+        pending(char);
+      }
+      return;
+    }
 
     // append char to input
     state.cmdKey += char;

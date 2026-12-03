@@ -245,8 +245,8 @@ class FindNextChar extends MotionAction {
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final findStr = f.edit.findStr ?? f.readNextChar();
-    f.edit.findStr = findStr;
+    final findStr = f.edit.findStr;
+    if (findStr == null) return offset;
     return findStr.literal.nextMatch(f.text, offset);
   }
 }
@@ -257,8 +257,8 @@ class FindPrevChar extends MotionAction {
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final findStr = f.edit.findStr ?? f.readNextChar();
-    f.edit.findStr = findStr;
+    final findStr = f.edit.findStr;
+    if (findStr == null) return offset;
     return findStr.literal.prevMatch(f.text, offset);
   }
 }

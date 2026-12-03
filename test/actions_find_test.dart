@@ -1,7 +1,9 @@
+import 'package:termio/termio.dart';
 import 'package:termio/testing.dart';
 import 'package:test/test.dart';
-import 'package:vid/motion/motion_actions.dart';
 import 'package:vid/editor.dart';
+import 'package:vid/modes.dart';
+import 'package:vid/motion/motion_actions.dart';
 
 void main() {
   test('motionFindNextChar', () {
@@ -139,5 +141,73 @@ void main() {
     f.edit.findStr = 'x';
     e.input('dT');
     expect(f.text, 'abxef\n');
+  });
+
+  group('find target key from input', () {
+    Editor editor(String text) {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      e.file.text = text;
+      e.file.cursor = 0;
+      return e;
+    }
+
+    test('f and target in one input', () {
+      final e = editor('abcxdef\n');
+      e.input('fx');
+      expect(e.file.cursor, 3);
+      expect(e.file.text, 'abcxdef\n');
+    });
+
+    test('f and target in separate inputs', () {
+      final e = editor('abcxdef\n');
+      e.input('f');
+      expect(e.file.cursor, 0);
+      e.input('x');
+      expect(e.file.cursor, 3);
+    });
+
+    test('keys after the target run as commands', () {
+      final e = editor('abcxdef\n');
+      e.input('fxx');
+      expect(e.file.text, 'abcdef\n');
+    });
+
+    test('dt with target deletes till char', () {
+      final e = editor('abcxdef\n');
+      e.input('dtx');
+      expect(e.file.text, 'xdef\n');
+      expect(e.file.mode, Mode.normal);
+    });
+
+    test('count applies to find', () {
+      final e = editor('axbxcx\n');
+      e.input('2fx');
+      expect(e.file.cursor, 3);
+    });
+
+    test('Esc cancels a pending find', () {
+      final e = editor('abcxdef\n');
+      e.input('f');
+      e.input(Keys.escape);
+      e.input('x');
+      expect(e.file.text, 'bcxdef\n');
+    });
+
+    test('Esc cancels a pending find after an operator', () {
+      final e = editor('abcxdef\n');
+      e.input('dt');
+      e.input(Keys.escape);
+      expect(e.file.mode, Mode.normal);
+      expect(e.file.text, 'abcxdef\n');
+    });
+
+    test('; repeats a typed find', () {
+      final e = editor('axbxcx\n');
+      e.input('fx;');
+      expect(e.file.cursor, 3);
+    });
   });
 }
