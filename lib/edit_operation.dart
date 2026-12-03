@@ -1,7 +1,8 @@
 import 'motion/motion.dart';
 import 'operator/operator_base.dart';
 
-/// Immutable operation that can be repeated
+/// Immutable operation: a motion with optional operator, count and find
+/// string.
 class EditOperation {
   final OperatorAction? op;
   final Motion motion;
@@ -9,8 +10,6 @@ class EditOperation {
   final String? findStr;
 
   bool get linewise => motion.linewise;
-  bool get canRepeatWithDot => op != null;
-  bool get canRepeatFind => findStr != null;
 
   const EditOperation({
     this.op,
@@ -18,13 +17,4 @@ class EditOperation {
     this.count = 1,
     this.findStr,
   });
-
-  EditOperation copyWith({String? findStr}) {
-    return EditOperation(
-      op: op,
-      motion: motion,
-      count: count,
-      findStr: findStr ?? this.findStr,
-    );
-  }
 }

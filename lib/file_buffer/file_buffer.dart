@@ -119,8 +119,8 @@ class FileBuffer {
   /// input state for command matching
   var input = InputState();
 
-  /// the previous edit operation (for repeat)
-  EditOperation? prevEdit;
+  /// The last find-like motion (f/t, search, * and #), repeated by ; , n N.
+  EditOperation? lastFind;
 
   /// The desired visual column for vertical cursor movements.
   /// Used to implement vim-like sticky column behavior where j/k preserve

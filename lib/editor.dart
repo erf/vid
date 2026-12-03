@@ -521,8 +521,104 @@ class Editor {
     _mouseHandler.handle(this, mouse);
   }
 
-  /// match input against key bindings for executing commands
-  void _handleInput(String char) {
+  /// Keys of the last change, replayed by `.`.
+  List<String>? _lastChange;
+
+  /// Keys of the change being typed, from the first key typed in idle normal
+  /// mode until normal mode is idle again. Null when not recording.
+  List<String>? _changeKeys;
+
+  /// Buffer and text when [_changeKeys] started, to tell if it changed text.
+  FileBuffer? _changeFile;
+  String? _changeText;
+
+  /// False if the keys went through undo, redo, `.` or a mode that is not
+  /// replayed (command line, search, popup).
+  var _changeRepeatable = true;
+
+  /// Whether a command is running. Keys it feeds (alias, `.`) are part of
+  /// the key that started it and are not recorded.
+  var _dispatching = false;
+
+  /// Normal mode with nothing pending: a change starts or ends here.
+  bool get _isIdle =>
+      file.mode == .normal &&
+      file.input.cmdKey.isEmpty &&
+      file.input.pendingChar == null &&
+      file.edit.op == null &&
+      file.edit.count == null;
+
+  bool get _inUnrepeatableMode => switch (file.mode) {
+    .command || .search || .searchBackward || .popup => true,
+    _ => false,
+  };
+
+  /// Handle one key and record it as part of the current change.
+  void _handleInput(String key) {
+    if (_dispatching) return _dispatchKey(key);
+
+    if (_isIdle) {
+      _changeKeys = [];
+      _changeFile = file;
+      _changeText = file.text;
+      _changeRepeatable = true;
+    }
+    final keys = _changeKeys;
+    if (keys == null) return _dispatchKey(key);
+
+    if (_inUnrepeatableMode) _changeRepeatable = false;
+    keys.add(key);
+    _dispatchKey(key);
+    if (_inUnrepeatableMode) _changeRepeatable = false;
+
+    if (_isIdle) {
+      if (_changeRepeatable &&
+          identical(file, _changeFile) &&
+          !identical(file.text, _changeText)) {
+        _lastChange = keys;
+      }
+      _changeKeys = null;
+      _changeFile = null;
+      _changeText = null;
+    }
+  }
+
+  /// Replay the last change (`.`). A [count] replaces the change's count.
+  void repeatLastChange({int? count}) {
+    final keys = _lastChange;
+    if (keys == null) return;
+
+    // A leading count belongs to the change; a new count replaces it.
+    var start = 0;
+    while (start < keys.length &&
+        _isCountDigit(keys[start], first: start == 0)) {
+      start++;
+    }
+    final recordedCount = int.tryParse(keys.take(start).join());
+
+    file.edit.reset();
+    file.input.resetCmdKey();
+    file.edit.count = count ?? recordedCount;
+    for (final key in keys.skip(start)) {
+      _handleInput(key);
+    }
+  }
+
+  static bool _isCountDigit(String key, {required bool first}) =>
+      key.length == 1 && (first ? '123456789' : '0123456789').contains(key);
+
+  /// Match a key against the mode's bindings and execute the command.
+  void _dispatchKey(String char) {
+    final wasDispatching = _dispatching;
+    _dispatching = true;
+    try {
+      _matchKey(char);
+    } finally {
+      _dispatching = wasDispatching;
+    }
+  }
+
+  void _matchKey(String char) {
     final state = file.input;
 
     // A command waiting for a key (f/F/t/T) takes it; a control key cancels.
@@ -551,6 +647,9 @@ class Editor {
         // wait for more input
         break;
       case (.match, Command command):
+        if (command case ActionCommand(type: .undo || .redo || .repeat)) {
+          _changeRepeatable = false;
+        }
         command.execute(this, file, char);
         state.resetCmdKey();
     }
@@ -675,12 +774,12 @@ class Editor {
     applyOperatorToRanges(this, file, op, ranges, linewise: linewise);
   }
 
-  /// Save the edit for repeat with `.` command if applicable.
+  /// Save a find-like motion for repeat with ; , n N.
   void _saveForRepeat(EditOperation edit) {
-    // Motions like f/t capture a find string during execution for repeat
-    final capturedFindStr = file.edit.findStr;
-    if (edit.canRepeatWithDot || capturedFindStr != null) {
-      file.prevEdit = edit.copyWith(findStr: capturedFindStr);
+    // Motions like f/t, search, * and # leave a find string for ; , n N
+    final findStr = file.edit.findStr;
+    if (findStr != null) {
+      file.lastFind = EditOperation(motion: edit.motion, findStr: findStr);
     }
   }
 

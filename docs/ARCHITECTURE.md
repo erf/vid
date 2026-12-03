@@ -63,8 +63,8 @@ Separate files configure editor settings and LSP servers.
   `EditOperation` via `commitEdit`.
 
 - **`EditOperation`** (`lib/edit_operation.dart`) — the unit of work produced
-  by parsing input: `motion`, optional `op` (operator), `count`, plus replay
-  metadata. `Editor.commitEdit` consumes one and routes to operator
+  by parsing input: `motion`, optional `op` (operator), `count`, plus the
+  `findStr` of f/t and search motions. `Editor.commitEdit` consumes one and routes to operator
   application, multi-selection motion, or single-cursor motion.
 
 - **`Config`** (`lib/config.dart`) — immutable settings, mutated only via
@@ -86,10 +86,25 @@ Separate files configure editor settings and LSP servers.
    - **Multi-cursor normal/operator-pending, no operator:** apply motion to
      each cursor, collapsing selections.
    - **Single cursor, no operator:** advance the cursor `count` times.
-4. After dispatch, `commitEdit` saves the operation for repeat (`.`), clears
-   `desiredColumn` for non-vertical motions, and resets the edit builder.
+4. After dispatch, `commitEdit` saves find-like motions (f/t, search, `*`,
+   `#`) as `FileBuffer.lastFind` for `;` `,` `n` `N`, clears `desiredColumn`
+   for non-vertical motions, and resets the edit builder.
 5. Any text change is published to listeners via `FileBuffer.addListener`,
    which `Editor` forwards to `Lsp.onTextChange`.
+
+Keys that need the next key as an argument (f/F/t/T) set
+`InputState.pendingChar`; `Editor` hands it the next key instead of matching
+bindings.
+
+## Repeat (`.`)
+
+`Editor` records the keys of each change: from the first key typed in idle
+normal mode (no pending count, operator or key) until normal mode is idle
+again. If the text of the same buffer changed, the keys become the last
+change, unless they went through undo, redo, `.`, the command line, search or
+a popup. `.` replays them; a count on `.` replaces a leading count. Keys fed by
+a running command (aliases, the replay itself) are not recorded. Bracketed
+paste and mouse clicks are not recorded.
 
 ## Undo history
 

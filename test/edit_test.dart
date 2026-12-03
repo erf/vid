@@ -42,9 +42,6 @@ void main() {
     e.input('dw');
     expect(f.text, '\n');
     expect(f.input.cmdKey, '');
-    // prevEdit no longer stores cmdKey - it only stores operation data
-    expect(f.prevEdit, isNotNull);
-    expect(f.prevEdit!.op, isNotNull);
   });
 
   test('make sure prev motion is correct in normal mode', () {

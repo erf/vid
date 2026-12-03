@@ -1,3 +1,4 @@
+import '../edit_operation.dart';
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import 'action_base.dart';
@@ -34,10 +35,8 @@ class Repeat extends Action {
 
   @override
   void call(Editor e, FileBuffer f) {
-    if (f.prevEdit == null || !f.prevEdit!.canRepeatWithDot) {
-      return;
-    }
-    e.commitEdit(f.prevEdit!);
+    if (f.mode != .normal) return;
+    e.repeatLastChange(count: f.edit.count);
   }
 }
 
@@ -51,14 +50,19 @@ class RepeatFind extends Action {
 
   @override
   void call(Editor e, FileBuffer f) {
-    if (f.prevEdit == null || !f.prevEdit!.canRepeatFind) {
-      return;
-    }
+    final prev = f.lastFind;
+    if (prev == null) return;
+    final count = f.edit.count ?? 1;
     switch (dir) {
       case .forward:
-        e.commitEdit(f.prevEdit!);
+        e.commitEdit(
+          EditOperation(
+            motion: prev.motion,
+            count: count,
+            findStr: prev.findStr,
+          ),
+        );
       case .reverse:
-        final prev = f.prevEdit!;
         final reversedMotion = prev.motion.reversed;
         if (reversedMotion == null) return;
 
@@ -67,7 +71,7 @@ class RepeatFind extends Action {
 
         // Execute the motion count times
         var newPos = f.cursor;
-        for (var i = 0; i < prev.count; i++) {
+        for (var i = 0; i < count; i++) {
           newPos = reversedMotion.fn(e, f, newPos);
         }
         f.cursor = newPos;
