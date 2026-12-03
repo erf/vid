@@ -163,11 +163,21 @@ class LineEditCommand extends Command {
 
   const LineEditCommand(this.type);
 
+  /// Split a command line into the command name and, if there is more, the
+  /// rest of the line as one argument (a path may contain spaces).
+  static List<String> parseArgs(String line) {
+    final trimmed = line.trim();
+    final space = trimmed.indexOf(' ');
+    if (space == -1) return [trimmed];
+    return [
+      trimmed.substring(0, space),
+      trimmed.substring(space + 1).trimLeft(),
+    ];
+  }
+
   @override
   void execute(Editor e, FileBuffer f, String s) {
-    final String command = f.input.lineEdit;
-    List<String> args = command.split(' ');
-    type.fn(e, f, args);
+    type.fn(e, f, parseArgs(f.input.lineEdit));
     f.input.lineEdit = '';
   }
 }

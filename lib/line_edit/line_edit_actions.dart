@@ -195,7 +195,7 @@ class CmdSelect extends LineEditAction {
       e.showMessage(.error('Pattern required: :sel <pattern>'));
       return;
     }
-    final pattern = args.skip(1).join(' ');
+    final pattern = args[1];
     try {
       final regex = RegExp(pattern);
 

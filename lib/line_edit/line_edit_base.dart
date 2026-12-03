@@ -17,6 +17,7 @@ abstract class LineEditAction {
   ///
   /// [e] Editor instance
   /// [f] FileBuffer instance
-  /// [args] Parsed command arguments (first element is command name)
+  /// [args] The command name, then the rest of the line as one argument if
+  /// there is more
   void call(Editor e, FileBuffer f, List<String> args);
 }

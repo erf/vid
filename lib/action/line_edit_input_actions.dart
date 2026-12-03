@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../bindings.dart';
+import '../command.dart';
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../input_state.dart';
@@ -152,8 +153,7 @@ class LineEditExecuteCommand extends Action {
   void call(Editor e, FileBuffer f) {
     final String command = f.input.lineEdit;
     e.commandHistory.add(command);
-    List<String> args = command.split(' ');
-    String cmd = args.isNotEmpty ? args.first : command;
+    final cmd = LineEditCommand.parseArgs(command).first;
     if (lineEditCommands.containsKey(cmd)) {
       lineEditCommands[cmd]!.execute(e, f, '');
       return;
