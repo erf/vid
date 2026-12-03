@@ -113,7 +113,7 @@ void main() {
       terminal: TestTerminal(width: 80, height: 24),
       redraw: false,
     );
-    e.file = FileBuffer(text: 'abc\nd👩‍👩‍👦‍👦f\nghi\n');
+    e.buffers[0] = FileBuffer(text: 'abc\nd👩‍👩‍👦‍👦f\nghi\n');
     final f = e.file;
     // Delete range from 0 to start of second line content ('d')
     // 'abc\n' is 4 code units, so offset 4 is 'd'

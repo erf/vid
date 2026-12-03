@@ -75,9 +75,6 @@ class Editor {
 
   FileBuffer get file => buffers[_currentIndex];
 
-  /// Replace the current buffer (without forwarding its changes to LSP).
-  set file(FileBuffer buffer) => buffers[_currentIndex] = buffer;
-
   int get bufferCount => buffers.length;
   int get currentBufferIndex => _currentIndex;
 
