@@ -290,11 +290,13 @@ class Editor {
       [
         Ansi.bracketedPasteMode(false),
         Ansi.mouseMode(false),
+        Ansi.altScroll(false),
         Ansi.popTitle(),
         Ansi.reset(),
         Ansi.cursorReset(),
         Ansi.resetCursorColor(),
         Ansi.altBuffer(false),
+        Ansi.graphemeCluster(false),
       ].join(),
     );
 
