@@ -10,7 +10,7 @@ enabled: true
 
 # Server configurations
 # Each server is identified by a key (e.g., 'dart', 'lua', 'clangd')
-# Built-in servers: dart, lua, clangd, swift
+# Built-in servers: dart, lua, clangd, swift, typescript, go
 #
 # You can override built-in servers or add new ones.
 # Set a server to `false` or `null` to disable it.
@@ -80,6 +80,15 @@ servers:
       - tsconfig.json
       - jsconfig.json
       - package.json
+
+  # gopls (Go)
+  go:
+    name: "gopls"
+    executable: "gopls"
+    args: []
+    extensions: [go]
+    languageIds: [go]
+    projectMarkers: [go.mod, go.sum, go.work]
 
   # Example: Add rust-analyzer
   # rust:

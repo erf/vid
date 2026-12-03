@@ -34,6 +34,9 @@ breakat: " !@*-+;:,./?"
 # Enable auto-indentation when pressing Enter
 autoIndent: true
 
+# Keep the cursor's column when moving through shorter lines with j/k (as vim)
+preserveColumnOnVerticalMove: true
+
 # Enable syntax highlighting
 syntaxHighlighting: true
 

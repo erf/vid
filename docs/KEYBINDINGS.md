@@ -5,6 +5,8 @@ A comprehensive reference of all keybindings in vid, the minimal vim-like text e
 Inside vid, press `Ctrl+H` or run `:help` for a searchable list generated from the
 actual bindings.
 
+`Ctrl+C` works like `Escape` in every mode.
+
 ## Normal Mode
 
 ### Navigation
@@ -12,12 +14,12 @@ actual bindings.
 | Key | Action |
 |-----|--------|
 | `h` | Move cursor left |
-| `l` | Move cursor right |
+| `l` / `Space` | Move cursor right |
 | `k` | Move cursor up |
 | `j` | Move cursor down |
-| `w` | Move to next word |
+| `w` / `Alt+→` / `Ctrl+→` | Move to next word |
 | `W` | Move to next WORD (whitespace-delimited) |
-| `b` | Move to previous word |
+| `b` / `Alt+←` / `Ctrl+←` | Move to previous word |
 | `B` | Move to previous WORD |
 | `e` | Move to end of word |
 | `E` | Move to end of WORD |
@@ -26,8 +28,8 @@ actual bindings.
 | `0` | Move to start of line |
 | `^` | Move to first non-blank character |
 | `$` | Move to end of line |
-| `gg` | Move to start of file |
-| `G` | Move to end of file |
+| `gg` / `Ctrl+Home` | Move to start of file |
+| `G` / `Ctrl+End` | Move to end of file |
 | `{` | Move to previous paragraph |
 | `}` | Move to next paragraph |
 | `(` | Move to previous sentence |
@@ -98,6 +100,7 @@ Operators can be combined with motions or text objects (e.g., `dw` deletes a wor
 | `y` | Yank (copy) |
 | `gu` | Convert to lowercase |
 | `gU` | Convert to uppercase |
+| `g~` | Toggle case |
 
 Double an operator to apply to the whole line: `dd` (delete line), `cc` (change line), `yy` (yank line), `guu` or `gugu` (lowercase line), `gUU` or `gUgU` (uppercase line), `g~~` or `g~g~` (toggle case of line).
 
@@ -125,10 +128,11 @@ Double an operator to apply to the whole line: `dd` (delete line), `cc` (change 
 |-----|--------|
 | `Enter` | Add cursor below |
 | `Ctrl+K` | Add cursor above |
-| `Ctrl+N` | Select word under cursor |
+| `Ctrl+N` | Select word under cursor (enters visual mode) |
 | `Tab` / `]s` | Cycle to next selection |
 | `Shift+Tab` / `[s` | Cycle to previous selection |
-| `]S` | Remove primary selection |
+| `Ctrl+L` | Remove primary selection |
+| `Escape` | Collapse to a single cursor |
 
 ### LSP Commands
 
@@ -150,6 +154,7 @@ Double an operator to apply to the whole line: `dd` (delete line), `cc` (change 
 | Key | Action |
 |-----|--------|
 | `q` | Quit |
+| `Ctrl+S` | Save |
 | `ZZ` | Write and quit |
 | `ZQ` | Force quit (discard changes) |
 | `Ctrl+P` | Open file picker |
@@ -200,12 +205,24 @@ or in visual mode to select the object (`viw`, `va(`, `Vip`).
 | Key | Action |
 |-----|--------|
 | `Escape` | Return to normal mode |
-| `Backspace` | Delete character before cursor |
+| `Backspace` / `Ctrl+H` | Delete character before cursor |
+| `Delete` | Delete character after cursor |
+| `Ctrl+W` | Delete word before cursor |
 | `Enter` | Insert newline |
-| `Ctrl+N` | Show completion |
-| `Ctrl+P` | Show completion |
+| `Ctrl+N` / `Ctrl+P` | Show completion |
 
 Any other key inserts the typed character.
+
+### Cursor keys (insert and replace mode)
+
+| Key | Action |
+|-----|--------|
+| `←` `→` `↑` `↓` | Move cursor |
+| `Home` / `Ctrl+A` | Start of line |
+| `End` / `Ctrl+E` | End of line |
+| `Alt+←` / `Ctrl+←` / `Alt+B` | Previous word |
+| `Alt+→` / `Ctrl+→` / `Alt+F` | After end of word |
+| `Ctrl+Home` / `Ctrl+End` | Start / end of file |
 
 ---
 
@@ -216,7 +233,8 @@ Any other key inserts the typed character.
 | `Escape` | Return to normal mode |
 | `Backspace` | Undo last replacement |
 
-Any other key replaces the character under cursor.
+Any other key replaces the character under cursor. The cursor keys are the
+same as in insert mode.
 
 ---
 
@@ -232,6 +250,7 @@ Text objects (`iw`, `a(`, ...) select the object at each cursor.
 | `o` | Swap selection anchor and cursor |
 | `x` | Delete selection |
 | `s` | Substitute (change) selection |
+| `p` / `P` | Replace selection with yanked text |
 | `Tab` / `]s` | Cycle to next selection |
 | `Shift+Tab` / `[s` | Cycle to previous selection |
 | `Ctrl+L` | Remove primary selection |
@@ -245,11 +264,11 @@ Text objects (`iw`, `a(`, ...) select the object at each cursor.
 
 | Key | Action |
 |-----|--------|
-| `Escape` | Exit visual line mode |
-| `V` | Exit visual line mode |
+| `Escape` / `V` | Back to visual mode, keeping the selections |
 | `o` | Swap selection anchor and cursor |
 | `x` | Delete selected lines |
 | `s` | Substitute selected lines |
+| `p` / `P` | Replace selected lines with yanked text |
 | `I` | Insert at start of each selected line |
 | `A` | Append at end of each selected line |
 | `Tab` / `]s` | Cycle to next selection |
@@ -271,6 +290,7 @@ Enter command mode with `:`.
 | `:q` / `:quit` | Quit |
 | `:q!` / `:quit!` | Force quit |
 | `:w` / `:write` | Write (save) file |
+| `:w!` / `:write!` | Force write |
 | `:wq` / `:x` / `:exit` | Write and quit |
 | `:e {file}` / `:edit {file}` | Edit/open file |
 | `:o {file}` / `:open {file}` | Open file |
@@ -293,7 +313,7 @@ Enter command mode with `:`.
 |---------|--------|
 | `:lsp` | LSP status/info |
 | `:d` / `:diagnostics` | Show diagnostics |
-| `:da` | Show all diagnostics |
+| `:da` | Show diagnostics of all open buffers |
 | `:rename` | LSP rename |
 | `:fmt` / `:format` | Format document |
 | `:sym` / `:symbols` | Show symbols |
@@ -320,7 +340,27 @@ Enter command mode with `:`.
 |---------|--------|
 | `:th` / `:theme` / `:themes` | Open theme picker |
 | `:f` / `:files` / `:browse` | Open file browser |
-| `:h` / `:help` / `:keys` | Show keybindings help |
+| `:h` / `:help` / `:keys` / `:bindings` / `:keybindings` | Show keybindings help |
+
+### Command Line Editing
+
+These keys work on the `:` command line and in `/` and `?` search.
+
+| Key | Action |
+|-----|--------|
+| `Enter` | Run command / search |
+| `Escape` | Cancel |
+| `Tab` | Complete command name (`:` only) |
+| `↑` / `Ctrl+P` | Previous history entry |
+| `↓` / `Ctrl+N` | Next history entry |
+| `←` / `→` | Move cursor |
+| `Home` / `Ctrl+A` | Cursor to start |
+| `End` / `Ctrl+E` | Cursor to end |
+| `Alt+←` / `Ctrl+←` / `Alt+B` | Word left |
+| `Alt+→` / `Ctrl+→` / `Alt+F` | Word right |
+| `Backspace` / `Ctrl+H` | Delete character before cursor |
+| `Delete` | Delete character after cursor |
+| `Ctrl+W` | Delete word before cursor |
 
 ---
 
@@ -332,15 +372,17 @@ When a popup (file picker, completion, etc.) is open:
 |-----|--------|
 | `Escape` | Cancel/close popup |
 | `Enter` | Select item |
-| `Ctrl+N` / `↓` | Move down |
-| `Ctrl+P` / `↑` | Move up |
-| `Ctrl+D` | Page down |
-| `Ctrl+U` | Page up |
+| `Ctrl+N` / `↓` / `Tab` | Move down |
+| `Ctrl+P` / `↑` / `Shift+Tab` | Move up |
+| `Ctrl+D` / `Page Down` | Page down |
+| `Ctrl+U` / `Page Up` | Page up |
 | `←` | Filter cursor left |
 | `→` | Filter cursor right |
 | `Home` / `Ctrl+A` | Filter cursor to start |
 | `End` / `Ctrl+E` | Filter cursor to end |
-| `Backspace` | Delete filter character |
+| `Backspace` / `Ctrl+H` | Delete filter character |
+| `Delete` | Delete filter character after cursor |
+| `Ctrl+W` | Delete filter word |
 
 Any other key adds to the filter.
 

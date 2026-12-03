@@ -15,8 +15,8 @@ is always snapped to grapheme cluster boundaries. This means emoji, wide
 CJK characters, and combining marks are handled correctly throughout —
 display width is computed per-grapheme for rendering.
 
-Editing follows the vim model: modes (normal, insert, visual, visual-line,
-operator-pending, command), motions, operators, and text objects. Motions move
+Editing follows the vim model: modes (normal, operator-pending, insert,
+replace, visual, visual-line, command line, search and popup), motions, operators, and text objects. Motions move
 cursors, operators act on ranges defined by motions or text objects, and the
 mode determines how input is interpreted. Undo and redo operate as a linear
 history of replace operations, with each undo step restoring both text and
@@ -59,8 +59,9 @@ Separate files configure editor settings and LSP servers.
   mode they are bare cursors, and they become ranges in visual mode;
   overlapping selections are merged automatically.
 
-- **`Editor`** (`lib/editor.dart`) — top-level coordinator. Owns
-  `_buffers`, the active buffer index, `Config`, `Renderer`, `Highlighter`,
+- **`Editor`** (`lib/editor.dart`) — top-level coordinator. Owns the
+  `BufferManager` (`lib/buffer_manager.dart`: open buffers and the active
+  index), `Config`, `Renderer`, `Highlighter`,
   `Lsp`, cursor positions, the popup state, the jump list, and yank buffer.
   Routes input through `bindings.dart`, dispatches the resulting
   `EditOperation` via `commitEdit`, and records changes for `.`.
@@ -103,6 +104,9 @@ From key press to screen, all in `Editor` (`lib/editor.dart`) unless noted:
      reset `FileBuffer.edit` afterwards, so a count applies to one command.
    - `CountCommand`, `OperatorCommand` build up `FileBuffer.edit` (an
      `EditBuilder`); `MotionCommand` completes it and calls `commitEdit`.
+     In visual modes `OperatorCommand` acts on the selections at once.
+   - `OperatorPendingSameCommand` handles a doubled operator (`dd`, `gUU`)
+     as a linewise motion; `OperatorEscapeCommand` cancels the operator.
    - `TextObjectCommand` applies the pending operator to the object's range,
      or in visual modes selects the object.
    - `AliasCommand` feeds other keys (`x` → `dl`), keeping the count.
@@ -187,9 +191,8 @@ paste and mouse clicks are not recorded.
 Rendering is split across focused modules so each concern is isolated:
 
 - `lib/renderer.dart` — top-level frame composition; owns the
-  layout pipeline, line wrapping (`_layoutLineWrapped` / `_renderLineWrapped`,
-  parameterized by an optional `breakat` for word wrap), and scroll/viewport
-  math.
+  layout pipeline, line wrapping (`_layoutLineWrapped`, with an optional
+  `breakat` for word wrap), and scroll/viewport math.
 - `lib/gutter.dart` — `GutterRenderer`, `GutterSign(s)`. Owns gutter width,
   gutter-cell rendering, and end-of-line newline-symbol rendering.
 - `lib/status_bar.dart` — status line and command-line input row.
@@ -233,7 +236,7 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
 
 1. **Text always ends with `\n`** — enforced by `FileBuffer`. All edits must
    preserve this; tests that set `f.text` must include the trailing newline.
-2. **Byte offsets, not char indices** — `cursor`, `viewport`, line `start`/`end`
+2. **String offsets, not char indices** — `cursor`, `viewport`, line `start`/`end`
    are offsets into the Dart `String` (UTF-16 code units, which is also what
    LSP positions use), not character or grapheme indices. Use the
    `string_ext.dart` helpers for tab expansion and grapheme stepping
@@ -255,10 +258,10 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
 5. **Bindings are fixed** — the per-mode maps in `bindings.dart` are
    `const`; `keyBindings` combines them as `final`, because later entries
    override earlier ones (visual over normal). Don't mutate at runtime.
-6. **`_buffers` is never empty during normal operation** — the constructor
-   seeds one buffer; the only drain path (`closeBuffer`) calls `quit()`
-   which exits before returning. Accessing `editor.file` on an empty list
-   intentionally throws.
+6. **The buffer list is never empty during normal operation** — the
+   constructor seeds one buffer; the only drain path (`BufferManager.close`)
+   calls `onEmpty`, which quits before returning. Accessing `editor.file` on
+   an empty list intentionally throws.
 7. **Selections list is non-empty** — the first entry is always the primary
    selection; collapsed entries are bare cursors.
 
@@ -277,7 +280,9 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
 - **New text object** — implement `TextObjectAction`
   (`lib/text_object/text_object_base.dart`), add a `TextObjectType` value and
   its case in `TextObjectTypeExt.fn`, and bind it in `bindings.dart`.
-- **New ex-command** — add to `lib/line_edit/` and the command map in
+- **New ex-command** — implement `LineEditAction`
+  (`lib/line_edit/line_edit_base.dart`), add a `LineEditType` value and its
+  case in `LineEditTypeExt.fn`, and add the name(s) to `lineEditCommands` in
   `bindings.dart`.
 - **New language tokenizer** — add under `lib/highlighting/languages/`
   (usually extending `ScanningTokenizer`) and register its extensions in
@@ -286,20 +291,18 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
 ## Conventions
 
 - Single-letter test vars: `e` = `Editor`, `f` = `FileBuffer`.
-- Static action classes (`NormalActions.pasteAfter()`,
-  `OperatorActions.change()`).
+- Actions are small `const` classes (`Paste(.after)`, `Undo()`) reached
+  through their type enum; shared helpers live in static classes
+  (`OperatorActions`, `InsertActions`).
 - Single quotes for strings: `'string'`.
 - Import order: `dart:`, packages, `package:vid/`, relative.
-- Tests mirror `lib/` structure with `*_test.dart` files.
+- Tests are `*_test.dart` files in a flat `test/` folder.
 - `ErrorOr<T>` (`lib/error_or.dart`) for fallible sync operations that the
   caller should handle (e.g. file load).
 
 ## Related docs
 
-- `AGENTS.md` — quick agent guide and conventions.
 - `docs/GUIDE.md` — getting started.
 - `docs/KEYBINDINGS.md` — complete keybinding reference.
-- `docs/LSP_FEATURE_PLAN.md` — LSP roadmap.
-- `docs/VIM_FEATURE_PLAN.md` — vim parity tracker.
 - `config.example.yaml` — all editor config keys with comments.
-- `TODO.md` — refactor backlog.
+- `lsp_servers.example.yaml` — LSP server config with the built-in servers.

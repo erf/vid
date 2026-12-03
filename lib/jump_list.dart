@@ -13,7 +13,7 @@ class JumpLocation {
   int get hashCode => Object.hash(path, cursor);
 }
 
-/// Manages navigation history for Ctrl-o / Ctrl-i jumping.
+/// Manages navigation history for go / gi jumping.
 class JumpList {
   final List<JumpLocation> _list = [];
   var _index = -1;
@@ -45,7 +45,7 @@ class JumpList {
     _index = _list.length - 1;
   }
 
-  /// Go back in jump list (Ctrl-o).
+  /// Go back in jump list (go).
   /// Pass current [path] and [cursor] to save position if at end of list.
   /// Returns the location to jump to, or null if can't go back.
   JumpLocation? back(String? path, int cursor) {
@@ -69,7 +69,7 @@ class JumpList {
     return null;
   }
 
-  /// Go forward in jump list (Ctrl-i).
+  /// Go forward in jump list (gi).
   /// Returns the location to jump to, or null if can't go forward.
   JumpLocation? forward() {
     if (_index < _list.length - 1) {

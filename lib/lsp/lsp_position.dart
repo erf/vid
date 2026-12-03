@@ -86,7 +86,7 @@ WorkspaceEditResult applyWorkspaceEdit(Editor editor, WorkspaceEdit edit) {
 }
 
 /// Jump to an LSP position, switching to [path] first when it is given and
-/// differs from the current file. Records the jump (Ctrl-o returns here).
+/// differs from the current file. Records the jump (go returns here).
 /// Returns false if the file could not be loaded.
 bool jumpToPosition(Editor editor, String? path, int line, int character) {
   editor.pushJumpLocation();

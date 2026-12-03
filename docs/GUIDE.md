@@ -7,6 +7,7 @@ A quick introduction to vid, the minimal vim-like text editor.
 ```bash
 vid file.txt              # Open a file
 vid file1.txt file2.txt   # Open multiple files (as buffers)
+vid file.txt +42          # Open a file at line 42
 vid                       # Open empty buffer
 vid .                     # Open file browser in current directory
 vid somefolder            # Open file browser in specified directory
@@ -66,16 +67,19 @@ Vid follows vim's composable grammar: `{operator}{motion}` or `{operator}{text-o
 | `ci"` | Change inside quotes |
 | `yap` | Yank around paragraph |
 
-Operators: `d` (delete), `c` (change), `y` (yank), `gu` (lowercase), `gU` (uppercase)
+Operators: `d` (delete), `c` (change), `y` (yank), `gu` (lowercase), `gU` (uppercase), `g~` (toggle case)
 
 ### Saving and Quitting
 
 ```
 :w          Save
+Ctrl+S      Save
 :q          Quit
+q           Quit (normal mode)
 :wq         Save and quit
 ZZ          Save and quit (shortcut)
 :q!         Quit without saving
+ZQ          Quit without saving (shortcut)
 ```
 
 ## Working with Multiple Files
@@ -103,7 +107,8 @@ Press `Ctrl+P` to open the fuzzy file picker. Type to filter, `Enter` to open.
 ?pattern    Search backward
 n           Next match
 N           Previous match
-*           Search word under cursor
+*           Search word under cursor (forward)
+#           Search word under cursor (backward)
 ```
 
 ## Multi-Cursor Normal Mode
@@ -111,10 +116,11 @@ N           Previous match
 Vid supports multiple cursors for powerful simultaneous editing.
 
 ```
-Ctrl-J      Add cursor below (also works with Enter)
+Enter       Add cursor below
 Ctrl+K      Add cursor above
 Tab         Cycle to next cursor
 Shift+Tab   Cycle to previous cursor
+Ctrl+L      Remove the primary cursor
 ```
 
 This lets you use regular motions and operators at multiple positions simultaneously:
@@ -134,7 +140,9 @@ You can also work with multiple selections in visual mode.
 
 ```
 Ctrl+N      Select word under cursor (enters visual mode)
+Ctrl+N      Add the next match of the selection (in visual mode)
 Ctrl+A      Select all matches of current selection (in visual mode)
+Ctrl+G      Split selection into one selection per line (in visual mode)
 Tab         Cycle to next selection
 Shift+Tab   Cycle to previous selection
 ```
@@ -149,6 +157,8 @@ One of vid's most powerful features is the `:select` command (or `:s` / `:sel`).
 :s \d+              Select all numbers
 :s TODO|FIXME       Select all TODO and FIXME comments
 ```
+
+If you run `:select` from visual mode, only matches inside the current selections are selected, so you can narrow down step by step.
 
 After running `:select`, you'll be in **visual mode** with all matches selected. Now you can:
 
@@ -171,23 +181,32 @@ If you have LSP servers configured (see `lsp_servers.example.yaml`), you get:
 ```
 gd          Go to definition
 gr          Find references
+gR          Rename symbol
+gs          Document symbols
 K           Hover documentation
 ga          Code actions
+gl          Diagnostic for the current line
+Ctrl+E      Diagnostics list
+go / gi     Jump back / forward
 Ctrl+N      Completion (in insert mode)
 :format     Format document
 ```
 
 ## Customization
 
-Vid loads configuration from `~/.config/vid/config.yaml`. See [config.example.yaml](../config.example.yaml) for options.
+Vid loads configuration from `.vid.yaml` in the current directory, or else from `~/.config/vid/config.yaml`. See [config.example.yaml](../config.example.yaml) for options.
 
 ### Themes
 
 Press `Ctrl+T` or run `:themes` to open the theme selector. Available themes:
-- mono (default)
-- rosepine
-- ayu
-- unicorn
+- mono
+- rosePine / rosePineDawn
+- ayuDark / ayuLight
+- unicornDark / unicornLight
+
+Without `syntaxTheme` in the config, vid picks `preferredDarkTheme` or
+`preferredLightTheme` (rosePine / rosePineDawn by default) from the
+terminal's light or dark mode.
 
 ## Next Steps
 

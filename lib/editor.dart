@@ -73,7 +73,7 @@ class Editor {
   /// Routes mouse events (clicks and scroll).
   final _mouseHandler = MouseHandler();
 
-  /// Jump list for Ctrl-o / Ctrl-i navigation.
+  /// Jump list for go / gi navigation.
   final jumpList = JumpList();
 
   /// History of `:` commands, and of `/` and `?` searches.
@@ -791,7 +791,7 @@ class Editor {
     jumpList.push(file.absolutePath, file.cursor);
   }
 
-  /// Go back in jump list (Ctrl-o).
+  /// Go back in jump list (go).
   bool jumpBack() {
     final loc = jumpList.back(file.absolutePath, file.cursor);
     if (loc != null) {
@@ -801,7 +801,7 @@ class Editor {
     return false;
   }
 
-  /// Go forward in jump list (Ctrl-i).
+  /// Go forward in jump list (gi).
   bool jumpForward() {
     final loc = jumpList.forward();
     if (loc != null) {
