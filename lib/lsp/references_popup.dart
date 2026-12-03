@@ -83,10 +83,8 @@ PopupItem<LspLocation> _locationItem(Editor editor, LspLocation loc) {
 }
 
 /// Trimmed line content, cut to 50 columns.
-String _linePreview(FileBuffer buffer, int line) {
-  final text = buffer.lineTextAt(line).trim();
-  return text.renderLength() > 50 ? '${text.visibleLine(0, 47)}...' : text;
-}
+String _linePreview(FileBuffer buffer, int line) =>
+    buffer.lineTextAt(line).trim().cutWidth(50);
 
 /// Last two path components, for display.
 String _shortenPath(String path) {

@@ -1,6 +1,7 @@
 import '../editor.dart';
 import '../message.dart';
 import '../popup/popup.dart';
+import '../string_ext.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 
@@ -108,14 +109,8 @@ class DiagnosticsPopup {
     return diagnostics.map((diag) {
       final prefix = diag.severity.label[0];
 
-      // Truncate message if too long
-      var message = diag.message;
-      if (message.length > 60) {
-        message = '${message.substring(0, 57)}...';
-      }
-
-      // Remove newlines from message
-      message = message.replaceAll('\n', ' ');
+      // One line, cut to 60 columns
+      final message = diag.message.replaceAll('\n', ' ').cutWidth(60);
 
       final label = '[$prefix] L${diag.startLine + 1}: $message';
 

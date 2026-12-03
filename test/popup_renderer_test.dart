@@ -31,28 +31,37 @@ void main() {
     });
 
     test('cuts long text with an ellipsis', () {
-      expect('abcdef'.fitWidth(4), 'abc…');
+      expect('abcdef'.fitWidth(4), 'ab..');
     });
 
     test('counts wide characters as two columns', () {
       expect('日本'.fitWidth(5), '日本 ');
-      expect('日本語'.fitWidth(5), '日本…');
+      expect('日本語x'.fitWidth(6), '日本..');
     });
 
     test('pads when a wide character does not fit before the ellipsis', () {
-      final fitted = '日本語'.fitWidth(4);
-      expect(fitted, '日… ');
-      expect(fitted.renderLength(), 4);
+      final fitted = '日本語'.fitWidth(5);
+      expect(fitted, '日.. ');
+      expect(fitted.renderLength(), 5);
     });
 
     test('keeps emoji whole', () {
-      final fitted = 'a😀b'.fitWidth(3);
-      expect(fitted, 'a… ');
+      final fitted = 'a😀bc'.fitWidth(4);
+      expect(fitted, 'a.. ');
       expect('a😀b'.fitWidth(4), 'a😀b');
     });
 
-    test('zero width', () {
+    test('widths too narrow for the ellipsis just cut', () {
       expect('abc'.fitWidth(0), '');
+      expect('abc'.fitWidth(1), 'a');
+      expect('abc'.fitWidth(2), 'ab');
+      expect('日本'.fitWidth(1), ' ');
+    });
+
+    test('cutWidth cuts without padding', () {
+      expect('abc'.cutWidth(5), 'abc');
+      expect('abcdef'.cutWidth(5), 'abc..');
+      expect('日本語'.cutWidth(5), '日..');
     });
   });
 
@@ -63,7 +72,7 @@ void main() {
       final out = draw(r, popup(['日本語' * 20]));
       // The selected row's text runs up to the escape that resets its colors.
       final row = RegExp('(日[^\x1b]*)').firstMatch(out)!.group(1)!;
-      expect(row, contains('…'));
+      expect(row, contains('..'));
       final contentWidth = r.popupRight - r.popupLeft - 2;
       expect(row.renderLength(), contentWidth);
     });

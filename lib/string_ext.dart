@@ -114,16 +114,26 @@ extension StringExt on String {
     return characters.fold(0, (prev, curr) => prev + curr.charWidth(tabWidth));
   }
 
+  /// Marks text that was cut short: plain ASCII, so it is the same width in
+  /// every terminal (unlike '…', which some show as two columns).
+  static const ellipsis = '..';
+
   /// This string cut or padded with spaces to exactly [width] columns, by
-  /// rendered width. Cut text ends with '…'. Keeps whole grapheme clusters,
-  /// and the kept text is a prefix, so offsets into it stay valid.
+  /// rendered width. Cut text ends with [ellipsis]. Keeps whole grapheme
+  /// clusters, and the kept text is a prefix, so offsets into it stay valid.
   String fitWidth(int width) {
     if (width <= 0) return '';
     final w = renderLength();
     if (w <= width) return this + ' ' * (width - w);
-    final cut = visibleLine(0, width - 1);
-    return '$cut…${' ' * (width - 1 - cut.renderLength())}';
+    if (width <= ellipsis.length) return visibleLine(0, width).fitWidth(width);
+    final cut = visibleLine(0, width - ellipsis.length);
+    return '$cut$ellipsis'.fitWidth(width);
   }
+
+  /// This string cut to at most [width] columns, ending with [ellipsis] if
+  /// it was cut. Not padded.
+  String cutWidth(int width) =>
+      renderLength() <= width ? this : fitWidth(width).trimRight();
 
   /// Get the visible portion of this string for the given viewport.
   /// [scrollOffset] is the number of columns to skip (horizontal scroll).
