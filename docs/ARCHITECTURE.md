@@ -59,11 +59,11 @@ Separate files configure editor settings and LSP servers.
   mode they are bare cursors, and they become ranges in visual mode;
   overlapping selections are merged automatically.
 
-- **`Editor`** (`lib/editor.dart`, ~700 lines) — top-level coordinator. Owns
+- **`Editor`** (`lib/editor.dart`) — top-level coordinator. Owns
   `_buffers`, the active buffer index, `Config`, `Renderer`, `Highlighter`,
   `Lsp`, cursor positions, the popup state, the jump list, and yank buffer.
-  Routes input through `bindings.dart` and dispatches the resulting
-  `EditOperation` via `commitEdit`.
+  Routes input through `bindings.dart`, dispatches the resulting
+  `EditOperation` via `commitEdit`, and records changes for `.`.
 
 - **`EditOperation`** (`lib/edit_operation.dart`) — the unit of work produced
   by parsing input: `motion`, optional `op` (operator) and `count`. A
@@ -77,30 +77,77 @@ Separate files configure editor settings and LSP servers.
 
 ## Input → edit pipeline
 
-1. Terminal input arrives in `Editor` and is dispatched through `bindings.dart`
-   (`keyBindings`: a `ModeBindings` from `mode_bindings.dart` per mode).
-2. Bindings invoke action handlers in `lib/action/*` (static method classes
-   like `NormalActions`, `OperatorActions`). Actions either mutate state
-   directly or produce/extend an `EditOperation` via `EditBuilder`.
-3. When an `EditOperation` is complete, `Editor.commitEdit` runs the
-   appropriate path:
+From key press to screen, all in `Editor` (`lib/editor.dart`) unless noted:
+
+1. **Read.** `terminal.input` → `onInput` → `input(str)`. Untimed messages
+   from the previous input are cleared.
+2. **Paste.** `BracketedPasteHandler` splits pasted text from typed input.
+   Pasted text is inserted in one go (or goes to the popup filter); it does
+   not go through bindings.
+3. **Parse.** `_processInputEvents` runs termio's `InputParser`, which yields
+   key and mouse events. Mouse events go to `MouseHandler`. A lone Esc
+   followed by a key in the same read is taken as one Alt key (`\x1bb`) if
+   the mode binds it, else as Esc then the key.
+4. **Match.** Each key is appended to `InputState.cmdKey` and matched against
+   `keyBindings[mode]` (`ModeBindings.match` in `mode_bindings.dart`):
+   - **match** — execute the command and clear `cmdKey`. An exact match
+     wins over a longer binding with the same prefix, so no key may be a
+     prefix of another in the same mode (checked by a test).
+   - **partial** — wait for more keys (`g`, `z`, `]`, `i(`...).
+   - **none** — clear `cmdKey` and any pending count or operator.
+   - Text-entry modes (insert, replace, command line, popup) have a
+     `fallback` command that takes any unbound key as text.
+5. **Execute.** A binding is a `Command` (`lib/command.dart`):
+   - `ActionCommand` → `ActionType` enum → `ActionTypeExt.fn` → a const
+     `Action` class in `lib/action/*`. `ModeCommand` switches mode. Both
+     reset `FileBuffer.edit` afterwards, so a count applies to one command.
+   - `CountCommand`, `OperatorCommand` build up `FileBuffer.edit` (an
+     `EditBuilder`); `MotionCommand` completes it and calls `commitEdit`.
+   - `TextObjectCommand` applies the pending operator to the object's range,
+     or in visual modes selects the object.
+   - `AliasCommand` feeds other keys (`x` → `dl`), keeping the count.
+   - `InputCommand` is the fallback: it gets the typed key.
+   - `LineEditCommand` runs a `:` command with the command name and the rest
+     of the line as arguments.
+6. **Commit.** `commitEdit(EditOperation)` runs the motion with
+   `Motion.run` (`count` times) and takes one of these paths:
    - **Operator + motion:** apply operator to the range each motion produces,
      across all selections.
    - **Visual / visual-line, no operator:** apply motion to each selection's
      cursor, preserving anchors.
    - **Multi-cursor normal/operator-pending, no operator:** apply motion to
      each cursor, collapsing selections.
-   - **Single cursor, no operator:** advance the cursor `count` times.
-4. After dispatch, `commitEdit` saves find-like motions (f/t, search, `*`,
-   `#`) as `FileBuffer.lastFind` for `;` `,` `n` `N` (after `*`/`#`, a
-   search for the word), clears `desiredColumn`
-   for non-vertical motions, and resets the edit builder.
-5. Any text change is published to listeners via `FileBuffer.addListener`,
-   which `Editor` forwards to `Lsp.onTextChange`.
+   - **Single cursor, no operator:** move the cursor.
 
-Motions that need the next key as their argument (f/F/t/T) set
-`InputState.pendingChar`; `Editor` hands it the next key instead of matching
-bindings, and the motion runs with that key as its `findStr`.
+   It then saves find-like motions (f/t, search, `*`, `#`) as
+   `FileBuffer.lastFind` for `;` `,` `n` `N` (after `*`/`#`, a search for the
+   word), clears `desiredColumn` for non-vertical motions, and resets the
+   edit builder.
+7. **Notify.** Any text change is published to listeners via
+   `FileBuffer.addListener`, which `Editor` forwards to `Lsp.onTextChange`.
+8. **Draw.** `input()` draws once at the end, however many keys it handled.
+   Changes from outside input (LSP replies, message timers) call
+   `requestDraw()`, which coalesces into one draw per event-loop turn.
+
+**Pending state.** A partly typed command lives in the buffer's
+`InputState.cmdKey` (key prefix), `InputState.pendingChar` (a key waiting
+for its argument) and `FileBuffer.edit` (count, operator). The keys typed so
+far are kept in `InputState.pendingKeys` and shown in the status bar, like
+vim's `showcmd`.
+
+**Key arguments.** Motions that need the next key as their argument
+(f/F/t/T) set `InputState.pendingChar`; `Editor` hands it the next key
+instead of matching bindings, and the motion runs with that key as its
+`findStr`. A control key cancels. `r` does the same with a mode
+(`replaceSingle`) whose fallback takes the key.
+
+**Nested keys.** Keys fed while a command runs (an alias, the `.` replay)
+are dispatched directly: they are not recorded for `.` and do not trigger a
+draw of their own.
+
+**Till motions.** `Motion.run` starts each step of t/T after the first one
+character on, past the target the previous step stopped at, and so does a
+repeat with `;` or `,` without a count, as in vim.
 
 ## Repeat (`.`)
 
@@ -139,7 +186,7 @@ paste and mouse clicks are not recorded.
 
 Rendering is split across focused modules so each concern is isolated:
 
-- `lib/renderer.dart` (~850 lines) — top-level frame composition; owns the
+- `lib/renderer.dart` — top-level frame composition; owns the
   layout pipeline, line wrapping (`_layoutLineWrapped` / `_renderLineWrapped`,
   parameterized by an optional `breakat` for word wrap), and scroll/viewport
   math.
@@ -217,12 +264,19 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
 
 ## Extension points
 
+- **New action** — implement `Action` (`lib/action/action_base.dart`), add an
+  `ActionType` value and its case in `ActionTypeExt.fn`, and bind
+  `ActionCommand(.yourAction)` in `bindings.dart`. The help popup shows the
+  enum name.
 - **New motion** — implement `MotionAction` (`lib/motion/motion_base.dart`),
-  wrap as a `Motion`, register in `bindings.dart`.
+  add a `MotionType` value and its case in `MotionTypeExt.fn` (and
+  `reversed` if it has an opposite), and bind a `Motion` in `bindings.dart`.
 - **New operator** — implement `OperatorAction`
-  (`lib/operator/operator_base.dart`), register in `bindings.dart`.
+  (`lib/operator/operator_base.dart`), add an `OperatorType` value and its
+  case in `OperatorTypeExt.fn`, and bind it in `bindings.dart`.
 - **New text object** — implement `TextObjectAction`
-  (`lib/text_object/text_object_base.dart`), register in `bindings.dart`.
+  (`lib/text_object/text_object_base.dart`), add a `TextObjectType` value and
+  its case in `TextObjectTypeExt.fn`, and bind it in `bindings.dart`.
 - **New ex-command** — add to `lib/line_edit/` and the command map in
   `bindings.dart`.
 - **New language tokenizer** — add under `lib/highlighting/languages/`
