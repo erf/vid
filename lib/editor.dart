@@ -7,11 +7,11 @@ import 'package:termio/termio.dart';
 import 'action/popup_actions.dart';
 import 'bindings.dart';
 import 'bracketed_paste.dart';
+import 'change_recorder.dart';
 import 'buffer_manager.dart';
 import 'cli_args.dart';
 import 'command.dart';
 import 'config.dart';
-import 'edit_operation.dart';
 import 'error_or.dart';
 import 'cursor_positions.dart';
 import 'file_buffer/file_buffer.dart';
@@ -24,16 +24,10 @@ import 'lsp/lsp.dart';
 import 'lsp/lsp_protocol.dart';
 import 'message.dart';
 import 'modes.dart';
-import 'motion/motion.dart';
-import 'motion/motion_type.dart';
 import 'mouse_handler.dart';
-import 'operator/operator_actions.dart';
-import 'operator/operator_base.dart';
 import 'popup/file_browser.dart';
 import 'popup/popup.dart';
-import 'range.dart';
 import 'renderer.dart';
-import 'selection.dart';
 import 'string_ext.dart';
 import 'yank_buffer.dart';
 
@@ -69,9 +63,6 @@ class Editor {
 
   /// Bracketed paste state machine (buffers paste content across chunks).
   final _pasteHandler = BracketedPasteHandler();
-
-  /// Routes mouse events (clicks and scroll).
-  final _mouseHandler = MouseHandler();
 
   /// Jump list for go / gi navigation.
   final jumpList = JumpList();
@@ -212,18 +203,12 @@ class Editor {
     _bufferManager.prev();
   }
 
-  /// Close buffer at given index, returns true if closed
-  bool closeBuffer(int index, {bool force = false}) {
-    if (index < 0 || index >= _bufferManager.count) return false;
-    if (!force && _bufferManager.buffers[index].modified) {
+  /// Close buffer at given index. A modified buffer closes only with [force].
+  void closeBuffer(int index, {bool force = false}) {
+    if (!_bufferManager.close(index, force: force)) {
       showMessage(.error('Buffer has unsaved changes (use :bd! to force)'));
-      return false;
     }
-    return _bufferManager.close(index, force: force);
   }
-
-  /// Check if any buffer has unsaved changes
-  bool get hasUnsavedChanges => _bufferManager.hasUnsavedChanges;
 
   /// Get count of buffers with unsaved changes
   int get unsavedBufferCount => _bufferManager.unsavedCount;
@@ -287,13 +272,6 @@ class Editor {
     showMessage(.info('Syntax highlighting $status'));
   }
 
-  void cycleTheme() {
-    final nextTheme = ThemeType
-        .values[(config.syntaxTheme.index + 1) % ThemeType.values.length];
-    setTheme(nextTheme);
-    showMessage(.info('Theme: ${nextTheme.theme.name}'));
-  }
-
   void setTheme(ThemeType theme) {
     config = config.copyWith(syntaxTheme: theme);
     _highlighter.themeType = theme;
@@ -343,7 +321,7 @@ class Editor {
       // Build gutter signs from diagnostics and code actions
       if (config.showDiagnosticSigns &&
           (diagnostics.isNotEmpty || linesWithCodeActions.isNotEmpty)) {
-        gutterSigns = _buildGutterSigns(diagnostics, linesWithCodeActions);
+        gutterSigns = GutterSigns.fromLsp(diagnostics, linesWithCodeActions);
       }
 
       // Get cached semantic tokens if available
@@ -363,38 +341,6 @@ class Editor {
       semanticTokens: semanticTokens,
       gutterSigns: gutterSigns,
     );
-  }
-
-  /// Build gutter signs from LSP diagnostics and code action availability.
-  GutterSigns _buildGutterSigns(
-    List<LspDiagnostic> diagnostics,
-    Set<int> linesWithCodeActions,
-  ) {
-    final signs = GutterSigns();
-
-    // Add diagnostic signs, marking those with code actions
-    for (final diag in diagnostics) {
-      final signType = switch (diag.severity) {
-        DiagnosticSeverity.error => GutterSignType.error,
-        DiagnosticSeverity.warning => GutterSignType.warning,
-        _ => GutterSignType.hint,
-      };
-      final hasAction = linesWithCodeActions.contains(diag.startLine);
-      signs.add(
-        diag.startLine,
-        GutterSign(type: signType, hasCodeAction: hasAction),
-      );
-    }
-
-    // Add code action signs for lines without diagnostics
-    for (final line in linesWithCodeActions) {
-      // Only add if no diagnostic already covers this line
-      if (!diagnostics.any((d) => d.startLine == line)) {
-        signs.add(line, GutterSign(type: GutterSignType.codeAction));
-      }
-    }
-
-    return signs;
   }
 
   /// Show a popup menu.
@@ -507,7 +453,7 @@ class Editor {
           }
           _handleInput(key.raw);
         case MouseInputEvent mouse:
-          _handleMouseEvent(mouse.event);
+          handleMouse(this, mouse.event);
       }
     }
   }
@@ -516,25 +462,8 @@ class Editor {
   bool _bindsKey(String key) =>
       keyBindings[file.mode]!.bindings.containsKey(key);
 
-  /// Handle mouse events (clicks and scroll)
-  void _handleMouseEvent(MouseEvent mouse) {
-    _mouseHandler.handle(this, mouse);
-  }
-
-  /// Keys of the last change, replayed by `.`.
-  List<String>? _lastChange;
-
-  /// Keys of the change being typed, from the first key typed in idle normal
-  /// mode until normal mode is idle again. Null when not recording.
-  List<String>? _changeKeys;
-
-  /// Buffer and text when [_changeKeys] started, to tell if it changed text.
-  FileBuffer? _changeFile;
-  String? _changeText;
-
-  /// False if the keys went through undo, redo, `.` or a mode that is not
-  /// replayed (command line, search, popup).
-  var _changeRepeatable = true;
+  /// Records changes for `.`.
+  final _changes = ChangeRecorder();
 
   /// Whether a command is running. Keys it feeds (alias, `.`) are part of
   /// the key that started it and are not recorded.
@@ -551,71 +480,30 @@ class Editor {
   /// Normal mode with nothing pending: a change starts or ends here.
   bool get _isIdle => file.mode == .normal && !_hasPending;
 
-  bool get _inUnrepeatableMode => switch (file.mode) {
-    .command || .search || .searchBackward || .popup => true,
-    _ => false,
-  };
-
-  /// Handle one key, keeping the keys of a partly typed command for the
-  /// status bar.
+  /// Handle one key: dispatch it, record it as part of the current change,
+  /// and keep the keys of a partly typed command for the status bar.
   void _handleInput(String key) {
     if (_dispatching) return _dispatchKey(key);
     final pending = file.input.pendingKeys + key;
-    _recordChange(key);
-    file.input.pendingKeys = _hasPending ? pending : '';
-  }
-
-  /// Dispatch [key] and record it as part of the current change.
-  void _recordChange(String key) {
-    if (_isIdle) {
-      _changeKeys = [];
-      _changeFile = file;
-      _changeText = file.text;
-      _changeRepeatable = true;
-    }
-    final keys = _changeKeys;
-    if (keys == null) return _dispatchKey(key);
-
-    if (_inUnrepeatableMode) _changeRepeatable = false;
-    keys.add(key);
+    if (_isIdle) _changes.start(file);
+    final mode = file.mode;
     _dispatchKey(key);
-    if (_inUnrepeatableMode) _changeRepeatable = false;
-
-    if (_isIdle) {
-      if (_changeRepeatable &&
-          identical(file, _changeFile) &&
-          !identical(file.text, _changeText)) {
-        _lastChange = keys;
-      }
-      _changeKeys = null;
-      _changeFile = null;
-      _changeText = null;
-    }
+    _changes.add(key, before: mode, after: file.mode);
+    if (_isIdle) _changes.finish(file);
+    file.input.pendingKeys = _hasPending ? pending : '';
   }
 
   /// Replay the last change (`.`). A [count] replaces the change's count.
   void repeatLastChange({int? count}) {
-    final keys = _lastChange;
-    if (keys == null) return;
-
-    // A leading count belongs to the change; a new count replaces it.
-    var start = 0;
-    while (start < keys.length &&
-        _isCountDigit(keys[start], first: start == 0)) {
-      start++;
-    }
-    final recordedCount = int.tryParse(keys.take(start).join());
-
+    final last = _changes.last;
+    if (last == null) return;
     file.edit.reset();
     file.input.resetCmdKey();
-    file.edit.count = count ?? recordedCount;
-    for (final key in keys.skip(start)) {
+    file.edit.count = count ?? last.count;
+    for (final key in last.keys) {
       _handleInput(key);
     }
   }
-
-  static bool _isCountDigit(String key, {required bool first}) =>
-      key.length == 1 && (first ? '123456789' : '0123456789').contains(key);
 
   /// Match a key against the mode's bindings and execute the command.
   void _dispatchKey(String char) {
@@ -658,128 +546,11 @@ class Editor {
         break;
       case (.match, Command command):
         if (command case ActionCommand(type: .undo || .redo || .repeat)) {
-          _changeRepeatable = false;
+          _changes.discard();
         }
         command.execute(this, file, char);
         state.resetCmdKey();
     }
-  }
-
-  /// Execute an edit operation (motion with optional operator).
-  ///
-  /// Runs the motion [edit.count] times to calculate the affected range,
-  /// then either moves the cursor (no operator) or applies the operator
-  /// to the range.
-  void commitEdit(EditOperation edit) {
-    final mode = file.mode;
-    final motion = edit.motion;
-    final op = edit.op;
-    final linewise = motion.linewise;
-
-    if (op != null) {
-      // Apply operator with motion to all cursors (works for single and multi-cursor)
-      _applyOperator(motion, edit.count, op, linewise);
-    } else if (mode == .visual || mode == .visualLine) {
-      // Visual/visualLine with no operator: apply motion to all selection cursors,
-      // preserving anchors.
-      _applyMotionToSelections(motion, edit.count);
-    } else if ((mode == .normal ||
-            mode == .operatorPending ||
-            mode == .insert) &&
-        file.hasMultipleCursors) {
-      // Multi-cursor normal/operator-pending/insert with no operator: apply
-      // motion to all cursors, collapsing selections.
-      _applyMotionToSelections(motion, edit.count, collapsed: true);
-    } else {
-      // Single cursor, no operator - just move cursor.
-      file.cursor = motion.run(this, file, file.cursor, edit.count);
-    }
-
-    _saveForRepeat(motion);
-    _clearDesiredColumnIfNeeded(motion.type);
-    file.edit.reset();
-  }
-
-  /// Clear desiredColumn if motion is not vertical (j/k).
-  /// Vertical motions set their own desiredColumn; others should reset it.
-  void _clearDesiredColumnIfNeeded(MotionType type) {
-    if (type != .lineUp && type != .lineDown) {
-      file.desiredColumn = null;
-    }
-  }
-
-  /// Apply motion to all selections.
-  ///
-  /// If [collapsed] is false, preserves anchor for visual selections.
-  /// If [collapsed] is true, collapses selections to cursor-only (multi-cursor mode).
-  void _applyMotionToSelections(
-    Motion motion,
-    int count, {
-    bool collapsed = false,
-  }) {
-    final newSelections = <Selection>[];
-    final isVisualLineMode = file.mode == .visualLine;
-
-    for (final sel in file.selections) {
-      final newCursor = motion.run(this, file, sel.cursor, count);
-
-      if (collapsed) {
-        newSelections.add(Selection.collapsed(newCursor));
-      } else if (isVisualLineMode) {
-        // In visual line mode, expand anchor and cursor to line boundaries.
-        // Use the synthesized selection (sel.anchor, newCursor) so direction
-        // is computed from the post-motion cursor.
-        newSelections.add(
-          file.expandSelectionToLines(Selection(sel.anchor, newCursor)),
-        );
-      } else {
-        newSelections.add(sel.withCursor(newCursor));
-      }
-    }
-    file.selections = mergeSelections(newSelections);
-    file.clampCursor();
-  }
-
-  /// Apply operator with motion to all cursors.
-  void _applyOperator(
-    Motion motion,
-    int count,
-    OperatorAction op,
-    bool linewise,
-  ) {
-    // Calculate ranges for each cursor position
-    final ranges = <Selection>[];
-    for (final sel in file.selections) {
-      final start = sel.cursor;
-      final end = motion.run(this, file, start, count);
-      var range = Range(start, end).norm;
-      // Inclusive motions include the character at the far end of the range,
-      // whichever direction the motion moved.
-      if (motion.inclusive && range.end < file.text.length) {
-        if (linewise || file.text[range.end] != '\n') {
-          range = Range(range.start, file.nextGrapheme(range.end));
-        }
-      }
-      if (linewise) {
-        range = file.lineRangeOf(range.start, range.end);
-      }
-      ranges.add(Selection(range.start, range.end));
-    }
-
-    // Sort ranges, resolve main cursor index, and dispatch to the operator.
-    applyOperatorToRanges(this, file, op, ranges, linewise: linewise);
-  }
-
-  /// Save a find-like motion (f/t, search, * and #) for repeat with ; , n N.
-  void _saveForRepeat(Motion motion) {
-    final findStr = motion.findStr;
-    if (findStr == null) return;
-    file.lastFind = switch (motion.type) {
-      // n and N after * and # search for the word
-      .sameWordNext => Motion(.searchNext, findStr: findStr),
-      .sameWordPrev => Motion(.searchPrev, findStr: findStr),
-      _ => motion,
-    };
   }
 
   void setWrapMode(WrapMode wrapMode) {

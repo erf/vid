@@ -63,15 +63,15 @@ Separate files configure editor settings and LSP servers.
   `BufferManager` (`lib/buffer_manager.dart`: open buffers and the active
   index), `Config`, `Renderer`, `Highlighter`,
   `Lsp`, cursor positions, the popup state, the jump list, and yank buffer.
-  Routes input through `bindings.dart`, dispatches the resulting
-  `EditOperation` via `commitEdit`, and records changes for `.`.
+  Routes input through `bindings.dart` and records changes for `.` with a
+  `ChangeRecorder` (`lib/change_recorder.dart`).
 
 - **`EditOperation`** (`lib/edit_operation.dart`) — the unit of work produced
-  by parsing input: `motion`, optional `op` (operator) and `count`. A
-  `Motion` carries its own argument in `findStr`: the f/t character, the
-  search pattern or the `*`/`#` word. `Editor.commitEdit` consumes one and
-  routes to operator application, multi-selection motion, or single-cursor
-  motion.
+  by parsing input: `motion`, optional `op` (operator) and `count`, built up
+  key by key in an `EditBuilder`. A `Motion` carries its own argument in
+  `findStr`: the f/t character, the search pattern or the `*`/`#` word.
+  `commitEdit` (same file) consumes one and routes to operator application,
+  multi-selection motion, or single-cursor motion.
 
 - **`Config`** (`lib/config.dart`) — immutable settings, mutated only via
   `copyWith`. Loaded from YAML by `ConfigLoader` (`lib/config_loader.dart`).
@@ -86,9 +86,10 @@ From key press to screen, all in `Editor` (`lib/editor.dart`) unless noted:
    Pasted text is inserted in one go (or goes to the popup filter); it does
    not go through bindings.
 3. **Parse.** `_processInputEvents` runs termio's `InputParser`, which yields
-   key and mouse events. Mouse events go to `MouseHandler`. A lone Esc
-   followed by a key in the same read is taken as one Alt key (`\x1bb`) if
-   the mode binds it, else as Esc then the key.
+   key and mouse events. Mouse events go to `handleMouse`
+   (`lib/mouse_handler.dart`). A lone Esc followed by a key in the same read
+   is taken as one Alt key (`\x1bb`) if the mode binds it, else as Esc then
+   the key.
 4. **Match.** Each key is appended to `InputState.cmdKey` and matched against
    `keyBindings[mode]` (`ModeBindings.match` in `mode_bindings.dart`):
    - **match** — execute the command and clear `cmdKey`. An exact match
@@ -113,7 +114,7 @@ From key press to screen, all in `Editor` (`lib/editor.dart`) unless noted:
    - `InputCommand` is the fallback: it gets the typed key.
    - `LineEditCommand` runs a `:` command with the command name and the rest
      of the line as arguments.
-6. **Commit.** `commitEdit(EditOperation)` runs the motion with
+6. **Commit.** `commitEdit` (`lib/edit_operation.dart`) runs the motion with
    `Motion.run` (`count` times) and takes one of these paths:
    - **Operator + motion:** apply operator to the range each motion produces,
      across all selections.
@@ -155,13 +156,14 @@ repeat with `;` or `,` without a count, as in vim.
 
 ## Repeat (`.`)
 
-`Editor` records the keys of each change: from the first key typed in idle
-normal mode (no pending count, operator or key) until normal mode is idle
-again. If the text of the same buffer changed, the keys become the last
-change, unless they went through undo, redo, `.`, the command line, search or
-a popup. `.` replays them; a count on `.` replaces a leading count. Keys fed by
-a running command (aliases, the replay itself) are not recorded. Bracketed
-paste and mouse clicks are not recorded.
+`ChangeRecorder` (`lib/change_recorder.dart`) records the keys of each
+change, fed by `Editor`: from the first key typed in idle normal mode (no
+pending count, operator or key) until normal mode is idle again. If the text
+of the same buffer changed, the keys become the last change, unless they went
+through undo, redo, `.`, the command line, search or a popup. `.` replays
+them; a count on `.` replaces a leading count. Keys fed by a running command
+(aliases, the replay itself) are not recorded. Bracketed paste and mouse
+clicks are not recorded.
 
 ## Undo history
 
@@ -195,6 +197,8 @@ Rendering is split across focused modules so each concern is isolated:
   `breakat` for word wrap), and scroll/viewport math.
 - `lib/gutter.dart` — `GutterRenderer`, `GutterSign(s)`. Owns gutter width,
   gutter-cell rendering, and end-of-line newline-symbol rendering.
+  `GutterSigns.fromLsp` builds the signs from LSP diagnostics and code
+  actions.
 - `lib/status_bar.dart` — status line and command-line input row.
 - `lib/message_renderer.dart` — transient message overlay.
 - `lib/popup/popup_renderer.dart` — popup window rendering and a

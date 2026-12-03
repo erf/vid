@@ -3,6 +3,7 @@ import 'package:termio/termio.dart';
 import 'highlighting/highlighter.dart';
 import 'highlighting/theme.dart';
 import 'highlighting/token.dart';
+import 'lsp/lsp_protocol.dart';
 
 /// Types of signs that can appear in the gutter.
 /// Ordered by display priority (higher priority signs shown when multiple exist).
@@ -67,6 +68,27 @@ class GutterSign {
 /// Maps line number (0-based) to the sign to display.
 class GutterSigns {
   final Map<int, GutterSign> _signs = {};
+
+  /// Signs for LSP [diagnostics], and for [codeActionLines]: lines with a
+  /// diagnostic show it, marked when it has a code action.
+  GutterSigns.fromLsp(
+    List<LspDiagnostic> diagnostics,
+    Set<int> codeActionLines,
+  ) {
+    for (final diag in diagnostics) {
+      final type = switch (diag.severity) {
+        .error => GutterSignType.error,
+        .warning => GutterSignType.warning,
+        _ => GutterSignType.hint,
+      };
+      final hasAction = codeActionLines.contains(diag.startLine);
+      add(diag.startLine, GutterSign(type: type, hasCodeAction: hasAction));
+    }
+    // Lowest priority, so it does not replace a diagnostic on the same line.
+    for (final line in codeActionLines) {
+      add(line, const GutterSign(type: .codeAction));
+    }
+  }
 
   /// Add a sign for a line. If a sign already exists, keeps the higher priority one.
   void add(int lineNum, GutterSign sign) {

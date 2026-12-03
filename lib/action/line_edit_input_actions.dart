@@ -3,6 +3,7 @@ import 'dart:math';
 import '../bindings.dart';
 import '../command.dart';
 import '../editor.dart';
+import '../edit_operation.dart';
 import '../file_buffer/file_buffer.dart';
 import '../input_state.dart';
 import '../motion/motion.dart';
@@ -248,6 +249,6 @@ class LineEditExecuteSearch extends Action {
     };
     e.searchHistory.add(f.input.lineEdit);
     f.input.lineEdit = '';
-    e.commitEdit(f.edit.build());
+    commitEdit(e, f, f.edit.build());
   }
 }

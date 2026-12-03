@@ -1,4 +1,4 @@
-import 'edit_builder.dart';
+import 'edit_operation.dart';
 
 import 'operator/operator_actions.dart';
 import 'editor.dart';
@@ -85,7 +85,7 @@ class CountCommand extends Command {
     final EditBuilder edit = f.edit;
     if (edit.count == null && count == 0) {
       edit.motion = Motion(.lineStart, linewise: true);
-      e.commitEdit(edit.build());
+      commitEdit(e, f, edit.build());
     } else {
       edit.count = (edit.count ?? 0) * 10 + count;
     }
@@ -104,7 +104,7 @@ class MotionCommand extends Command {
       // Wait for the target key (f/F/t/T), then run the motion.
       f.input.pendingChar = (key) {
         f.edit.motion = motion.withFindStr(key);
-        e.commitEdit(f.edit.build());
+        commitEdit(e, f, f.edit.build());
       };
       return;
     }
@@ -119,7 +119,7 @@ class MotionCommand extends Command {
       },
       _ => motion,
     };
-    e.commitEdit(f.edit.build());
+    commitEdit(e, f, f.edit.build());
   }
 }
 
@@ -150,7 +150,7 @@ class OperatorPendingSameCommand extends OperatorCommand {
   void execute(Editor e, FileBuffer f, String s) {
     if (f.edit.op == type.fn) {
       f.edit.motion = Motion(.linewise, linewise: true);
-      e.commitEdit(f.edit.build());
+      commitEdit(e, f, f.edit.build());
     } else {
       f.setMode(e, .normal);
       f.edit.reset();

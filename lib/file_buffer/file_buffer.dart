@@ -1,7 +1,7 @@
 // Barrel file - exports all file_buffer extensions
 import 'package:termio/termio.dart';
 
-import '../edit_builder.dart';
+import '../edit_operation.dart';
 import '../input_state.dart';
 import '../selection.dart';
 

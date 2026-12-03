@@ -55,7 +55,7 @@ class RepeatFind extends Action {
     final count = f.edit.count ?? 1;
     switch (dir) {
       case .forward:
-        e.commitEdit(EditOperation(motion: prev.asRepeat(), count: count));
+        commitEdit(e, f, EditOperation(motion: prev.asRepeat(), count: count));
       case .reverse:
         // Not through commitEdit, which would make the reversed motion the
         // last find
