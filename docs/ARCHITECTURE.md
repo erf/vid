@@ -59,10 +59,9 @@ Separate files configure editor settings and LSP servers.
   mode they are bare cursors, and they become ranges in visual mode;
   overlapping selections are merged automatically.
 
-- **`Editor`** (`lib/editor.dart`) — top-level coordinator. Owns the
-  `BufferManager` (`lib/buffer_manager.dart`: open buffers and the active
-  index), `Config`, `Renderer`, `Highlighter`,
-  `Lsp`, cursor positions, the popup state, the jump list, and yank buffer.
+- **`Editor`** (`lib/editor.dart`) — top-level coordinator. Owns the open
+  buffers and the current one, `Config`, `Renderer`, `Highlighter`, `Lsp`,
+  cursor positions, the popup state, the jump list, and yank buffer.
   Routes input through `bindings.dart` and records changes for `.` with a
   `ChangeRecorder` (`lib/change_recorder.dart`).
 
@@ -263,8 +262,8 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
    `const`; `keyBindings` combines them as `final`, because later entries
    override earlier ones (visual over normal). Don't mutate at runtime.
 6. **The buffer list is never empty during normal operation** — the
-   constructor seeds one buffer; the only drain path (`BufferManager.close`)
-   calls `onEmpty`, which quits before returning. Accessing `editor.file` on
+   constructor seeds one buffer; the only drain path (`Editor.closeBuffer`)
+   quits when it closes the last one. Accessing `editor.file` on
    an empty list intentionally throws.
 7. **Selections list is non-empty** — the first entry is always the primary
    selection; collapsed entries are bare cursors.

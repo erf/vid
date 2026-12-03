@@ -8,7 +8,6 @@ import 'action/popup_actions.dart';
 import 'bindings.dart';
 import 'bracketed_paste.dart';
 import 'change_recorder.dart';
-import 'buffer_manager.dart';
 import 'cli_args.dart';
 import 'command.dart';
 import 'config.dart';
@@ -37,7 +36,6 @@ class Editor {
   final bool redraw;
   final String workingDirectory = Directory.current.path;
 
-  late final BufferManager _bufferManager;
   YankBuffer? yankBuffer; // Shared across all buffers
   Message? message;
   Timer? _messageTimer;
@@ -71,16 +69,17 @@ class Editor {
   final commandHistory = LineEditHistory();
   final searchHistory = LineEditHistory();
 
-  /// Buffer accessors — delegated to the BufferManager.
-  FileBuffer get file => _bufferManager.current;
+  /// Open buffers, never empty; [file] is the current one.
+  final buffers = <FileBuffer>[];
+  var _currentIndex = 0;
 
-  set file(FileBuffer buffer) {
-    _bufferManager.current = buffer;
-  }
+  FileBuffer get file => buffers[_currentIndex];
 
-  List<FileBuffer> get buffers => _bufferManager.buffers;
-  int get bufferCount => _bufferManager.count;
-  int get currentBufferIndex => _bufferManager.currentIndex;
+  /// Replace the current buffer (without forwarding its changes to LSP).
+  set file(FileBuffer buffer) => buffers[_currentIndex] = buffer;
+
+  int get bufferCount => buffers.length;
+  int get currentBufferIndex => _currentIndex;
 
   Editor({
     required this.terminal,
@@ -89,21 +88,7 @@ class Editor {
   }) {
     _highlighter = Highlighter(themeType: config.syntaxTheme);
     renderer = Renderer(terminal: terminal, highlighter: _highlighter);
-    _bufferManager = BufferManager(
-      workingDirectory: workingDirectory,
-      onAttach: _attachBuffer,
-      onActivated: _onBufferActivated,
-      onBufferSwitch: (oldBuffer, _) => _cursorPositions?.remember(oldBuffer),
-      onOpened: _onFileOpen,
-      onClosing: (buffer) {
-        _cursorPositions?.remember(buffer);
-        lsp?.onBufferClose(buffer);
-      },
-      onEmpty: quit,
-    );
-    _bufferManager.add(
-      FileBuffer(cwd: workingDirectory),
-    ); // Start with one empty buffer
+    buffers.add(_attach(FileBuffer(cwd: workingDirectory)));
   }
 
   /// Called when the active buffer changes: update title and redraw.
@@ -112,11 +97,11 @@ class Editor {
     requestDraw();
   }
 
-  void _attachBuffer(FileBuffer buffer) {
-    buffer.addListener((buf, start, end, newText, oldText) {
-      lsp?.onTextChange(buf, start, end, newText, oldText);
-    });
-  }
+  /// Forward [buffer]'s text changes to LSP.
+  FileBuffer _attach(FileBuffer buffer) =>
+      buffer..addListener((buf, start, end, newText, oldText) {
+        lsp?.onTextChange(buf, start, end, newText, oldText);
+      });
 
   void _onFileOpen(FileBuffer buffer) {
     _cursorPositions?.restore(buffer, terminal);
@@ -156,11 +141,11 @@ class Editor {
         cwd: workingDirectory,
       );
       if (result.hasError) return ErrorOr.error(result.error!);
-      final buffer = result.value!;
+      final buffer = _attach(result.value!);
       if (i == 0) {
-        _bufferManager.replace(0, buffer);
+        buffers[0] = buffer;
       } else {
-        _bufferManager.add(buffer);
+        buffers.add(buffer);
       }
     }
     return ErrorOr.value(null);
@@ -184,34 +169,80 @@ class Editor {
     }
   }
 
+  /// Open [path] in a buffer, or find the buffer it is already open in, and
+  /// switch to it unless [switchTo] is false.
   ErrorOr<FileBuffer> loadFile(String path, {bool switchTo = true}) {
-    return _bufferManager.load(path, switchTo: switchTo);
+    final absolutePath = FileBufferIo.toAbsolutePath(path);
+    final open = buffers.indexWhere((b) => b.absolutePath == absolutePath);
+    if (open != -1) {
+      if (switchTo) switchBuffer(open);
+      return ErrorOr.value(buffers[open]);
+    }
+
+    final result = FileBuffer.load(
+      path,
+      createIfNotExists: false,
+      cwd: workingDirectory,
+    );
+    if (result.hasError) return result;
+    final buffer = _attach(result.value!);
+
+    // Replace an untouched buffer instead of adding a new one (vim behavior)
+    if (file.isUntouched) {
+      buffers[_currentIndex] = buffer;
+    } else {
+      buffers.add(buffer);
+      if (switchTo) _currentIndex = buffers.length - 1;
+    }
+    if (switchTo) _onBufferActivated(buffer);
+    _onFileOpen(buffer);
+    return result;
   }
 
   /// Switch to buffer at given index
   void switchBuffer(int index) {
-    _bufferManager.switchToBuffer(index);
+    if (index < 0 || index >= buffers.length) return;
+    final oldBuffer = file;
+    _currentIndex = index;
+    _onBufferActivated(file);
+    _cursorPositions?.remember(oldBuffer);
   }
 
-  /// Switch to next buffer
+  /// Switch to next buffer, wrapping around
   void nextBuffer() {
-    _bufferManager.next();
+    if (buffers.length > 1) switchBuffer((_currentIndex + 1) % buffers.length);
   }
 
-  /// Switch to previous buffer
+  /// Switch to previous buffer, wrapping around
   void prevBuffer() {
-    _bufferManager.prev();
+    if (buffers.length > 1) switchBuffer((_currentIndex - 1) % buffers.length);
   }
 
   /// Close buffer at given index. A modified buffer closes only with [force].
+  /// Closing the last buffer quits.
   void closeBuffer(int index, {bool force = false}) {
-    if (!_bufferManager.close(index, force: force)) {
+    if (index < 0 || index >= buffers.length) return;
+    final buffer = buffers[index];
+    if (buffer.modified && !force) {
       showMessage(.error('Buffer has unsaved changes (use :bd! to force)'));
+      return;
     }
+
+    _cursorPositions?.remember(buffer);
+    lsp?.onBufferClose(buffer);
+    buffers.removeAt(index);
+    if (buffers.isEmpty) return quit();
+
+    if (_currentIndex >= buffers.length) {
+      _currentIndex = buffers.length - 1;
+    } else if (_currentIndex > index) {
+      _currentIndex--;
+    }
+    _onBufferActivated(file);
   }
 
-  /// Get count of buffers with unsaved changes
-  int get unsavedBufferCount => _bufferManager.unsavedCount;
+  /// Number of buffers with unsaved changes
+  int get unsavedBufferCount => buffers.where((b) => b.modified).length;
 
   void _initTerminal(String? path) {
     terminal.rawMode = true;
