@@ -277,8 +277,10 @@ class Editor {
     );
 
     terminal.input.listen(onInput);
-    terminal.resize.listen(onResize);
-    terminal.interrupt.listen(onSigint);
+    terminal.resize.listen(
+      (_) => showMessage(.info('${terminal.width}x${terminal.height}')),
+    );
+    terminal.interrupt.listen((_) => input(Keys.ctrlC));
   }
 
   void quit() {
@@ -313,14 +315,6 @@ class Editor {
   void setTheme(ThemeType theme) {
     config = config.copyWith(syntaxTheme: theme);
     _highlighter.themeType = theme;
-  }
-
-  void onResize(ProcessSignal signal) {
-    showMessage(.info('${terminal.width}x${terminal.height}'));
-  }
-
-  void onSigint(ProcessSignal event) {
-    input(Keys.ctrlC);
   }
 
   /// Whether a coalesced draw is pending (see [requestDraw]).
@@ -426,6 +420,7 @@ class Editor {
     _messageUntimed = false;
   }
 
+  /// Handle raw input bytes from the terminal.
   void onInput(List<int> codes) {
     input(utf8.decode(codes));
   }
