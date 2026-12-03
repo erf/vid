@@ -91,9 +91,12 @@ class Editor {
     buffers.add(_attach(FileBuffer(cwd: workingDirectory)));
   }
 
+  /// Terminal title for the current buffer.
+  String get _title => Ansi.setTitle('vid ${file.path ?? '[No Name]'}');
+
   /// Called when the active buffer changes: update title and redraw.
-  void _onBufferActivated(FileBuffer buffer) {
-    terminal.write(Ansi.setTitle('vid ${buffer.path ?? '[No Name]'}'));
+  void _onBufferActivated() {
+    terminal.write(_title);
     requestDraw();
   }
 
@@ -121,7 +124,7 @@ class Editor {
       final loadResult = _loadInitialFiles(fileArgs);
       if (loadResult.hasError) return ErrorOr.error(loadResult.error!);
     }
-    _initTerminal(fileArgs.firstOrNull?.path);
+    _initTerminal();
     _initServices();
     _applyLineArgs(fileArgs);
 
@@ -194,7 +197,7 @@ class Editor {
       buffers.add(buffer);
       if (switchTo) _currentIndex = buffers.length - 1;
     }
-    if (switchTo) _onBufferActivated(buffer);
+    if (switchTo) _onBufferActivated();
     _onFileOpen(buffer);
     return result;
   }
@@ -204,7 +207,7 @@ class Editor {
     if (index < 0 || index >= buffers.length) return;
     final oldBuffer = file;
     _currentIndex = index;
-    _onBufferActivated(file);
+    _onBufferActivated();
     _cursorPositions?.remember(oldBuffer);
   }
 
@@ -238,13 +241,13 @@ class Editor {
     } else if (_currentIndex > index) {
       _currentIndex--;
     }
-    _onBufferActivated(file);
+    _onBufferActivated();
   }
 
   /// Number of buffers with unsaved changes
   int get unsavedBufferCount => buffers.where((b) => b.modified).length;
 
-  void _initTerminal(String? path) {
+  void _initTerminal() {
     terminal.rawMode = true;
     terminal.flowControl = false;
 
@@ -269,7 +272,7 @@ class Editor {
       Ansi.bracketedPasteMode(true),
     ); // Enable bracketed paste mode
     terminal.write(Ansi.pushTitle());
-    terminal.write(Ansi.setTitle('vid ${path ?? '[No Name]'}'));
+    terminal.write(_title);
 
     terminal.input.listen(onInput);
     terminal.resize.listen(onResize);
