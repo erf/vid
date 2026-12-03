@@ -6,22 +6,9 @@ import 'operator/operator_base.dart';
 import 'range.dart';
 import 'selection.dart';
 
-/// Immutable operation: a motion with optional operator and count.
-class EditOperation {
-  final OperatorAction? op;
-  final Motion motion;
-  final int count;
-
-  bool get linewise => motion.linewise;
-
-  const EditOperation({this.op, required this.motion, this.count = 1});
-}
-
-/// Accumulates input to build an [EditOperation].
-///
-/// Used during input parsing to collect operator, motion and count before
-/// building an immutable [EditOperation].
-class EditBuilder {
+/// The edit being typed: an operator and a count, collected key by key until
+/// a motion completes it and [commitEdit] runs it.
+class PendingEdit {
   OperatorAction? op;
   Motion? motion;
   int? count;
@@ -31,38 +18,34 @@ class EditBuilder {
     motion = null;
     count = null;
   }
-
-  /// Build an immutable EditOperation from accumulated state.
-  EditOperation build() {
-    return EditOperation(op: op, motion: motion!, count: count ?? 1);
-  }
 }
 
-/// Execute an edit operation (motion with optional operator).
+/// Run the pending edit [FileBuffer.edit], then reset it.
 ///
-/// Runs the motion [edit.count] times to calculate the affected range,
-/// then either moves the cursor (no operator) or applies the operator
-/// to the range.
-void commitEdit(Editor e, FileBuffer f, EditOperation edit) {
+/// Runs its motion `count` times to calculate the affected range, then
+/// either moves the cursor (no operator) or applies the operator to the
+/// range.
+void commitEdit(Editor e, FileBuffer f) {
   final mode = f.mode;
-  final motion = edit.motion;
-  final op = edit.op;
+  final motion = f.edit.motion!;
+  final op = f.edit.op;
+  final count = f.edit.count ?? 1;
 
   if (op != null) {
     // Apply operator with motion to all cursors (works for single and multi-cursor)
-    _applyOperator(e, f, motion, edit.count, op);
+    _applyOperator(e, f, motion, count, op);
   } else if (mode == .visual || mode == .visualLine) {
     // Visual/visualLine with no operator: apply motion to all selection cursors,
     // preserving anchors.
-    _applyMotionToSelections(e, f, motion, edit.count);
+    _applyMotionToSelections(e, f, motion, count);
   } else if ((mode == .normal || mode == .operatorPending || mode == .insert) &&
       f.hasMultipleCursors) {
     // Multi-cursor normal/operator-pending/insert with no operator: apply
     // motion to all cursors, collapsing selections.
-    _applyMotionToSelections(e, f, motion, edit.count, collapsed: true);
+    _applyMotionToSelections(e, f, motion, count, collapsed: true);
   } else {
     // Single cursor, no operator - just move cursor.
-    f.cursor = motion.run(e, f, f.cursor, edit.count);
+    f.cursor = motion.run(e, f, f.cursor, count);
   }
 
   _saveForRepeat(f, motion);

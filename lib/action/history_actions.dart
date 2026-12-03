@@ -1,4 +1,4 @@
-import '../edit_operation.dart';
+import '../pending_edit.dart';
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import 'action_base.dart';
@@ -52,16 +52,16 @@ class RepeatFind extends Action {
   void call(Editor e, FileBuffer f) {
     final prev = f.lastFind;
     if (prev == null) return;
-    final count = f.edit.count ?? 1;
     switch (dir) {
       case .forward:
-        commitEdit(e, f, EditOperation(motion: prev.asRepeat(), count: count));
+        f.edit.motion = prev.asRepeat();
+        commitEdit(e, f);
       case .reverse:
         // Not through commitEdit, which would make the reversed motion the
         // last find
         final reversedMotion = prev.reversed?.asRepeat();
         if (reversedMotion == null) return;
-        f.cursor = reversedMotion.run(e, f, f.cursor, count);
+        f.cursor = reversedMotion.run(e, f, f.cursor, f.edit.count ?? 1);
         f.edit.reset();
     }
   }

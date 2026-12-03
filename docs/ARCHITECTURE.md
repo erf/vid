@@ -43,7 +43,7 @@ Separate files configure editor settings and LSP servers.
   open file. Holds the canonical `_text` string, the rebuilt-on-change
   `lines` index (`List<LineInfo>` with start/end offsets), the
   `selections` list (always non-empty; first entry is the "main" selection),
-  the `viewport` offset, undo history, and an `EditBuilder` used to
+  the `viewport` offset, undo history, and a `PendingEdit` used to
   accumulate the in-progress edit. Mixed-in operations are split by concern
   across `file_buffer_io.dart`, `file_buffer_nav.dart`, `file_buffer_text.dart`,
   and `file_buffer_edits.dart`.
@@ -65,12 +65,12 @@ Separate files configure editor settings and LSP servers.
   Routes input through `bindings.dart` and records changes for `.` with a
   `ChangeRecorder` (`lib/change_recorder.dart`).
 
-- **`EditOperation`** (`lib/edit_operation.dart`) — the unit of work produced
-  by parsing input: `motion`, optional `op` (operator) and `count`, built up
-  key by key in an `EditBuilder`. A `Motion` carries its own argument in
-  `findStr`: the f/t character, the search pattern or the `*`/`#` word.
-  `commitEdit` (same file) consumes one and routes to operator application,
-  multi-selection motion, or single-cursor motion.
+- **`PendingEdit`** (`lib/pending_edit.dart`) — the edit being typed:
+  optional `op` (operator) and `count`, built up key by key in
+  `FileBuffer.edit` until a `motion` completes it. A `Motion` carries its own
+  argument in `findStr`: the f/t character, the search pattern or the
+  `*`/`#` word. `commitEdit` (same file) runs it and routes to operator
+  application, multi-selection motion, or single-cursor motion.
 
 - **`Config`** (`lib/config.dart`) — immutable settings, mutated only via
   `copyWith`. Loaded from YAML by `ConfigLoader` (`lib/config_loader.dart`).
@@ -102,8 +102,8 @@ From key press to screen, all in `Editor` (`lib/editor.dart`) unless noted:
    - `ActionCommand` → `ActionType` enum → `ActionTypeExt.fn` → a const
      `Action` class in `lib/action/*`. `ModeCommand` switches mode. Both
      reset `FileBuffer.edit` afterwards, so a count applies to one command.
-   - `CountCommand`, `OperatorCommand` build up `FileBuffer.edit` (an
-     `EditBuilder`); `MotionCommand` completes it and calls `commitEdit`.
+   - `CountCommand`, `OperatorCommand` build up `FileBuffer.edit` (a
+     `PendingEdit`); `MotionCommand` completes it and calls `commitEdit`.
      In visual modes `OperatorCommand` acts on the selections at once.
    - `OperatorPendingSameCommand` handles a doubled operator (`dd`, `gUU`)
      as a linewise motion; `OperatorEscapeCommand` cancels the operator.
@@ -113,7 +113,7 @@ From key press to screen, all in `Editor` (`lib/editor.dart`) unless noted:
    - `InputCommand` is the fallback: it gets the typed key.
    - `LineEditCommand` runs a `:` command with the command name and the rest
      of the line as arguments.
-6. **Commit.** `commitEdit` (`lib/edit_operation.dart`) runs the motion with
+6. **Commit.** `commitEdit` (`lib/pending_edit.dart`) runs the motion with
    `Motion.run` (`count` times) and takes one of these paths:
    - **Operator + motion:** apply operator to the range each motion produces,
      across all selections.

@@ -1,7 +1,7 @@
 // Barrel file - exports all file_buffer extensions
 import 'package:termio/termio.dart';
 
-import '../edit_operation.dart';
+import '../pending_edit.dart';
 import '../input_state.dart';
 import '../selection.dart';
 
@@ -113,8 +113,8 @@ class FileBuffer {
 
   Mode mode = .normal;
 
-  /// the current edit builder (accumulates input)
-  var edit = EditBuilder();
+  /// The edit being typed (operator, count, motion)
+  var edit = PendingEdit();
 
   /// input state for command matching
   var input = InputState();
