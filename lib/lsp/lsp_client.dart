@@ -35,6 +35,9 @@ class LspClient {
   /// Whether `textDocument/didSave` should include the document text.
   var _saveIncludesText = false;
 
+  /// Whether the server supports `textDocument/prepareRename`.
+  var _supportsPrepareRename = false;
+
   /// Handles server→client requests not handled by the client itself (e.g.
   /// `workspace/applyEdit`). Returns the response `result`.
   Object? Function(String method, Map<String, dynamic>? params)? requestHandler;
@@ -66,6 +69,9 @@ class LspClient {
   /// Whether `textDocument/didSave` should include the document text.
   bool get saveIncludesText => _saveIncludesText;
 
+  /// Whether the server supports `textDocument/prepareRename`.
+  bool get supportsPrepareRename => _supportsPrepareRename;
+
   /// Start the LSP server process for [config] and initialize the
   /// connection.
   Future<bool> start(String rootPath, {required LspServerConfig config}) async {
@@ -94,6 +100,11 @@ class LspClient {
         // Extract server capabilities
         _extractSemanticTokenLegend(result);
         _extractTextDocumentSync(result);
+        // renameProvider is boolean | RenameOptions ({prepareProvider?}).
+        final renameProvider =
+            result['result']?['capabilities']?['renameProvider'];
+        _supportsPrepareRename =
+            renameProvider is Map && renameProvider['prepareProvider'] == true;
         // Send initialized notification
         sendNotification('initialized', {});
         return true;

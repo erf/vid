@@ -285,6 +285,11 @@ class LspProtocol {
     int line,
     int char,
   ) async {
+    // Without prepareProvider the server doesn't know the method: rename
+    // the word at the cursor instead.
+    if (!client.supportsPrepareRename) {
+      return PrepareRenameResult(placeholder: null, range: null);
+    }
     final dynamic resultData;
     try {
       resultData = await _request('textDocument/prepareRename', {
