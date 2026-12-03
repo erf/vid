@@ -263,16 +263,18 @@ class Editor {
       }
     }
 
-    terminal.write(Ansi.graphemeCluster(true));
-    terminal.write(Ansi.altBuffer(true));
-    terminal.write(Ansi.altScroll(true));
-    terminal.write(Ansi.mouseMode(true));
-    terminal.write(Ansi.cursorStyle(.steadyBlock));
     terminal.write(
-      Ansi.bracketedPasteMode(true),
-    ); // Enable bracketed paste mode
-    terminal.write(Ansi.pushTitle());
-    terminal.write(_title);
+      [
+        Ansi.graphemeCluster(true),
+        Ansi.altBuffer(true),
+        Ansi.altScroll(true),
+        Ansi.mouseMode(true),
+        Ansi.cursorStyle(.steadyBlock),
+        Ansi.bracketedPasteMode(true),
+        Ansi.pushTitle(),
+        _title,
+      ].join(),
+    );
 
     terminal.input.listen(onInput);
     terminal.resize.listen(onResize);
@@ -286,14 +288,16 @@ class Editor {
     lsp?.onQuit();
 
     terminal.write(
-      Ansi.bracketedPasteMode(false),
-    ); // Disable bracketed paste mode
-    terminal.write(Ansi.mouseMode(false));
-    terminal.write(Ansi.popTitle());
-    terminal.write(Ansi.reset());
-    terminal.write(Ansi.cursorReset());
-    terminal.write(Ansi.resetCursorColor());
-    terminal.write(Ansi.altBuffer(false));
+      [
+        Ansi.bracketedPasteMode(false),
+        Ansi.mouseMode(false),
+        Ansi.popTitle(),
+        Ansi.reset(),
+        Ansi.cursorReset(),
+        Ansi.resetCursorColor(),
+        Ansi.altBuffer(false),
+      ].join(),
+    );
 
     terminal.flowControl = true;
     terminal.rawMode = false;
