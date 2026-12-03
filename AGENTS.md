@@ -44,7 +44,7 @@ test/              # Mirrors lib/ structure, *_test.dart files
 
 4. **Lines rebuilt on change** — `FileBuffer.lines` rebuilds after every edit. Don't cache.
 
-5. **Bindings are `const`** — Maps in `bindings.dart` are immutable.
+5. **Bindings are fixed** — The per-mode maps in `bindings.dart` are `const`. `keyBindings` combines them as `final`, because later entries override earlier ones (visual over normal), which a `const` map can't do. Don't mutate at runtime.
 
 ## Conventions
 

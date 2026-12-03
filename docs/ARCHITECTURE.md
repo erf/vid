@@ -73,7 +73,7 @@ Separate files configure editor settings and LSP servers.
 ## Input → edit pipeline
 
 1. Terminal input arrives in `Editor` and is dispatched through `bindings.dart`
-   (mode-keyed `const` maps in `mode_bindings.dart`).
+   (`keyBindings`: a `ModeBindings` from `mode_bindings.dart` per mode).
 2. Bindings invoke action handlers in `lib/action/*` (static method classes
    like `NormalActions`, `OperatorActions`). Actions either mutate state
    directly or produce/extend an `EditOperation` via `EditBuilder`.
@@ -199,8 +199,9 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
    Width and movement use grapheme-aware utilities in `lib/grapheme/`.
 4. **`lines` is rebuilt on every change** — don't cache `LineInfo` across
    edits; always go through `lines[i]` or `lineNumber(...)`.
-5. **Bindings are `const`** — the maps in `bindings.dart` and
-   `mode_bindings.dart` are immutable. Don't mutate at runtime.
+5. **Bindings are fixed** — the per-mode maps in `bindings.dart` are
+   `const`; `keyBindings` combines them as `final`, because later entries
+   override earlier ones (visual over normal). Don't mutate at runtime.
 6. **`_buffers` is never empty during normal operation** — the constructor
    seeds one buffer; the only drain path (`closeBuffer`) calls `quit()`
    which exits before returning. Accessing `editor.file` on an empty list
