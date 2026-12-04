@@ -598,4 +598,30 @@ void main() {
       expect(e.file.selections.first, Selection.collapsed(1));
     });
   });
+
+  group('text objects on empty lines', () {
+    test('dis on an empty line deletes the empty lines', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'One.\n\n\nTwo.\n';
+      f.cursor = 5;
+      e.input('dis');
+      expect(f.text, 'One.\nTwo.\n');
+    });
+
+    test('dip on an empty line deletes the empty lines', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'a\n\n\nb\n';
+      f.cursor = 3;
+      e.input('dip');
+      expect(f.text, 'a\nb\n');
+    });
+  });
 }

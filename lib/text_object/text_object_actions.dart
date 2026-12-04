@@ -189,7 +189,7 @@ class InsideWORD extends TextObjectAction {
   }
 }
 
-/// Inside sentence: is
+/// Inside sentence: is. On empty lines, the empty lines.
 class InsideSentence extends TextObjectAction {
   const InsideSentence();
 
@@ -197,6 +197,7 @@ class InsideSentence extends TextObjectAction {
   Range call(Editor e, FileBuffer f, int offset) {
     final text = f.text;
     if (offset >= text.length) return Range(offset, offset);
+    if (emptyLinesAt(f, offset) case final empty?) return empty;
 
     // Find sentence start (after . ! ? followed by space, or start of text)
     var start = offset;
@@ -256,7 +257,7 @@ class AroundSentence extends TextObjectAction {
   }
 }
 
-/// Inside paragraph: ip
+/// Inside paragraph: ip. On empty lines, the empty lines.
 class InsideParagraph extends TextObjectAction {
   const InsideParagraph();
 
@@ -264,6 +265,7 @@ class InsideParagraph extends TextObjectAction {
   Range call(Editor e, FileBuffer f, int offset) {
     final text = f.text;
     if (offset >= text.length) return Range(offset, offset);
+    if (emptyLinesAt(f, offset) case final empty?) return empty;
 
     // Find paragraph start (blank line or start of file)
     var start = offset;

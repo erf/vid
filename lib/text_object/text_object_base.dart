@@ -99,4 +99,21 @@ abstract class TextObjectAction {
   bool isWhitespace(String char) {
     return char == ' ' || char == '\t';
   }
+
+  /// The run of empty lines at [offset], or null if [offset] is not on an
+  /// empty line.
+  Range? emptyLinesAt(FileBuffer f, int offset) {
+    final first = f.lineNumber(offset);
+    bool isEmpty(int line) => f.lines[line].start == f.lines[line].end;
+    if (!isEmpty(first)) return null;
+    var start = first;
+    var end = first;
+    while (start > 0 && isEmpty(start - 1)) {
+      start--;
+    }
+    while (end + 1 < f.totalLines && isEmpty(end + 1)) {
+      end++;
+    }
+    return Range(f.lines[start].start, f.lines[end].end + 1);
+  }
 }
