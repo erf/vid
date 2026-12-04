@@ -599,7 +599,7 @@ void main() {
     });
   });
 
-  group('text objects on empty lines', () {
+  group('text objects on empty lines and wide characters', () {
     test('dis on an empty line deletes the empty lines', () {
       final e = Editor(
         terminal: TestTerminal(width: 80, height: 24),
@@ -622,6 +622,30 @@ void main() {
       f.cursor = 3;
       e.input('dip');
       expect(f.text, 'a\nb\n');
+    });
+
+    test('diw takes a letter outside the BMP as part of the word', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'a𠀀b c\n';
+      f.cursor = 0;
+      e.input('diw');
+      expect(f.text, ' c\n');
+    });
+
+    test('diw on emoji takes whole graphemes', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'x 👍🏽👍🏽 y\n';
+      f.cursor = 6;
+      e.input('diw');
+      expect(f.text, 'x  y\n');
     });
   });
 }

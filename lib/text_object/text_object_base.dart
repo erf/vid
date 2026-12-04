@@ -92,8 +92,29 @@ abstract class TextObjectAction {
     return (-1, -1);
   }
 
-  /// Word character check (Unicode-aware, see [Regex.wordChar])
-  bool isWordChar(String char) => Regex.wordChar.hasMatch(char);
+  /// The graphemes around [offset] that pass [test]: back from [offset],
+  /// and forward from the grapheme at [offset] on.
+  Range expandWhile(FileBuffer f, int offset, bool Function(String g) test) {
+    final text = f.text;
+    var start = offset;
+    while (start > 0) {
+      final prev = f.prevGrapheme(start);
+      if (!test(text.substring(prev, start))) break;
+      start = prev;
+    }
+    var end = offset;
+    while (end < text.length) {
+      final next = f.nextGrapheme(end);
+      if (!test(text.substring(end, next))) break;
+      end = next;
+    }
+    return Range(start, end);
+  }
+
+  /// Whether grapheme [g] is a word character, by its base character (see
+  /// [Regex.wordChar]).
+  bool isWordChar(String g) =>
+      Regex.wordChar.hasMatch(String.fromCharCode(g.runes.first));
 
   /// Whitespace check
   bool isWhitespace(String char) {

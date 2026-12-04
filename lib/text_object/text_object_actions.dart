@@ -66,52 +66,23 @@ class InsideWord extends TextObjectAction {
   @override
   Range call(Editor e, FileBuffer f, int offset) {
     final text = f.text;
-    if (offset >= text.length) return Range(offset, offset);
-
-    final charAtCursor = text[offset];
-
-    // If on whitespace, select the whitespace
-    if (isWhitespace(charAtCursor)) {
-      var start = offset;
-      var end = offset;
-      while (start > 0 && isWhitespace(text[start - 1])) {
-        start--;
-      }
-      while (end < text.length && isWhitespace(text[end])) {
-        end++;
-      }
-      return Range(start, end);
+    if (offset >= text.length || text[offset] == '\n') {
+      return Range(offset, offset);
     }
+    final g = text.substring(offset, f.nextGrapheme(offset));
 
-    // If on word char, select the word
-    if (isWordChar(charAtCursor)) {
-      var start = offset;
-      var end = offset;
-      while (start > 0 && isWordChar(text[start - 1])) {
-        start--;
-      }
-      while (end < text.length && isWordChar(text[end])) {
-        end++;
-      }
-      return Range(start, end);
-    }
+    // On whitespace, select the whitespace
+    if (isWhitespace(g)) return expandWhile(f, offset, isWhitespace);
+
+    // On a word char, select the word
+    if (isWordChar(g)) return expandWhile(f, offset, isWordChar);
 
     // On punctuation/symbol - select contiguous non-word, non-whitespace
-    var start = offset;
-    var end = offset;
-    while (start > 0 &&
-        !isWordChar(text[start - 1]) &&
-        !isWhitespace(text[start - 1]) &&
-        text[start - 1] != '\n') {
-      start--;
-    }
-    while (end < text.length &&
-        !isWordChar(text[end]) &&
-        !isWhitespace(text[end]) &&
-        text[end] != '\n') {
-      end++;
-    }
-    return Range(start, end);
+    return expandWhile(
+      f,
+      offset,
+      (g) => !isWordChar(g) && !isWhitespace(g) && g != '\n',
+    );
   }
 }
 
@@ -159,33 +130,14 @@ class InsideWORD extends TextObjectAction {
     final text = f.text;
     if (offset >= text.length) return Range(offset, offset);
 
-    final charAtCursor = text[offset];
-
-    // If on whitespace, select the whitespace
-    if (isWhitespace(charAtCursor) || charAtCursor == '\n') {
-      var start = offset;
-      var end = offset;
-      while (start > 0 && isWhitespace(text[start - 1])) {
-        start--;
-      }
-      while (end < text.length && isWhitespace(text[end])) {
-        end++;
-      }
-      return Range(start, end);
+    // On whitespace (or the line end), select the whitespace
+    final c = text[offset];
+    if (isWhitespace(c) || c == '\n') {
+      return expandWhile(f, offset, isWhitespace);
     }
 
     // Select non-whitespace
-    var start = offset;
-    var end = offset;
-    while (start > 0 &&
-        !isWhitespace(text[start - 1]) &&
-        text[start - 1] != '\n') {
-      start--;
-    }
-    while (end < text.length && !isWhitespace(text[end]) && text[end] != '\n') {
-      end++;
-    }
-    return Range(start, end);
+    return expandWhile(f, offset, (g) => !isWhitespace(g) && g != '\n');
   }
 }
 
