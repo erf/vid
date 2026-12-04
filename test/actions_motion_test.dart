@@ -834,5 +834,17 @@ void main() {
       e.input('e');
       expect(f.cursor, 7);
     });
+
+    test('* on an empty line searches for the next word', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'a\n\nb\n\nb\n';
+      f.cursor = 2;
+      e.input('*');
+      expect(f.cursor, 3);
+    });
   });
 }

@@ -360,11 +360,15 @@ class SameWordMotion extends MotionAction {
   static String? wordAt(String text, int offset) =>
       _wordMatch(text, offset)?[0];
 
-  /// The word containing [offset], or the first word after it.
+  /// The word containing [offset], or the first word after it. Empty
+  /// lines, which [Regex.word] matches for w and b, are not words here.
   static Match? _wordMatch(String text, int offset) {
     final m = Regex.word.lastMatchWhere(text, offset, (m) => m.start <= offset);
-    if (m != null && offset < m.end) return m;
-    return Regex.word.allMatches(text, offset).firstOrNull;
+    if (m != null && offset < m.end && m[0] != '\n') return m;
+    return Regex.word
+        .allMatches(text, offset)
+        .where((m) => m[0] != '\n')
+        .firstOrNull;
   }
 }
 
