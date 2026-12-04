@@ -4,7 +4,8 @@ import 'token.dart';
 
 /// State for tracking position inside a multiline construct.
 class Multiline {
-  final String? delimiter; // '"""', "'''", '```', or null for block comment
+  final String?
+  delimiter; // e.g. a here-doc word or code fence, null for comment
   final bool isRaw;
 
   const Multiline(this.delimiter, {this.isRaw = false});
@@ -14,60 +15,46 @@ class Multiline {
   static const blockComment = Multiline(null);
 }
 
-/// Base class for language tokenizers.
-abstract class Tokenizer {
-  /// Tokenize a range of text, returning tokens with absolute offsets.
-  ///
-  /// [text] is the full document text.
-  /// [start] and [end] define the range to tokenize.
-  List<Token> tokenize(String text, int start, int end);
+/// Results of a left-to-right scan of one text, memoized per line start.
+///
+/// A null result means the line start is outside any multiline construct;
+/// scanning from such a line start gives the same results as scanning from
+/// 0. A later lookup resumes from the nearest earlier one, and after an edit
+/// only results past the unchanged prefix are dropped. This keeps redraws
+/// near the end of large files from rescanning the whole file every frame.
+class LineStartMemo<T extends Object> {
+  static const _maxEntries = 512;
 
-  /// The multiline construct (block comment, multiline string, ...) open at
-  /// [start], scanning [text] from [from].
-  ///
-  /// [from] is 0 or a line start where no construct is open; scanning from
-  /// there gives the same result as scanning from 0.
-  Multiline? scanMultiline(String text, int from, int start);
+  final _results = SplayTreeMap<int, T?>();
+  String? _text;
 
-  /// The multiline construct open at [start] in [text], or null.
-  ///
-  /// Results are memoized for the current text: a later query resumes from
-  /// the nearest earlier line start known to be outside any construct, and
-  /// after an edit only results past the unchanged prefix are dropped. This
-  /// keeps redraws near the end of large files from rescanning the whole
-  /// file every frame.
-  Multiline? findMultiline(String text, int start) {
-    _syncMemo(text);
-    if (_memo.containsKey(start)) return _memo[start];
+  /// The result at [start] in [text]. On a miss, [scan] computes it from
+  /// `from`: 0 or a line start outside any construct.
+  T? lookup(String text, int start, T? Function(int from) scan) {
+    _sync(text);
+    if (_results.containsKey(start)) return _results[start];
 
-    // Resume from the nearest earlier line start outside any construct.
-    var from = _memo.lastKeyBefore(start);
-    while (from != null && _memo[from] != null) {
-      from = _memo.lastKeyBefore(from);
+    var from = _results.lastKeyBefore(start);
+    while (from != null && _results[from] != null) {
+      from = _results.lastKeyBefore(from);
     }
-    final result = scanMultiline(text, from ?? 0, start);
+    final result = scan(from ?? 0);
 
     if (start == 0 || text.codeUnitAt(start - 1) == 0x0A) {
-      if (_memo.length >= _maxMemo) _memo.remove(_memo.firstKey());
-      _memo[start] = result;
+      if (_results.length >= _maxEntries) _results.remove(_results.firstKey());
+      _results[start] = result;
     }
     return result;
   }
 
-  static const _maxMemo = 512;
-
-  /// Line start → construct open there, for [_memoText].
-  final _memo = SplayTreeMap<int, Multiline?>();
-  String? _memoText;
-
-  /// Drop memoized results that may depend on text that changed.
-  void _syncMemo(String text) {
-    final previous = _memoText;
+  /// Drop results that may depend on text that changed.
+  void _sync(String text) {
+    final previous = _text;
     if (identical(previous, text)) return;
-    _memoText = text;
+    _text = text;
     if (previous == null) return;
     final unchanged = _commonPrefixLength(previous, text);
-    _memo.removeWhere((offset, _) => offset > unchanged);
+    _results.removeWhere((offset, _) => offset > unchanged);
   }
 
   static int _commonPrefixLength(String a, String b) {
@@ -78,6 +65,16 @@ abstract class Tokenizer {
     }
     return i;
   }
+}
+
+/// Base class for language tokenizers.
+abstract class Tokenizer {
+  /// Tokenize a range of text, returning tokens with absolute offsets.
+  ///
+  /// [text] is the full document text.
+  /// [start] and [end] define the range to tokenize. The first token may
+  /// begin before [start] when it covers it (e.g. a block comment).
+  List<Token> tokenize(String text, int start, int end);
 
   // Common utility methods
 
@@ -104,6 +101,23 @@ abstract class Tokenizer {
   }
 }
 
+/// Base for tokenizers that track multiline constructs (here-docs, code
+/// fences, ...) with their own [scanMultiline].
+abstract class MultilineTokenizer extends Tokenizer {
+  /// The multiline construct (block comment, code fence, ...) open at
+  /// [start], scanning [text] from [from].
+  ///
+  /// [from] is 0 or a line start where no construct is open; scanning from
+  /// there gives the same result as scanning from 0.
+  Multiline? scanMultiline(String text, int from, int start);
+
+  final _memo = LineStartMemo<Multiline>();
+
+  /// The multiline construct open at [start] in [text], or null (memoized).
+  Multiline? findMultiline(String text, int start) =>
+      _memo.lookup(text, start, (from) => scanMultiline(text, from, start));
+}
+
 /// A matched token and the position to continue scanning from.
 class TokenMatch {
   final Token token;
@@ -114,34 +128,23 @@ class TokenMatch {
 
 /// Base for tokenizers that scan left to right one token at a time.
 ///
-/// [tokenize] first finishes any multiline construct (block comment,
-/// multiline string) that is open at the start of the range, then calls
-/// [matchToken] at each non-whitespace position.
+/// [tokenize] calls [matchToken] at each non-whitespace position. A token
+/// that spans lines (block comment, multiline string, ...) and covers the
+/// start of the range is found by the same [matchToken] scan from an earlier
+/// line, so highlighting doesn't depend on where the range starts.
 abstract class ScanningTokenizer extends Tokenizer {
   /// Match a token at [pos], or return null to skip one character.
-  /// [tokens] holds the tokens emitted so far (for context-sensitive rules).
+  /// [tokens] holds the tokens before [pos] (at least the last one, for
+  /// context-sensitive rules). An unclosed construct ends at [end].
   TokenMatch? matchToken(String text, int pos, int end, List<Token> tokens);
 
-  /// End of the multiline construct [state] that is open at [pos], clamped
-  /// to [end].
-  int multilineEnd(String text, int pos, int end, Multiline state);
-
-  /// Token type for an open multiline construct.
-  TokenType multilineType(Multiline state) =>
-      state.isComment ? TokenType.blockComment : TokenType.string;
+  /// Line start → start of the token that covers it.
+  final _memo = LineStartMemo<int>();
 
   @override
   List<Token> tokenize(String text, int start, int end) {
     final tokens = <Token>[];
-    var pos = start;
-
-    final state = findMultiline(text, start);
-    if (state != null) {
-      final endPos = multilineEnd(text, pos, end, state);
-      tokens.add(Token(multilineType(state), pos, endPos));
-      pos = endPos;
-    }
-
+    var pos = coveringTokenStart(text, start) ?? start;
     while (pos < end) {
       if (isWhitespace(text, pos)) {
         pos++;
@@ -156,6 +159,33 @@ abstract class ScanningTokenizer extends Tokenizer {
       }
     }
     return tokens;
+  }
+
+  /// Start of the token that begins before [start] and runs past it, or
+  /// null if [start] is between tokens.
+  int? coveringTokenStart(String text, int start) =>
+      _memo.lookup(text, start, (from) => _scanCovering(text, from, start));
+
+  int? _scanCovering(String text, int from, int start) {
+    final last = <Token>[]; // the context matchToken needs
+    var pos = from;
+    while (pos < start) {
+      if (isWhitespace(text, pos)) {
+        pos++;
+        continue;
+      }
+      final match = matchToken(text, pos, text.length, last);
+      if (match == null) {
+        pos++;
+        continue;
+      }
+      if (match.nextPos > start) return pos;
+      last
+        ..clear()
+        ..add(match.token);
+      pos = match.nextPos;
+    }
+    return null;
   }
 
   /// A line comment from [pos] to the end of the line.

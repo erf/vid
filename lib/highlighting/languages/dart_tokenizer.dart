@@ -1,8 +1,6 @@
 import '../token.dart';
 import '../tokenizer.dart';
 
-export '../tokenizer.dart' show Multiline;
-
 /// Regex-based tokenizer for Dart source code.
 ///
 /// Produces tokens with absolute offsets for a given text range.
@@ -96,104 +94,15 @@ class DartTokenizer extends ScanningTokenizer {
     'Record',
   };
 
-  static final _rawDoubleString = RegExp(r'r"[^"]*"');
-  static final _rawSingleString = RegExp(r"r'[^']*'");
-  static final _doubleString = RegExp(r'"(?:[^"\\]|\\.)*"');
-  static final _singleString = RegExp(r"'(?:[^'\\]|\\.)*'");
+  static final _rawDoubleString = RegExp(r'r"[^"\n]*"');
+  static final _rawSingleString = RegExp(r"r'[^'\n]*'");
+  static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
+  static final _singleString = RegExp(r"'(?:[^'\\\n]|\\.)*'");
   static final _number = RegExp(
     r'\b(?:0x[0-9a-fA-F]+|[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?)\b',
   );
   static final _identifier = RegExp(r'\b[a-zA-Z_][a-zA-Z0-9_]*\b');
   static final _typePattern = RegExp(r'^[A-Z][a-zA-Z0-9_]*$');
-
-  @override
-  Multiline? scanMultiline(String text, int from, int start) {
-    // Look for unclosed /* or """ or ''' before start
-    var pos = from;
-    Multiline? state;
-
-    while (pos < start) {
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      // Line comment - skip to end of line
-      if (matchesAt(text, pos, '//')) {
-        final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? start : nlPos + 1;
-        continue;
-      }
-
-      // Block comment
-      if (matchesAt(text, pos, '/*')) {
-        final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= start) {
-          state = Multiline.blockComment;
-          pos += 2;
-        } else {
-          pos = endPos + 2;
-          state = null;
-        }
-        continue;
-      }
-
-      // Triple-quoted strings
-      if (matchesAt(text, pos, 'r"""') || matchesAt(text, pos, "r'''")) {
-        final delim = text.substring(pos + 1, pos + 4);
-        final searchStart = pos + 4;
-        final endPos = text.indexOf(delim, searchStart);
-        if (endPos == -1 || endPos >= start) {
-          state = Multiline(delim, isRaw: true);
-          pos = searchStart;
-        } else {
-          pos = endPos + 3;
-          state = null;
-        }
-        continue;
-      }
-
-      if (matchesAt(text, pos, '"""') || matchesAt(text, pos, "'''")) {
-        final delim = text.substring(pos, pos + 3);
-        final searchStart = pos + 3;
-        final endPos = _findStringEnd(text, searchStart, delim, false);
-        if (endPos == -1 || endPos >= start) {
-          state = Multiline(delim, isRaw: false);
-          pos = searchStart;
-        } else {
-          pos = endPos + 3;
-          state = null;
-        }
-        continue;
-      }
-
-      // Single-line strings - skip them
-      final rawDbl = _rawDoubleString.matchAsPrefix(text, pos);
-      if (rawDbl != null) {
-        pos = rawDbl.end;
-        continue;
-      }
-      final rawSgl = _rawSingleString.matchAsPrefix(text, pos);
-      if (rawSgl != null) {
-        pos = rawSgl.end;
-        continue;
-      }
-      final dbl = _doubleString.matchAsPrefix(text, pos);
-      if (dbl != null) {
-        pos = dbl.end;
-        continue;
-      }
-      final sgl = _singleString.matchAsPrefix(text, pos);
-      if (sgl != null) {
-        pos = sgl.end;
-        continue;
-      }
-
-      pos++;
-    }
-
-    return state;
-  }
 
   @override
   TokenMatch? matchToken(
@@ -296,23 +205,10 @@ class DartTokenizer extends ScanningTokenizer {
     return TokenMatch(Token(.string, pos, end), end);
   }
 
-  @override
-  int multilineEnd(String text, int pos, int end, Multiline state) {
-    if (state.isComment) {
-      final idx = text.indexOf('*/', pos);
-      if (idx == -1) return end;
-      return idx + 2 > end ? end : idx + 2;
-    } else {
-      final idx = _findStringEnd(text, pos, state.delimiter!, state.isRaw);
-      if (idx == -1) return end;
-      return idx + 3 > end ? end : idx + 3;
-    }
-  }
-
   int _findStringEnd(String text, int start, String delim, bool raw) {
     var pos = start;
     while (pos <= text.length - delim.length) {
-      if (text.substring(pos, pos + delim.length) == delim) {
+      if (text.startsWith(delim, pos)) {
         return pos;
       }
       if (!raw && pos < text.length - 1 && text[pos] == r'\') {

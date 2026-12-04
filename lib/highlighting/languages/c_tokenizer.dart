@@ -1,8 +1,6 @@
 import '../token.dart';
 import '../tokenizer.dart';
 
-export '../tokenizer.dart' show Multiline;
-
 /// Regex-based tokenizer for C source code.
 ///
 /// Produces tokens with absolute offsets for a given text range.
@@ -75,89 +73,12 @@ class CTokenizer extends ScanningTokenizer {
     'bool',
   };
 
-  static final _doubleString = RegExp(r'"(?:[^"\\]|\\.)*"');
-  static final _charLiteral = RegExp(r"'(?:[^'\\]|\\.)'");
+  static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
+  static final _charLiteral = RegExp(r"'(?:[^'\\\n]|\\.)'");
   static final _number = RegExp(
     r'\b(?:0[xX][0-9a-fA-F]+[uUlL]*|0[bB][01]+[uUlL]*|0[0-7]*[uUlL]*|[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?[fFlLuU]*)\b',
   );
   static final _identifier = RegExp(r'\b[a-zA-Z_][a-zA-Z0-9_]*\b');
-
-  @override
-  Multiline? scanMultiline(String text, int from, int start) {
-    var pos = from;
-    Multiline? state;
-
-    while (pos < start) {
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      // Line comment - skip to end of line
-      if (matchesAt(text, pos, '//')) {
-        final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? start : nlPos + 1;
-        continue;
-      }
-
-      // Block comment
-      if (matchesAt(text, pos, '/*')) {
-        final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= start) {
-          state = Multiline.blockComment;
-          pos += 2;
-        } else {
-          pos = endPos + 2;
-          state = null;
-        }
-        continue;
-      }
-
-      // Skip preprocessor directives with line continuation
-      if (text.codeUnitAt(pos) == 0x23 /* # */ && isLineStart(text, pos)) {
-        while (pos < start) {
-          final nlPos = text.indexOf('\n', pos);
-          if (nlPos == -1) {
-            pos = start;
-            break;
-          }
-          // Check for line continuation
-          if (nlPos > 0 && text.codeUnitAt(nlPos - 1) == 0x5C /* \ */ ) {
-            pos = nlPos + 1;
-          } else {
-            pos = nlPos + 1;
-            break;
-          }
-        }
-        continue;
-      }
-
-      // Skip strings
-      final dbl = _doubleString.matchAsPrefix(text, pos);
-      if (dbl != null) {
-        pos = dbl.end;
-        continue;
-      }
-      final chr = _charLiteral.matchAsPrefix(text, pos);
-      if (chr != null) {
-        pos = chr.end;
-        continue;
-      }
-
-      pos++;
-    }
-
-    return state;
-  }
-
-  @override
-  int multilineEnd(String text, int pos, int end, Multiline state) {
-    final endIdx = text.indexOf('*/', pos);
-    if (endIdx == -1 || endIdx + 2 > end) {
-      return end;
-    }
-    return endIdx + 2;
-  }
 
   @override
   TokenMatch? matchToken(

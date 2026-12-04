@@ -4,7 +4,7 @@ import '../tokenizer.dart';
 /// Regex-based tokenizer for XML/HTML files.
 ///
 /// Produces tokens with absolute offsets for a given text range.
-class XmlTokenizer extends Tokenizer {
+class XmlTokenizer extends MultilineTokenizer {
   /// DOCTYPE <!DOCTYPE ...>
   static final _doctypeStart = RegExp(r'<!DOCTYPE\b', caseSensitive: false);
 
@@ -186,7 +186,6 @@ class XmlTokenizer extends Tokenizer {
   @override
   Multiline? scanMultiline(String text, int from, int start) {
     var pos = from;
-    Multiline? state;
 
     while (pos < start) {
       if (isWhitespace(text, pos)) {
@@ -197,13 +196,8 @@ class XmlTokenizer extends Tokenizer {
       // XML comment
       if (matchesAt(text, pos, '<!--')) {
         final endIdx = text.indexOf('-->', pos + 4);
-        if (endIdx == -1 || endIdx + 3 > start) {
-          state = Multiline.blockComment;
-          pos += 4;
-        } else {
-          pos = endIdx + 3;
-          state = null;
-        }
+        if (endIdx == -1 || endIdx + 3 > start) return Multiline.blockComment;
+        pos = endIdx + 3;
         continue;
       }
 
@@ -211,19 +205,16 @@ class XmlTokenizer extends Tokenizer {
       if (matchesAt(text, pos, '<![CDATA[')) {
         final endIdx = text.indexOf(']]>', pos + 9);
         if (endIdx == -1 || endIdx + 3 > start) {
-          state = const Multiline('CDATA');
-          pos += 9;
-        } else {
-          pos = endIdx + 3;
-          state = null;
+          return const Multiline('CDATA');
         }
+        pos = endIdx + 3;
         continue;
       }
 
       pos++;
     }
 
-    return state;
+    return null;
   }
 
   int _findCommentEnd(String text, int pos, int end) {

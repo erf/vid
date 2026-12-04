@@ -1,8 +1,6 @@
 import '../token.dart';
 import '../tokenizer.dart';
 
-export '../tokenizer.dart' show Multiline;
-
 /// Regex-based tokenizer for Lua source code.
 ///
 /// Produces tokens with absolute offsets for a given text range.
@@ -44,78 +42,12 @@ class LuaTokenizer extends ScanningTokenizer {
     'utf8',
   };
 
-  static final _doubleString = RegExp(r'"(?:[^"\\]|\\.)*"');
-  static final _singleString = RegExp(r"'(?:[^'\\]|\\.)*'");
+  static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
+  static final _singleString = RegExp(r"'(?:[^'\\\n]|\\.)*'");
   static final _number = RegExp(
     r'\b(?:0[xX][0-9a-fA-F]+|[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?)\b',
   );
   static final _identifier = RegExp(r'\b[a-zA-Z_][a-zA-Z0-9_]*\b');
-
-  /// Lua marks long comments with isRaw=true (strings use isRaw=false).
-  @override
-  TokenType multilineType(Multiline state) =>
-      state.isRaw ? TokenType.blockComment : TokenType.string;
-
-  @override
-  Multiline? scanMultiline(String text, int from, int rangeStart) {
-    // Scan code from the start, skipping short strings and line comments,
-    // and report an unclosed long comment/string that spans rangeStart.
-    var pos = from;
-    while (pos < rangeStart && pos < text.length) {
-      final c = text.codeUnitAt(pos);
-
-      // Comments: long --[[ ... ]] / --[=[ ... ]=], or line -- ...
-      if (matchesAt(text, pos, '--')) {
-        final level = _matchLongBracketOpen(text, pos + 2);
-        if (level != null) {
-          final delimiter = _longBracketClose(level);
-          final closePos = text.indexOf(delimiter, pos + 2 + level.length);
-          if (closePos == -1 || closePos >= rangeStart) {
-            // isRaw=true marks a block comment (Lua-specific convention)
-            return Multiline(delimiter, isRaw: true);
-          }
-          pos = closePos + delimiter.length;
-          continue;
-        }
-        final lineEnd = text.indexOf('\n', pos);
-        if (lineEnd == -1) return null;
-        pos = lineEnd + 1;
-        continue;
-      }
-
-      // Short strings '...' / "..." (single line, backslash escapes)
-      if (c == 0x22 || c == 0x27) {
-        pos++;
-        while (pos < text.length) {
-          final d = text.codeUnitAt(pos);
-          if (d == 0x5C) {
-            pos += 2;
-            continue;
-          }
-          pos++;
-          if (d == c || d == 0x0A) break;
-        }
-        continue;
-      }
-
-      // Long strings [[ ... ]] / [=[ ... ]=]
-      if (c == 0x5B) {
-        final level = _matchLongBracketOpen(text, pos);
-        if (level != null) {
-          final delimiter = _longBracketClose(level);
-          final closePos = text.indexOf(delimiter, pos + level.length);
-          if (closePos == -1 || closePos >= rangeStart) {
-            return Multiline(delimiter);
-          }
-          pos = closePos + delimiter.length;
-          continue;
-        }
-      }
-
-      pos++;
-    }
-    return null;
-  }
 
   @override
   TokenMatch? matchToken(
@@ -134,7 +66,6 @@ class LuaTokenizer extends ScanningTokenizer {
           final closePos = text.indexOf(delimiter, pos + 2 + level.length);
           if (closePos == -1) {
             // Unclosed block comment - extends to end
-            // Use isRaw=true to indicate block comment
             return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
           }
           final tokenEnd = closePos + delimiter.length;
@@ -196,22 +127,6 @@ class LuaTokenizer extends ScanningTokenizer {
     }
 
     return null;
-  }
-
-  @override
-  int multilineEnd(String text, int pos, int end, Multiline state) {
-    // For Lua, we store the actual delimiter for both strings and comments
-    // isRaw=true indicates block comment, isRaw=false indicates string
-    final delimiter = state.delimiter;
-    if (delimiter == null) {
-      // Fallback for legacy null delimiter (simple block comment)
-      final closePos = text.indexOf(']]', pos);
-      if (closePos == -1 || closePos >= end) return end;
-      return closePos + 2;
-    }
-    final closePos = text.indexOf(delimiter, pos);
-    if (closePos == -1 || closePos >= end) return end;
-    return closePos + delimiter.length;
   }
 
   /// Match long bracket opening [[ or [=[ etc.

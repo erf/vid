@@ -6,7 +6,7 @@ import '../tokenizer.dart';
 /// Produces tokens with absolute offsets for a given text range.
 class JsonTokenizer extends Tokenizer {
   /// Double-quoted strings (JSON only supports double quotes)
-  static final _string = RegExp(r'"(?:[^"\\]|\\.)*"');
+  static final _string = RegExp(r'"(?:[^"\\\n]|\\.)*"');
 
   /// Numbers (integers, floats, negative, exponents)
   static final _number = RegExp(r'-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?');
@@ -15,7 +15,7 @@ class JsonTokenizer extends Tokenizer {
   static final _literal = RegExp(r'\b(?:true|false|null)\b');
 
   /// Key pattern (string followed by colon) - we'll handle this specially
-  static final _keyLookahead = RegExp(r'"(?:[^"\\]|\\.)*"\s*:');
+  static final _keyLookahead = RegExp(r'"(?:[^"\\\n]|\\.)*"\s*:');
 
   @override
   List<Token> tokenize(String text, int start, int end) {
@@ -86,12 +86,5 @@ class JsonTokenizer extends Tokenizer {
     }
 
     return tokens;
-  }
-
-  @override
-  Multiline? scanMultiline(String text, int from, int start) {
-    // JSON doesn't have multiline constructs that span across tokenization
-    // boundaries (strings must be on a single line in standard JSON).
-    return null;
   }
 }

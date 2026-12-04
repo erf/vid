@@ -1,8 +1,6 @@
 import '../token.dart';
 import '../tokenizer.dart';
 
-export '../tokenizer.dart' show Multiline;
-
 /// Regex-based tokenizer for JavaScript source code.
 ///
 /// Produces tokens with absolute offsets for a given text range.
@@ -98,8 +96,8 @@ class JavaScriptTokenizer extends ScanningTokenizer {
   Set<String> get literals => _literals;
   Set<String> get builtinTypes => _builtinTypes;
 
-  static final _doubleString = RegExp(r'"(?:[^"\\]|\\.)*"');
-  static final _singleString = RegExp(r"'(?:[^'\\]|\\.)*'");
+  static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
+  static final _singleString = RegExp(r"'(?:[^'\\\n]|\\.)*'");
   static final _number = RegExp(
     r'\b(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?n?)\b',
   );
@@ -139,69 +137,6 @@ class JavaScriptTokenizer extends ScanningTokenizer {
     'yield',
     'await',
   };
-
-  @override
-  Multiline? scanMultiline(String text, int from, int start) {
-    var pos = from;
-    Multiline? state;
-
-    while (pos < start) {
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      // Line comment - skip to end of line
-      if (matchesAt(text, pos, '//')) {
-        final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? start : nlPos + 1;
-        continue;
-      }
-
-      // Block comment
-      if (matchesAt(text, pos, '/*')) {
-        final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= start) {
-          state = Multiline.blockComment;
-          pos += 2;
-        } else {
-          pos = endPos + 2;
-          state = null;
-        }
-        continue;
-      }
-
-      // Template literal
-      if (pos < text.length && text[pos] == '`') {
-        final searchStart = pos + 1;
-        final endPos = findTemplateLiteralEnd(text, searchStart);
-        if (endPos == -1 || endPos >= start) {
-          state = const Multiline('`');
-          pos = searchStart;
-        } else {
-          pos = endPos + 1;
-          state = null;
-        }
-        continue;
-      }
-
-      // Single-line strings - skip them
-      final dbl = _doubleString.matchAsPrefix(text, pos);
-      if (dbl != null) {
-        pos = dbl.end;
-        continue;
-      }
-      final sgl = _singleString.matchAsPrefix(text, pos);
-      if (sgl != null) {
-        pos = sgl.end;
-        continue;
-      }
-
-      pos++;
-    }
-
-    return state;
-  }
 
   @override
   TokenMatch? matchToken(
@@ -416,19 +351,5 @@ class JavaScriptTokenizer extends ScanningTokenizer {
     }
 
     return null;
-  }
-
-  @override
-  int multilineEnd(String text, int pos, int end, Multiline state) {
-    if (state.isComment) {
-      final idx = text.indexOf('*/', pos);
-      if (idx == -1) return end;
-      return idx + 2 > end ? end : idx + 2;
-    } else {
-      // Template literal
-      final idx = findTemplateLiteralEnd(text, pos);
-      if (idx == -1) return end;
-      return idx + 1 > end ? end : idx + 1;
-    }
   }
 }

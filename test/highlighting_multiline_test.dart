@@ -1,9 +1,15 @@
 import 'package:test/test.dart';
 import 'package:vid/highlighting/languages/bash_tokenizer.dart';
 import 'package:vid/highlighting/languages/c_tokenizer.dart';
+import 'package:vid/highlighting/languages/css_tokenizer.dart';
 import 'package:vid/highlighting/languages/dart_tokenizer.dart';
+import 'package:vid/highlighting/languages/go_tokenizer.dart';
+import 'package:vid/highlighting/languages/javascript_tokenizer.dart';
 import 'package:vid/highlighting/languages/lua_tokenizer.dart';
 import 'package:vid/highlighting/languages/markdown_tokenizer.dart';
+import 'package:vid/highlighting/languages/swift_tokenizer.dart';
+import 'package:vid/highlighting/languages/xml_tokenizer.dart';
+import 'package:vid/highlighting/token.dart';
 import 'package:vid/highlighting/tokenizer.dart';
 
 void main() {
@@ -49,14 +55,15 @@ void main() {
   group('lua long strings', () {
     test('real long string', () {
       const text = 'x = [[\nabc\n]]\ny\n';
-      expect(LuaTokenizer().findMultiline(text, 7)?.delimiter, ']]');
-      expect(LuaTokenizer().findMultiline(text, text.indexOf('y')), isNull);
+      expect(LuaTokenizer().coveringTokenStart(text, 7), 4);
+      final y = text.indexOf('y');
+      expect(LuaTokenizer().coveringTokenStart(text, y), isNull);
     });
     test('[[ in line comment or short string is ignored', () {
       for (final line in ['-- see a[[b', 'x = "[["', "x = '[[' "]) {
         final text = '$line\nnext\n';
         expect(
-          LuaTokenizer().findMultiline(text, line.length + 1),
+          LuaTokenizer().coveringTokenStart(text, line.length + 1),
           isNull,
           reason: line,
         );
@@ -64,22 +71,76 @@ void main() {
     });
     test('long comment', () {
       const text = '--[[\nabc\n]]\n';
-      final m = LuaTokenizer().findMultiline(text, 5);
-      expect(m?.isRaw, true);
+      expect(typeAt(LuaTokenizer(), text, 5), TokenType.blockComment);
     });
   });
-  group('findMultiline memo', () {
-    // After each edit, the memoized result must equal a full scan from 0
-    // at every line start.
-    void check(Tokenizer tk, String text, List<(int, int, String)> edits) {
+
+  group('construct open above the range', () {
+    test('Dart: /* inside an open triple-quoted string', () {
+      const text = 's = """\n/* not a comment\nx\n""";\n';
+      final x = text.indexOf('x');
+      expect(typeAt(DartTokenizer(), text, x), TokenType.string);
+    });
+    test('Dart: """ inside an open block comment', () {
+      const text = '/*\n """ \nx\n*/\n';
+      final x = text.indexOf('x');
+      expect(typeAt(DartTokenizer(), text, x), TokenType.blockComment);
+    });
+    test('JS: backticks inside a block comment', () {
+      const text = '/**\n * uses `gh`\n * when available\n */\nx\n';
+      final when = text.indexOf('when');
+      expect(typeAt(JavaScriptTokenizer(), text, when), TokenType.blockComment);
+    });
+    test('JS: backtick in a regex literal opens no template literal', () {
+      const text = 'f(/A`B/);\nconst x = 1;\n';
+      final x = text.indexOf('const');
+      expect(typeAt(JavaScriptTokenizer(), text, x), TokenType.keyword);
+    });
+    test('C: continuation line of a macro', () {
+      const text = '#define F(x) \\\n  ((x) << 2)\nint y;\n';
+      final cont = text.indexOf('((');
+      expect(typeAt(CTokenizer(), text, cont), TokenType.macro);
+    });
+    test('Markdown: other fence inside an open fence', () {
+      const text = '```\n~~~\nx\n';
+      final x = text.indexOf('x');
+      expect(MarkdownTokenizer().findMultiline(text, x)?.delimiter, '```');
+    });
+    test('XML: CDATA inside an open comment', () {
+      const text = '<!--\n<![CDATA[\nx\n-->\n';
+      final x = text.indexOf('x');
+      expect(XmlTokenizer().findMultiline(text, x)?.isComment, true);
+    });
+  });
+
+  test('unclosed quote does not color the next lines', () {
+    const text = 'x = "abc\n/* "\nfoo\n';
+    for (final tk in [DartTokenizer(), CTokenizer(), JavaScriptTokenizer()]) {
+      final strings = tk
+          .tokenize(text, 0, text.length)
+          .where((t) => t.type == TokenType.string);
+      expect(strings, isEmpty, reason: '$tk');
+    }
+  });
+
+  group('same tokens from every line start', () {
+    // Tokenizing from any line start (as when the viewport starts there)
+    // must give the whole text's tokens from that line on, also after edits
+    // (the tokenizer's memo is kept across them).
+    void check(
+      ScanningTokenizer tk,
+      String text, [
+      List<(int, int, String)> edits = const [],
+    ]) {
       void compareAll(String t) {
+        final full = tk.tokenize(t, 0, t.length);
         for (var i = 0; i < t.length; i++) {
           if (i != 0 && t[i - 1] != '\n') continue;
-          final memo = tk.findMultiline(t, i);
-          final full = tk.scanMultiline(t, 0, i);
-          final reason = 'offset $i in ${t.replaceAll('\n', r'\n')}';
-          expect(memo?.delimiter, full?.delimiter, reason: reason);
-          expect(memo?.isComment, full?.isComment, reason: reason);
+          expect(
+            '${tk.tokenize(t, i, t.length)}',
+            '${full.where((x) => x.end > i).toList()}',
+            reason: 'offset $i in ${t.replaceAll('\n', r'\n')}',
+          );
         }
       }
 
@@ -100,10 +161,28 @@ void main() {
         (9, 9, '*/'), // close the comment again
       ]);
     });
-
     test('Dart triple-quoted strings', () {
       const text = "x\nvar s = '''\nabc\n''';\ny\nz\n";
       check(DartTokenizer(), text, [(14, 18, ''), (2, 2, '/*\n'), (2, 5, '')]);
     });
+    test('mixed constructs per language', () {
+      check(DartTokenizer(), 'a\nr"""\n/*\n"""\n"x\n/*\n*/\nb\n');
+      check(CTokenizer(), '#if X \\\n  /* \\\n */\nint a; // */\n"/*"\n');
+      check(CssTokenizer(), 'a {\n  /* x\n  */ color: "/*";\n}\n');
+      check(GoTokenizer(), 'x := `\n/*\n`\n/* `\n*/\ny\n');
+      check(JavaScriptTokenizer(), 'a = `\n\${b}\n/*`;\n/* `x` \n*/\nc\n');
+      check(SwiftTokenizer(), '/* a /* b */\nc */\nlet s = """\nd\n"""\n');
+      check(LuaTokenizer(), '--[==[\n]]\n]==]\ns = [[\n-- x\n]]\n');
+    });
   });
+}
+
+/// Type of the token covering [offset] when tokenizing from the start of
+/// its line, or null.
+TokenType? typeAt(ScanningTokenizer tk, String text, int offset) {
+  final lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+  for (final t in tk.tokenize(text, lineStart, text.length)) {
+    if (t.start <= offset && offset < t.end) return t.type;
+  }
+  return null;
 }

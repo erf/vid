@@ -1,8 +1,6 @@
 import '../token.dart';
 import '../tokenizer.dart';
 
-export '../tokenizer.dart' show Multiline;
-
 /// Regex-based tokenizer for Swift source code.
 ///
 /// Produces tokens with absolute offsets for a given text range.
@@ -145,7 +143,7 @@ class SwiftTokenizer extends ScanningTokenizer {
     'UUID',
   };
 
-  static final _doubleString = RegExp(r'"(?:[^"\\]|\\.)*"');
+  static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
   static final _number = RegExp(
     r'\b(?:0x[0-9a-fA-F][0-9a-fA-F_]*|0o[0-7][0-7_]*|0b[01][01_]*|[0-9][0-9_]*\.?[0-9_]*(?:[eE][+-]?[0-9_]+)?)\b',
   );
@@ -153,65 +151,6 @@ class SwiftTokenizer extends ScanningTokenizer {
   static final _typePattern = RegExp(r'^[A-Z][a-zA-Z0-9_]*$');
   static final _directive = RegExp(r'#[a-zA-Z_][a-zA-Z0-9_]*');
   static final _attribute = RegExp(r'@[a-zA-Z_][a-zA-Z0-9_]*');
-
-  @override
-  Multiline? scanMultiline(String text, int from, int start) {
-    var pos = from;
-    Multiline? state;
-
-    while (pos < start) {
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      // Line comment - skip to end of line
-      if (matchesAt(text, pos, '//')) {
-        final nlPos = text.indexOf('\n', pos);
-        pos = nlPos == -1 ? start : nlPos + 1;
-        continue;
-      }
-
-      // Nested block comment - Swift supports nested /* */ comments
-      if (matchesAt(text, pos, '/*')) {
-        final endPos = _findNestedBlockCommentEnd(text, pos + 2);
-        if (endPos == -1 || endPos >= start) {
-          state = Multiline.blockComment;
-          pos += 2;
-        } else {
-          pos = endPos;
-          state = null;
-        }
-        continue;
-      }
-
-      // Multi-line string literals (""")
-      if (matchesAt(text, pos, '"""')) {
-        final delim = '"""';
-        final searchStart = pos + 3;
-        final endPos = _findMultilineStringEnd(text, searchStart, delim);
-        if (endPos == -1 || endPos >= start) {
-          state = Multiline(delim, isRaw: false);
-          pos = searchStart;
-        } else {
-          pos = endPos + 3;
-          state = null;
-        }
-        continue;
-      }
-
-      // Single-line strings - skip them
-      final dbl = _doubleString.matchAsPrefix(text, pos);
-      if (dbl != null) {
-        pos = dbl.end;
-        continue;
-      }
-
-      pos++;
-    }
-
-    return state;
-  }
 
   /// Find end of a nested block comment.
   /// Swift supports nested /* */ comments.
@@ -327,23 +266,10 @@ class SwiftTokenizer extends ScanningTokenizer {
     return TokenMatch(Token(.string, pos, end), end);
   }
 
-  @override
-  int multilineEnd(String text, int pos, int end, Multiline state) {
-    if (state.isComment) {
-      final idx = _findNestedBlockCommentEnd(text, pos);
-      if (idx == -1) return end;
-      return idx > end ? end : idx;
-    } else {
-      final idx = _findMultilineStringEnd(text, pos, state.delimiter!);
-      if (idx == -1) return end;
-      return idx + 3 > end ? end : idx + 3;
-    }
-  }
-
   int _findMultilineStringEnd(String text, int start, String delim) {
     var pos = start;
     while (pos <= text.length - delim.length) {
-      if (text.substring(pos, pos + delim.length) == delim) {
+      if (text.startsWith(delim, pos)) {
         return pos;
       }
       // Handle escape sequences

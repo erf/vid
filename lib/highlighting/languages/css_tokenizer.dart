@@ -1,8 +1,6 @@
 import '../token.dart';
 import '../tokenizer.dart';
 
-export '../tokenizer.dart' show Multiline;
-
 /// Regex-based tokenizer for CSS files.
 ///
 /// Produces tokens with absolute offsets for a given text range.
@@ -20,10 +18,10 @@ class CssTokenizer extends ScanningTokenizer {
   static final _pseudo = RegExp(r'::?[a-zA-Z-]+(?:\([^)]*\))?');
 
   /// Double-quoted string
-  static final _doubleString = RegExp(r'"(?:[^"\\]|\\.)*"');
+  static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
 
   /// Single-quoted string
-  static final _singleString = RegExp(r"'(?:[^'\\]|\\.)*'");
+  static final _singleString = RegExp(r"'(?:[^'\\\n]|\\.)*'");
 
   /// Numbers with optional units (10px, 1.5em, 100%, etc.)
   static final _number = RegExp(
@@ -98,61 +96,11 @@ class CssTokenizer extends ScanningTokenizer {
   static final _identifier = RegExp(r'[a-zA-Z_][a-zA-Z0-9_-]*');
 
   @override
-  Multiline? scanMultiline(String text, int from, int start) {
-    var pos = from;
-    Multiline? state;
-
-    while (pos < start) {
-      if (isWhitespace(text, pos)) {
-        pos++;
-        continue;
-      }
-
-      // Block comment /* */
-      if (matchesAt(text, pos, '/*')) {
-        final endPos = text.indexOf('*/', pos + 2);
-        if (endPos == -1 || endPos >= start) {
-          state = Multiline.blockComment;
-          pos += 2;
-        } else {
-          pos = endPos + 2;
-          state = null;
-        }
-        continue;
-      }
-
-      // Skip strings
-      final dbl = _doubleString.matchAsPrefix(text, pos);
-      if (dbl != null) {
-        pos = dbl.end;
-        continue;
-      }
-      final sgl = _singleString.matchAsPrefix(text, pos);
-      if (sgl != null) {
-        pos = sgl.end;
-        continue;
-      }
-
-      pos++;
-    }
-
-    return state;
-  }
-
-  @override
-  int multilineEnd(String text, int pos, int end, Multiline state) {
-    final endIdx = text.indexOf('*/', pos);
-    if (endIdx == -1 || endIdx + 2 > end) {
-      return end;
-    }
-    return endIdx + 2;
-  }
-
-  @override
   TokenMatch? matchToken(String text, int pos, int end, List<Token> tokens) {
     // Block comment /* */
     if (matchesAt(text, pos, '/*')) {
-      final endPos = multilineEnd(text, pos + 2, end, Multiline.blockComment);
+      final endIdx = text.indexOf('*/', pos + 2);
+      final endPos = endIdx == -1 ? end : endIdx + 2;
       return TokenMatch(Token(TokenType.blockComment, pos, endPos), endPos);
     }
 

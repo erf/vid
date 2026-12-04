@@ -4,7 +4,7 @@ import '../tokenizer.dart';
 /// Regex-based tokenizer for Bash/shell scripts.
 ///
 /// Produces tokens with absolute offsets for a given text range.
-class BashTokenizer extends Tokenizer {
+class BashTokenizer extends MultilineTokenizer {
   /// Shell keywords
   static const _keywords = {
     'if',

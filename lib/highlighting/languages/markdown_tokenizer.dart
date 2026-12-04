@@ -4,7 +4,7 @@ import '../tokenizer.dart';
 /// Regex-based tokenizer for Markdown files.
 ///
 /// Produces tokens with absolute offsets for a given text range.
-class MarkdownTokenizer extends Tokenizer {
+class MarkdownTokenizer extends MultilineTokenizer {
   /// Code fence marker (``` or ~~~)
   static final _codeFence = RegExp(r'(`{3,}|~{3,})');
 
@@ -134,7 +134,6 @@ class MarkdownTokenizer extends Tokenizer {
   @override
   Multiline? scanMultiline(String text, int from, int rangeStart) {
     var pos = from;
-    Multiline? state;
 
     while (pos < rangeStart) {
       // Only check for code fences at line start
@@ -149,13 +148,8 @@ class MarkdownTokenizer extends Tokenizer {
           final closePos = _findCodeFenceEndSimple(text, searchStart, fence);
           // closePos is the start of the line after the closing fence, so a
           // fence closing right before rangeStart leaves us outside the block.
-          if (closePos == -1 || closePos > rangeStart) {
-            state = Multiline(fence);
-            pos = searchStart;
-          } else {
-            pos = closePos;
-            state = null;
-          }
+          if (closePos == -1 || closePos > rangeStart) return Multiline(fence);
+          pos = closePos;
           continue;
         }
       }
@@ -163,7 +157,7 @@ class MarkdownTokenizer extends Tokenizer {
       pos++;
     }
 
-    return state;
+    return null;
   }
 
   int _findCodeFenceEnd(String text, int pos, int rangeEnd, String fence) {

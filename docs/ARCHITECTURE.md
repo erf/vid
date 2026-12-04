@@ -206,9 +206,13 @@ Rendering is split across focused modules so each concern is isolated:
 - `lib/highlighting/` — `Highlighter` picks a tokenizer by file extension
   and overlays LSP semantic tokens; themes in `theme.dart` (colored themes
   are built with `Theme.palette`). Most tokenizers extend
-  `ScanningTokenizer`, which owns the scan loop; each implements
-  `matchToken`, `multilineEnd` and `scanMultiline`. `Tokenizer.findMultiline`
-  memoizes multiline state per line start, so redraws don't rescan the file.
+  `ScanningTokenizer`, which owns the scan loop and only needs `matchToken`:
+  a token that covers the start of the range (block comment, multiline
+  string) is found by the same `matchToken` scan from an earlier line, so
+  colors don't depend on where the viewport starts. Bash, Markdown and XML
+  extend `MultilineTokenizer` and track their constructs with
+  `scanMultiline`. Both memoize per line start (`LineStartMemo`), so redraws
+  don't rescan the file.
 
 ## LSP and cursor positions
 
