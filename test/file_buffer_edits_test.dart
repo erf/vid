@@ -508,5 +508,30 @@ void main() {
       expect(f.undoList, isEmpty);
       expect(f.modified, false);
     });
+
+    test('replacing the whole text with text ending in a newline', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\ndef\n';
+      applyEdits(f, [TextEdit(0, 8, 'X\nY\n')], e.config);
+      expect(f.text, 'X\nY\n');
+      e.input('u');
+      expect(f.text, 'abc\ndef\n');
+    });
+
+    test('replacing to the end mid-line with text ending in a newline', () {
+      final f = FileBuffer(text: 'ab\n');
+      f.replace(1, 3, 'X\n');
+      expect(f.text, 'aX\n');
+    });
+
+    test('replacing the last line with text without a newline keeps it', () {
+      final f = FileBuffer(text: 'ab\ncd\n');
+      f.replace(3, 6, 'X');
+      expect(f.text, 'ab\nX\n');
+    });
   });
 }

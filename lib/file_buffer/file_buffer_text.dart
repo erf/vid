@@ -24,7 +24,7 @@ extension FileBufferText on FileBuffer {
     assert(start >= 0, 'start must be non-negative');
     assert(start <= text.length, 'start must be within text bounds');
 
-    final actualEnd = protectedEnd(start, end);
+    final actualEnd = protectedEnd(start, end, newText);
 
     // no-op: empty range with empty replacement
     if (start == actualEnd && newText.isEmpty) return;
@@ -36,17 +36,20 @@ extension FileBufferText on FileBuffer {
     updateText(start, actualEnd, newText);
   }
 
-  /// The end offset [replace] actually uses for a range ending at [end].
+  /// The end offset [replace] actually uses to replace up to [end] with
+  /// [newText].
   ///
-  /// Protects the final newline when the range reaches the end of the text,
-  /// unless [start] is itself at a line start (then the preceding newline
-  /// becomes the new final newline).
-  int protectedEnd(int start, int end) {
+  /// When the range reaches the end of the text, the final newline is kept
+  /// unless the text still ends with a newline without it: [newText] ends
+  /// with one, or is empty and the newline before [start] becomes the final
+  /// newline.
+  int protectedEnd(int start, int end, String newText) {
     final len = text.length;
-    if (end >= len && (start == 0 || text[start - 1] != '\n')) {
-      return len - 1;
-    }
-    return end;
+    if (end < len || start == len) return end;
+    final endsWithNewline = newText.isEmpty
+        ? start > 0 && text[start - 1] == '\n'
+        : newText.endsWith('\n');
+    return endsWithNewline ? end : len - 1;
   }
 
   /// add an undo operation (wraps single TextOp in a list for unified undo)
