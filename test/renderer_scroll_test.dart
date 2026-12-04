@@ -58,6 +58,21 @@ void main() {
       expect(rows[0], '  abcd');
     });
 
+    test('no newline symbol on a line that ends left of the window', () {
+      const config = Config(
+        wrapMode: WrapMode.none,
+        newlineSymbol: r'$',
+        scrollMargin: 0,
+        showLineNumbers: false,
+        showDiagnosticSigns: false,
+      );
+      final e = editorWith(config, 'ab\nabcdefghij\n', width: 6);
+      // Cursor at the end of line 2 (col 10) scrolls the window to col 5.
+      final rows = drawScrolled(e, 5, e.file.lineOffset(1) + 10);
+      expect(rows[0], isEmpty);
+      expect(rows[1], r'fghij$');
+    });
+
     test('cursor stays on screen when moving to a long line', () {
       final e = editorWith(_noWrap, 'short\n${'x' * 30}\n', width: 10);
       final f = e.file;

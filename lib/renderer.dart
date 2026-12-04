@@ -426,6 +426,7 @@ class Renderer {
           screenRow: rows.length,
           isCursorLine: isCursorLine,
           tabWidth: config.tabWidth,
+          newlineSymbol: config.newlineSymbol,
           rows: rows,
         ),
         _ => _layoutLineWrapped(
@@ -477,6 +478,7 @@ class Renderer {
     required int screenRow,
     required bool isCursorLine,
     required int tabWidth,
+    required String newlineSymbol,
     required List<_RowPlan> rows,
   }) {
     final line = file.lines[lineNum];
@@ -503,8 +505,13 @@ class Renderer {
       padLeft = slice.padLeft;
     }
 
+    // Draw the newline symbol only where the line ends: not on lines that end
+    // left of the window, and only if the whole symbol fits.
     final lineRenderLength = rendered.renderLength(tabWidth);
-    final drawNewline = viewportCol + contentWidth > lineRenderLength;
+    final drawNewline =
+        lineRenderLength >= viewportCol &&
+        lineRenderLength + newlineSymbol.renderLength(tabWidth) <=
+            viewportCol + contentWidth;
 
     rows.add(
       _RowPlan(
