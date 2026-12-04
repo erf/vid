@@ -73,4 +73,31 @@ void main() {
       expectRange(rangeAfter('abc\ndef\n', 4, 8, ''), 1, 0, 2, 0);
     });
   });
+
+  group('lspPositionToOffset', () {
+    test('a line past the last one is the end of the document', () {
+      final f = FileBuffer(text: 'a\nb\n');
+      expect(lspPositionToOffset(f, 2, 0), 4);
+      expect(lspPositionToOffset(f, 5, 3), 4);
+    });
+
+    test('negative positions are invalid', () {
+      final f = FileBuffer(text: 'a\nb\n');
+      expect(lspPositionToOffset(f, -1, 0), -1);
+      expect(lspPositionToOffset(f, 0, -1), -1);
+    });
+
+    test('an edit replacing the whole document converts', () {
+      final f = FileBuffer(text: 'a\nb\n');
+      final edits = lspEditsToTextEdits(f, [
+        const LspTextEdit(
+          range: LspRange(startLine: 0, startChar: 0, endLine: 2, endChar: 0),
+          newText: 'A\nB\n',
+        ),
+      ]);
+      expect(edits?.map((e) => (e.start, e.end, e.newText)), [
+        (0, 4, 'A\nB\n'),
+      ]);
+    });
+  });
 }

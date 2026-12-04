@@ -8,11 +8,12 @@ import 'lsp_protocol.dart';
 /// LSP `character` is a UTF-16 code unit offset within the line, and Dart
 /// String offsets are also UTF-16 code units — so the character can be used
 /// directly as an offset into the line text (no conversion needed).
-/// Out-of-range values return -1.
+/// As the spec says, a character past the end of its line is the end of the
+/// line, and a line past the last one is the end of the document (servers
+/// end whole-document edits at (lineCount, 0)). Negative values return -1.
 int lspPositionToOffset(FileBuffer file, int line, int char) {
-  if (line < 0 || line >= file.lines.length || char < 0) {
-    return -1;
-  }
+  if (line < 0 || char < 0) return -1;
+  if (line >= file.lines.length) return file.text.length;
   final lineStart = file.lineOffset(line);
   final lineLength = file.lines[line].length;
   return lineStart + char.clamp(0, lineLength);
@@ -20,9 +21,9 @@ int lspPositionToOffset(FileBuffer file, int line, int char) {
 
 /// Convert LSP text edits to buffer [TextEdit]s.
 ///
-/// Returns null if any edit has an out-of-range position (e.g. the server's
-/// view of the document is stale), so callers never apply a partial or
-/// corrupt set of edits.
+/// Returns null if any edit has an invalid range (a negative position, or
+/// a start after its end), so callers never apply a partial or corrupt set
+/// of edits.
 List<TextEdit>? lspEditsToTextEdits(FileBuffer file, List<LspTextEdit> edits) {
   final result = <TextEdit>[];
   for (final edit in edits) {
