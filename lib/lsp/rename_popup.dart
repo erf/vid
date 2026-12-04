@@ -20,7 +20,9 @@ class RenamePopup {
   static Future<void> show(Editor editor, FileBuffer file) async {
     final t = lspTarget(editor, file);
     if (t == null) return;
-    final (lsp: _, :protocol, :uri, :line, character: char) = t;
+    final (:lsp, :protocol, :uri, :line, character: char) = t;
+    // The position (and the server's edits) are for the current text.
+    final version = lsp.documentVersion(uri);
 
     // First, call prepareRename to validate and get current name
     editor.showMessage(Message.info('Preparing rename...'));
@@ -67,7 +69,7 @@ class RenamePopup {
       editor.showMessage(Message.info('Finding references...'));
       editor.requestDraw();
 
-      final locations = await t.lsp.findReferences(t);
+      final locations = await lsp.findReferences(t);
 
       if (locations.isEmpty) {
         editor.showMessage(Message.error('No references found'));
@@ -77,15 +79,7 @@ class RenamePopup {
       editor.clearMessage();
 
       // Show rename popup with references and input field
-      _showRenamePopup(
-        editor,
-        protocol,
-        uri,
-        line,
-        char,
-        currentName,
-        locations,
-      );
+      _showRenamePopup(editor, t, version, currentName, locations);
     } catch (e) {
       editor.showMessage(Message.error('LSP error: $e'));
     }
@@ -94,10 +88,8 @@ class RenamePopup {
   /// Show popup with references and input field for new name.
   static void _showRenamePopup(
     Editor editor,
-    LspProtocol protocol,
-    String uri,
-    int line,
-    int char,
+    LspTarget t,
+    int? version,
     String currentName,
     List<LspLocation> locations,
   ) {
@@ -130,20 +122,19 @@ class RenamePopup {
             return;
           }
           editor.closePopup();
-          _performRename(editor, protocol, uri, line, char, newName);
+          _performRename(editor, t, version, newName);
         },
         onCancel: () => editor.closePopup(),
       ),
     );
   }
 
-  /// Perform the actual rename operation.
+  /// Perform the actual rename operation, unless the buffer changed since
+  /// [version].
   static Future<void> _performRename(
     Editor editor,
-    LspProtocol protocol,
-    String uri,
-    int line,
-    int char,
+    LspTarget t,
+    int? version,
     String newName,
   ) async {
     if (newName.isEmpty) {
@@ -154,7 +145,17 @@ class RenamePopup {
     editor.showMessage(Message.info('Renaming...'));
 
     try {
-      final workspaceEdit = await protocol.rename(uri, line, char, newName);
+      final workspaceEdit = await t.protocol.rename(
+        t.uri,
+        t.line,
+        t.character,
+        newName,
+      );
+
+      if (t.lsp.documentVersion(t.uri) != version) {
+        editor.showMessage(Message.error('Buffer changed, rename cancelled'));
+        return;
+      }
 
       if (workspaceEdit == null || workspaceEdit.isEmpty) {
         editor.showMessage(Message.error('Rename returned no changes'));

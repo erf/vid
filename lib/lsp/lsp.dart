@@ -89,6 +89,11 @@ class Lsp {
 
   bool get isConnected => _clients.values.any((c) => c.isConnected);
 
+  /// The version last sent to the server for [uri] (null if not open).
+  /// It changes on every edit, so a request whose answer depends on the
+  /// text can check it to drop answers for an older text.
+  int? documentVersion(String uri) => _documents.version(uri);
+
   /// Whether semantic tokens are available for a given file.
   bool supportsSemanticTokensFor(String? path) {
     if (path == null) return false;

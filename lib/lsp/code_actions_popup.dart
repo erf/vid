@@ -31,6 +31,7 @@ class CodeActionsPopup {
         .toList();
 
     editor.showMessage(Message.info('Fetching code actions...'));
+    final version = lsp.documentVersion(uri);
 
     try {
       final actions = await protocol.codeAction(
@@ -45,6 +46,12 @@ class CodeActionsPopup {
       );
 
       editor.clearMessage();
+
+      // Actions carry edits for the text they were computed for.
+      if (lsp.documentVersion(uri) != version) {
+        editor.showMessage(Message.error('Buffer changed, try again'));
+        return;
+      }
 
       if (actions == null || actions.isEmpty) {
         editor.showMessage(Message.info('No code actions available'));

@@ -129,11 +129,14 @@ enum FormatResult {
 /// Returns the result of the formatting operation.
 /// If [showMessages] is true (default), shows status messages to the user.
 /// If [redraw] is true (default), redraws the editor after formatting.
+/// The edits are dropped if the buffer changes before they arrive, or if
+/// they take longer than [timeout].
 Future<FormatResult> formatBuffer(
   Editor e,
   FileBuffer f, {
   bool showMessages = true,
   bool redraw = true,
+  Duration timeout = const Duration(seconds: 30),
 }) async {
   final lsp = e.lsp;
   if (lsp == null) {
@@ -156,13 +159,22 @@ Future<FormatResult> formatBuffer(
   }
 
   final uri = fileUri(path);
+  final version = lsp.documentVersion(uri);
 
   try {
     final lspEdits = await protocol.formatting(
       uri,
       tabSize: e.config.tabWidth,
       insertSpaces: true,
+      timeout: timeout,
     );
+
+    if (lsp.documentVersion(uri) != version) {
+      if (showMessages) {
+        e.showMessage(Message.error('Format failed: buffer changed'));
+      }
+      return FormatResult.error;
+    }
 
     if (lspEdits == null || lspEdits.isEmpty) {
       if (showMessages) e.showMessage(Message.info('No formatting changes'));
@@ -209,13 +221,24 @@ bool shouldFormatOnSave(Editor e, FileBuffer f) {
   return langs.contains(languageId);
 }
 
+/// How long a save waits for format-on-save before saving unformatted.
+const formatOnSaveTimeout = Duration(seconds: 3);
+
 /// Format buffer on save if configured.
 ///
 /// Returns true if formatting was applied successfully.
-/// Shows no messages by default since it's part of the save flow.
+/// Shows no messages by default since it's part of the save flow, and
+/// waits at most [formatOnSaveTimeout], so a hung server can't hold up the
+/// save.
 Future<bool> maybeFormatOnSave(Editor e, FileBuffer f) async {
   if (!shouldFormatOnSave(e, f)) return false;
 
-  final result = await formatBuffer(e, f, showMessages: false, redraw: false);
+  final result = await formatBuffer(
+    e,
+    f,
+    showMessages: false,
+    redraw: false,
+    timeout: formatOnSaveTimeout,
+  );
   return result == FormatResult.success;
 }

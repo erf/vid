@@ -388,11 +388,12 @@ class LspProtocol {
     String uri, {
     int tabSize = 2,
     bool insertSpaces = true,
+    Duration timeout = const Duration(seconds: 30),
   }) async {
     final resultData = await _request('textDocument/formatting', {
       'textDocument': {'uri': uri},
       'options': {'tabSize': tabSize, 'insertSpaces': insertSpaces},
-    });
+    }, timeout: timeout);
 
     // Returns TextEdit[] or null
     if (resultData is List) {
