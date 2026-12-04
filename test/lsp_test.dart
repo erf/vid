@@ -218,6 +218,18 @@ void main() {
       expect(t.e.popup?.items.map((i) => i.label), ['* fix']);
     });
 
+    test('apply the edit, then run the command', () async {
+      t = FakeLspEditor.create();
+      final f = await t.openAndWait('a.fake', 'abc\n');
+      await CodeActionsPopup.show(t.e, f);
+      t.e.popup!.invokeSelect();
+      expect(f.text, '!abc\n');
+      await waitFor(
+        () async =>
+            (await t.received()).any((m) => m.$1 == 'workspace/executeCommand'),
+      );
+    });
+
     test('are dropped when the buffer changed meanwhile', () async {
       t = FakeLspEditor.create(['--code-action-delay-ms=300']);
       final f = await t.openAndWait('a.fake', 'abc\n');

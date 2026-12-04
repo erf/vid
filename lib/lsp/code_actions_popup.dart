@@ -139,34 +139,40 @@ class CodeActionsPopup {
     LspProtocol protocol,
     LspCodeAction action,
   ) async {
-    // If action has an edit, apply it
-    if (action.edit != null && !action.edit!.isEmpty) {
-      final result = applyWorkspaceEdit(editor, action.edit!);
-      if (result.success) {
-        editor.showMessage(
-          Message.info('Applied: ${action.title} (${result.summary})'),
-        );
-      } else {
-        editor.showMessage(Message.error(result.error ?? 'Failed to apply'));
-      }
+    final edit = action.edit;
+    final command = action.command;
+    final hasEdit = edit != null && !edit.isEmpty;
+    if (!hasEdit && command == null) {
+      editor.showMessage(Message.error('Action has no edit or command'));
       return;
     }
 
-    // If action has a command, execute it
-    if (action.command != null) {
+    // With both, the edit is applied first, then the command is run.
+    String? summary;
+    if (hasEdit) {
+      final result = applyWorkspaceEdit(editor, edit);
+      if (!result.success) {
+        editor.showMessage(Message.error(result.error ?? 'Failed to apply'));
+        return;
+      }
+      summary = result.summary;
+    }
+
+    if (command != null) {
       try {
-        await protocol.executeCommand(
-          action.command!.command,
-          action.command!.arguments,
-        );
-        editor.showMessage(Message.info('Executed: ${action.title}'));
+        await protocol.executeCommand(command.command, command.arguments);
       } catch (e) {
         editor.showMessage(Message.error('Command failed: $e'));
+        return;
       }
-      return;
     }
 
-    // Action has neither edit nor command - shouldn't happen
-    editor.showMessage(Message.error('Action has no edit or command'));
+    editor.showMessage(
+      Message.info(
+        summary != null
+            ? 'Applied: ${action.title} ($summary)'
+            : 'Executed: ${action.title}',
+      ),
+    );
   }
 }

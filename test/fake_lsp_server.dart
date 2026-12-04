@@ -4,7 +4,8 @@
 // every message it receives, and answers:
 // - textDocument/formatting: one edit that upper-cases the whole document,
 //   ending at the end-of-document position (lineCount, 0)
-// - textDocument/codeAction: one quick fix
+// - textDocument/codeAction: one quick fix that inserts '!' at the start of
+//   the document, then runs a command
 // - fake/text {uri}: the server's copy of a document
 // - fake/received: [{method, uri}] of every message received
 // - fake/publish {uri, lines}: publish one diagnostic per line
@@ -96,7 +97,20 @@ Future<void> _handle(
         {
           'title': 'fix',
           'kind': 'quickfix',
-          'edit': {'changes': {}},
+          'edit': {
+            'changes': {
+              uri: [
+                {
+                  'range': {
+                    'start': {'line': 0, 'character': 0},
+                    'end': {'line': 0, 'character': 0},
+                  },
+                  'newText': '!',
+                },
+              ],
+            },
+          },
+          'command': {'title': 'fix', 'command': 'fake.fix'},
         },
       ]);
     case 'fake/text':
