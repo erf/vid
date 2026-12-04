@@ -179,18 +179,26 @@ class Lsp {
 
     final serverKey = _serverKeyForConfig(config);
 
-    // Start server if not already running
+    // Start server if not already running. Buffers opened while it starts
+    // can't be opened yet, so open them all once it is ready.
     if (!_clients.containsKey(serverKey)) {
-      // Start server async and open document when ready
       _startLspServer(config).then((success) {
-        if (success) {
-          _openDocumentWithServer(file, uri, serverKey);
-        }
+        if (success) _openBuffersWithServer(serverKey);
       });
       return;
     }
 
     _openDocumentWithServer(file, uri, serverKey);
+  }
+
+  /// Open every buffer handled by [serverKey] that isn't open yet.
+  void _openBuffersWithServer(String serverKey) {
+    for (final buffer in editor.buffers) {
+      final path = buffer.absolutePath;
+      if (path != null && _serverKeyForPath(path) == serverKey) {
+        _openDocumentWithServer(buffer, fileUri(path), serverKey);
+      }
+    }
   }
 
   /// Open a document with a specific LSP server.
@@ -252,9 +260,11 @@ class Lsp {
 
     final uri = fileUri(file.absolutePath!);
 
-    // Ensure document is open
+    // Open the document if needed. didOpen sends the text with this change
+    // in it, so the change itself must not be sent too.
     if (!_documents.isOpen(uri)) {
       onFileOpen(file);
+      return;
     }
 
     final serverKey = _documents.serverFor(uri);

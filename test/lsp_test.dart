@@ -89,6 +89,24 @@ void main() {
   late FakeLspEditor t;
   tearDown(() => t.dispose());
 
+  group('document sync', () {
+    test('opens every buffer once its server has started', () async {
+      t = FakeLspEditor.create(['--init-delay-ms=200']);
+      final a = t.open('a.fake', 'a\n');
+      final b = t.open('b.fake', 'b\n');
+      await waitFor(() async => await t.serverText(a) != null);
+      expect(await t.serverText(b), 'b\n');
+    });
+
+    test('an edit that opens the document is sent once', () async {
+      t = FakeLspEditor.create();
+      final f = await t.openAndWait('a.fake', 'abc\n');
+      t.lsp.onBufferClose(f);
+      f.insertAt(0, 'x', config: t.e.config);
+      expect(await t.serverText(f), 'xabc\n');
+    });
+  });
+
   group('format', () {
     test('applies an edit replacing the whole document', () async {
       t = FakeLspEditor.create();
