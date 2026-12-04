@@ -69,6 +69,32 @@ void main() {
     });
   });
 
+  group('LspCodeAction.fromJson', () {
+    test('a Command', () {
+      final a = LspCodeAction.fromJson({
+        'title': 'Run',
+        'command': 'run',
+        'arguments': [1],
+      });
+      expect(a.command?.command, 'run');
+      expect(a.command?.arguments, [1]);
+      expect(a.edit, isNull);
+    });
+
+    test('a CodeAction without kind, with an edit and a command', () {
+      final a = LspCodeAction.fromJson({
+        'title': 'Fix',
+        'edit': {
+          'changes': {'file:///a': <Object>[]},
+        },
+        'command': {'title': 'After', 'command': 'after'},
+      });
+      expect(a.kind, isNull);
+      expect(a.edit?.changes.keys, ['file:///a']);
+      expect(a.command?.command, 'after');
+    });
+  });
+
   group('replacedLspRange', () {
     LspRange rangeAfter(String before, int start, int end, String insert) {
       final f = FileBuffer(text: before);

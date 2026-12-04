@@ -781,11 +781,9 @@ class LspCodeAction {
 
   factory LspCodeAction.fromJson(Map<String, dynamic> json) {
     // Can be either a Command or a CodeAction
-    // Command has: title, command, arguments
-    // CodeAction has: title, kind, edit, command, isPreferred
-    final isCommand = json.containsKey('command') && !json.containsKey('kind');
-
-    if (isCommand) {
+    // Command has: title, command (a string), arguments
+    // CodeAction has: title, kind?, edit?, command? (a Command), isPreferred?
+    if (json['command'] is String) {
       // It's a Command, wrap it
       return LspCodeAction(
         title: json['title'] as String,
