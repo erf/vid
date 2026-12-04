@@ -351,32 +351,38 @@ class Renderer {
     required int cursorLine,
     required int cursorRenderCol,
   }) {
-    int numLines = terminal.height - 1;
+    final numLines = terminal.height - 1;
 
-    // Try layout from current viewport
-    var result = _layoutLines(
+    _RenderResult? layout({int skipRows = 0}) => _layoutLines(
       file: file,
       config: config,
       viewportCol: viewportCol,
       cursorLine: cursorLine,
       cursorRenderCol: cursorRenderCol,
       numLines: numLines,
+      skipRows: skipRows,
     );
+
+    // Try layout from current viewport
+    var result = layout();
 
     // In wrap mode, if cursor not found, scroll viewport down until visible
     if (result == null && config.wrapMode != .none) {
-      int viewportLine = file.lineNumber(file.viewport);
+      var viewportLine = file.lineNumber(file.viewport);
       while (result == null && viewportLine < cursorLine) {
         viewportLine++;
         file.viewport = file.lineOffset(viewportLine);
-        result = _layoutLines(
-          file: file,
-          config: config,
-          viewportCol: viewportCol,
-          cursorLine: cursorLine,
-          cursorRenderCol: cursorRenderCol,
-          numLines: numLines,
-        );
+        result = layout();
+      }
+
+      // The cursor line alone is taller than the screen: skip its first rows
+      // so the cursor's row is the last one.
+      if (result == null) {
+        final rowsToCursor = _wrapChunks(
+          file.lineTextAt(cursorLine).tabsToSpaces(config.tabWidth),
+          config,
+        ).takeWhile((c) => c.col <= cursorRenderCol).length;
+        result = layout(skipRows: max(0, rowsToCursor - numLines));
       }
     }
 
@@ -385,7 +391,8 @@ class Renderer {
   }
 
   /// Calculate layout for visible lines, producing one [_RowPlan] per screen
-  /// row. Returns null if the cursor is not on screen (wrap mode retry).
+  /// row, leaving out the first [skipRows] wrap rows of the first line.
+  /// Returns null if the cursor is not on screen (wrap mode retry).
   _RenderResult? _layoutLines({
     required FileBuffer file,
     required Config config,
@@ -393,6 +400,7 @@ class Renderer {
     required int cursorLine,
     required int cursorRenderCol,
     required int numLines,
+    int skipRows = 0,
   }) {
     final rows = <_RowPlan>[];
     int? cursorScreenRow;
@@ -423,14 +431,12 @@ class Renderer {
         ),
         _ => _layoutLineWrapped(
           file: file,
+          config: config,
           lineNum: lineNum,
-          screenRow: rows.length,
           numLines: numLines,
           isCursorLine: isCursorLine,
           cursorRenderCol: cursorRenderCol,
-          tabWidth: config.tabWidth,
-          breakat: config.wrapMode == .word ? config.breakat : null,
-          newlineSymbol: config.newlineSymbol,
+          skipRows: rows.isEmpty ? skipRows : 0,
           rows: rows,
         ),
       };
@@ -526,120 +532,122 @@ class Renderer {
     );
   }
 
-  /// Layout a wrapped line, appending one row plan per screen row. When
-  /// [breakat] is null, uses character wrap; otherwise attempts to break at
-  /// characters in [breakat] (word wrap). All wrap positions are tracked in
-  /// render columns (see [_nextWrapChunk]); the layout is the single source
-  /// of truth for what [_emitRows] draws.
+  /// Layout a wrapped line, appending one row plan per screen row until the
+  /// screen is full, leaving out its first [skipRows] rows. The layout is the
+  /// single source of truth for what [_emitRows] draws.
+  ///
+  /// The cursor's screen row is null when it is in a row that isn't drawn.
   ({int? cursorScreenRow, int cursorWrapCol}) _layoutLineWrapped({
     required FileBuffer file,
+    required Config config,
     required int lineNum,
-    required int screenRow,
     required int numLines,
     required bool isCursorLine,
     required int cursorRenderCol,
-    required int tabWidth,
-    required String? breakat,
-    required String newlineSymbol,
+    required int skipRows,
     required List<_RowPlan> rows,
   }) {
     final line = file.lines[lineNum];
     final original = file.text.substring(line.start, line.end);
-    final rendered = original.tabsToSpaces(tabWidth);
-    final lineStart = line.start;
-    final lineLength = line.end - line.start;
+    final rendered = original.tabsToSpaces(config.tabWidth);
 
     int? cursorScreenRow;
     var cursorWrapCol = 0;
-    var wrapCol = 0;
-    var firstWrap = true;
-    var lastScreenRow = screenRow;
-    var lastWrapCol = 0;
-    final totalWidth = rendered.renderLength(tabWidth);
-    final newlineWidth = newlineSymbol.renderLength(tabWidth);
-
     _RowPlan? lastRow;
-    while (wrapCol < totalWidth || firstWrap) {
-      if (screenRow >= numLines) break;
-
-      final isLastChunk = totalWidth - wrapCol <= contentWidth;
-      final budget = isLastChunk ? contentWidth - newlineWidth : contentWidth;
-
-      final chunkInfo = _nextWrapChunk(
-        rendered,
-        wrapCol,
-        budget,
-        totalWidth,
-        tabWidth,
-        breakat,
-      );
-      final chunk = chunkInfo.$1;
-      final chunkEnd = chunkInfo.end;
-      final chunkWidth = chunkInfo.width;
+    var isLineEndShown = true;
+    var index = skipRows;
+    for (final c in _wrapChunks(rendered, config).skip(skipRows)) {
+      if (rows.length >= numLines) {
+        isLineEndShown = false;
+        break;
+      }
 
       var offsetInLine = 0;
       var raw = '';
       var padLeft = 0;
-      if (chunk.isNotEmpty) {
+      if (c.chunk.isNotEmpty) {
         final slice = _renderedToOriginalSlice(
           original,
-          wrapCol,
-          wrapCol + chunkWidth,
-          tabWidth,
+          c.col,
+          c.col + c.width,
+          config.tabWidth,
         );
         offsetInLine = slice.offsetInLine;
         raw = slice.slice;
         padLeft = slice.padLeft;
       }
 
-      final row = _RowPlan(
+      lastRow = _RowPlan(
         lineNum: lineNum,
-        lineStart: lineStart,
-        lineLength: lineLength,
+        lineStart: line.start,
+        lineLength: line.end - line.start,
         offsetInLine: offsetInLine,
-        chunk: chunk,
+        chunk: c.chunk,
         raw: raw,
         padLeft: padLeft,
-        wrapCol: wrapCol,
-        isFirstWrap: firstWrap,
+        wrapCol: c.col,
+        isFirstWrap: index++ == 0,
       );
-      rows.add(row);
-      lastRow = row;
+      rows.add(lastRow);
 
-      if (isCursorLine) {
-        if (cursorRenderCol >= wrapCol && cursorRenderCol < chunkEnd) {
-          cursorScreenRow = screenRow + 1;
-          cursorWrapCol = wrapCol;
-        }
-        lastScreenRow = screenRow + 1;
-        lastWrapCol = wrapCol;
+      if (isCursorLine &&
+          cursorRenderCol >= c.col &&
+          cursorRenderCol < c.col + c.width) {
+        cursorScreenRow = rows.length;
+        cursorWrapCol = c.col;
       }
-
-      wrapCol = chunkEnd;
-      screenRow++;
-      firstWrap = false;
-
-      if (rendered.isEmpty) break;
     }
 
-    // Newline symbol is drawn after the last wrap row of this line.
-    lastRow?.drawNewline = true;
-
-    if (isCursorLine && cursorScreenRow == null) {
-      cursorScreenRow = lastScreenRow;
-      cursorWrapCol = lastWrapCol;
+    // The newline symbol is drawn after the last row of the line, if it is on
+    // screen. A cursor at the end of the line is on that row too.
+    if (isLineEndShown && lastRow != null) {
+      lastRow.drawNewline = true;
+      if (isCursorLine && cursorScreenRow == null) {
+        cursorScreenRow = rows.length;
+        cursorWrapCol = lastRow.wrapCol;
+      }
     }
 
     return (cursorScreenRow: cursorScreenRow, cursorWrapCol: cursorWrapCol);
   }
 
+  /// The rows a line wraps into, lazily: each row's text (tab-expanded), the
+  /// render column it starts at and its width. The last row leaves room for
+  /// the newline symbol. An empty line has one empty row.
+  Iterable<({String chunk, int col, int width})> _wrapChunks(
+    String rendered,
+    Config config,
+  ) sync* {
+    final tabWidth = config.tabWidth;
+    final breakat = config.wrapMode == .word ? config.breakat : null;
+    final newlineWidth = config.newlineSymbol.renderLength(tabWidth);
+    final totalWidth = rendered.renderLength(tabWidth);
+    var col = 0;
+    do {
+      final isLastChunk = totalWidth - col <= contentWidth;
+      final budget = isLastChunk ? contentWidth - newlineWidth : contentWidth;
+      final (chunk, :end, :width) = _nextWrapChunk(
+        rendered,
+        col,
+        budget,
+        totalWidth,
+        tabWidth,
+        breakat,
+      );
+      yield (chunk: chunk, col: col, width: width);
+      // No room for even one char (a zero-width one first): stop, not hang
+      if (end == col) break;
+      col = end;
+    } while (col < totalWidth);
+  }
+
   /// Compute the next wrap chunk starting at render column [wrapCol].
   ///
   /// Returns the chunk string and its rendered width. The chunk never exceeds
-  /// [budget] columns and never splits a grapheme cluster. The returned width
-  /// is always > 0 when [wrapCol] < [totalWidth]: if a wide char cannot fit
-  /// the budget it is emitted anyway (overflowing by one column) to guarantee
-  /// forward progress.
+  /// [budget] columns and never splits a grapheme cluster. If a wide char
+  /// cannot fit the budget it is emitted anyway (overflowing by one column)
+  /// to make progress; only a zero-width cluster with no budget left gives
+  /// width 0 before [totalWidth].
   ///
   /// Word wrap ([breakat] non-null): break after the last breakat char in the
   /// chunk, but only when the pre-break portion is more than half of [budget];

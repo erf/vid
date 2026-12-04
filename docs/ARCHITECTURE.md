@@ -192,8 +192,9 @@ clicks are not recorded.
 Rendering is split across focused modules so each concern is isolated:
 
 - `lib/renderer.dart` — top-level frame composition; owns the
-  layout pipeline, line wrapping (`_layoutLineWrapped`, with an optional
-  `breakat` for word wrap), and scroll/viewport math.
+  layout pipeline, line wrapping (`_wrapChunks`, which breaks at `breakat`
+  for word wrap), and scroll/viewport math. A wrapped line taller than the
+  screen is drawn from the row that puts the cursor on the bottom row.
 - `lib/gutter.dart` — `GutterRenderer`, `GutterSign(s)`. Owns gutter width,
   gutter-cell rendering, and end-of-line newline-symbol rendering.
   `GutterSigns.fromLsp` builds the signs from LSP diagnostics and code

@@ -23,9 +23,14 @@ final _ansi = RegExp(r'\x1b\[[0-9;?]*[A-Za-z]');
 String _strip(String s) => s.replaceAll(_ansi, '');
 
 void main() {
-  Editor editorWith(Config config, String text, {int width = 10}) {
+  Editor editorWith(
+    Config config,
+    String text, {
+    int width = 10,
+    int height = 10,
+  }) {
     final e = Editor(
-      terminal: TestTerminal(width: width, height: 10),
+      terminal: TestTerminal(width: width, height: height),
       redraw: false,
       config: config,
     );
@@ -185,6 +190,58 @@ void main() {
       final e = editorWith(_charConfig, 'abcdefghij\n', width: 5);
       e.file.cursor = 10; // end of line
       expect(cursorPos(e), (3, 2)); // right after 'j', on the symbol
+    });
+
+    test('scrolls when the cursor is in a row cut off at the bottom', () {
+      // Line 2 wraps into rows at col 0, 5, 10, ...; the screen has 3 rows, so
+      // with line 1 on top the cursor's row (col 10) is cut off.
+      final e = editorWith(
+        _charConfig,
+        'a\n${'x' * 20}\n',
+        width: 5,
+        height: 4,
+      );
+      e.file.cursor = e.file.lineOffset(1) + 10;
+      expect(cursorPos(e), (3, 1));
+      expect(e.file.lineNumber(e.file.viewport), 1);
+    });
+
+    test('line taller than the screen shows the cursor row at the bottom', () {
+      // 40 cols at width 5 is 9 rows; the screen has 3. Rows of 5 columns
+      // start at col 0, 5, ...; the cursor (col 35) is on row 8 (0-based 7).
+      final e = editorWith(
+        _charConfig,
+        '${'abcdefghij' * 4}\n',
+        width: 5,
+        height: 4,
+      );
+      e.file.cursor = 35;
+      expect(cursorPos(e), (3, 1));
+      final rows = drawRows(e);
+      expect(rows.take(2), ['fghij', 'abcde']);
+      expect(rows[2], startsWith('fghi'));
+    });
+
+    test('no room for a zero-width char does not hang', () {
+      // Width 1 minus the newline symbol leaves no room on the last row, and
+      // the zero-width char takes none. Without the guard in _wrapChunks this
+      // loops forever (a test timeout can't stop a synchronous loop).
+      final e = editorWith(_charConfig, '\u200Ba\n', width: 1, height: 4);
+      e.file.cursor = 2;
+      cursorPos(e);
+    });
+
+    test('no newline symbol on a line that continues below the screen', () {
+      final e = editorWith(
+        _charConfig.copyWith(newlineSymbol: r'$'),
+        '${'x' * 20}\n',
+        width: 5,
+        height: 4,
+      );
+      final rows = drawRows(e);
+      // The status bar follows the last row in the output.
+      expect(rows[2], startsWith('xxxxx'));
+      expect(rows[2], isNot(contains(r'$')));
     });
 
     test('end-of-line cursor on short wrapped line', () {
