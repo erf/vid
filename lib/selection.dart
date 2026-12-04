@@ -125,6 +125,22 @@ List<Selection> mergeSelections(List<Selection> selections) {
   return merged;
 }
 
+/// Merge the ranges in [sorted] (sorted by start) that overlap into one
+/// forward range each. Ranges that only touch stay apart, so each keeps its
+/// own yank piece.
+List<Selection> mergeOverlappingRanges(List<Selection> sorted) {
+  final merged = <Selection>[];
+  for (final r in sorted) {
+    final last = merged.lastOrNull;
+    if (last != null && (r.start < last.end || r == last)) {
+      merged.last = Selection(last.start, max(last.end, r.end));
+    } else {
+      merged.add(r);
+    }
+  }
+  return merged;
+}
+
 /// Move the item at [index] to the front of [list].
 ///
 /// No-op if [index] is `<= 0` or out of bounds. This is the canonical

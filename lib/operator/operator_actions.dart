@@ -22,8 +22,9 @@ void yankRanges(
   e.terminal.write(Ansi.copyToClipboard(e.yankBuffer!.text));
 }
 
-/// Sort [ranges] by start position, resolve the main cursor's index relative
-/// to [primaryCursor], and dispatch to [op.applyToRanges].
+/// Sort [ranges] by start position, merge the ones that overlap (cursors
+/// in the same word or line), resolve the main cursor's index relative to
+/// the primary cursor, and dispatch to [op.applyToRanges].
 ///
 /// This is the shared tail used by every path that resolves ranges (motion +
 /// operator, visual selections, text objects) before executing an operator.
@@ -38,7 +39,7 @@ bool applyOperatorToRanges(
 }) {
   if (ranges.isEmpty) return false;
 
-  final sorted = ranges.sortedByStart();
+  final sorted = mergeOverlappingRanges(ranges.sortedByStart());
   final primaryCursor = f.selections.first.cursor;
   final mainIndex = findMainIndex(sorted, primaryCursor);
   op.applyToRanges(e, f, sorted, mainIndex, linewise: linewise);

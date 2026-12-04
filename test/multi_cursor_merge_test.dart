@@ -3,6 +3,7 @@ import 'package:test/test.dart';
 import 'package:vid/line_edit/line_edit_actions.dart';
 import 'package:vid/editor.dart';
 import 'package:vid/modes.dart';
+import 'package:vid/selection.dart';
 
 void main() {
   test(
@@ -71,5 +72,46 @@ void main() {
       1,
       reason: 'Cursors at same position should merge',
     );
+  });
+
+  group('cursors whose operator ranges overlap', () {
+    Editor editor(String text, List<int> cursors) {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      e.file.text = text;
+      e.file.selections = [for (final c in cursors) Selection.collapsed(c)];
+      return e;
+    }
+
+    test('gUw changes the word once', () {
+      final e = editor('hello world\n', [0, 2]);
+      e.input('gUw');
+      expect(e.file.text, 'HELLO world\n');
+      expect(e.file.selections, [Selection.collapsed(0)]);
+    });
+
+    test('dw deletes the word once and leaves one cursor', () {
+      final e = editor('hello world\n', [2, 0]);
+      e.input('dw');
+      expect(e.file.text, 'world\n');
+      expect(e.file.selections, [Selection.collapsed(0)]);
+    });
+
+    test('cc on one line leaves one empty line', () {
+      final e = editor('one\ntwo\n', [0, 2]);
+      e.input('cc');
+      expect(e.file.text, '\ntwo\n');
+      expect(e.file.selections, [Selection.collapsed(0)]);
+      e.input('x\x1bu');
+      expect(e.file.text, 'one\ntwo\n');
+    });
+
+    test('ranges that only touch stay apart', () {
+      final e = editor('ab\n', [0, 1]);
+      e.input('yl');
+      expect(e.yankBuffer!.pieces, ['a', 'b']);
+    });
   });
 }
