@@ -7,6 +7,18 @@ actual bindings.
 
 `Ctrl+C` works like `Escape` in every mode.
 
+## Differences from vim
+
+vid treats the text as one stream, not as separate lines. Motions cross line ends, and a newline is a character like any other:
+
+- `h`, `l` and `Space` move over line ends, and the cursor can rest on a newline. `x`, `X`, `dl` and `dh` at a line end or start join the lines.
+- `f`, `t`, `F`, `T` (and `;`, `,`) search the whole text, not only the current line.
+- `dw` on the last word of a line deletes up to the next word, newline included. `cw` is `c` followed by `w` (vim treats it as `ce`).
+- `J` deletes the newline only (vim's `gJ`), and a count repeats it: `2J` is `J` twice.
+- `{` and `}` stop at every empty line, and go to the start or end of the text when there is no paragraph left.
+- A motion that cannot go all the way goes as far as it can, and an operator still applies: `dj` on the last line deletes that line (vim does nothing).
+- `*` and `#` match the word as plain text, also inside longer words. Searches do not wrap around the end of the text.
+
 ## Normal Mode
 
 ### Navigation
