@@ -1,9 +1,11 @@
+import 'dart:math';
+
 import 'package:termio/termio.dart';
 
 import 'config.dart';
 import 'file_buffer/file_buffer.dart';
 import 'highlighting/highlighter.dart';
-import '../string_ext.dart';
+import 'string_ext.dart';
 
 /// Renders the bottom status bar and the command/search input line.
 class StatusBar {
@@ -14,20 +16,23 @@ class StatusBar {
 
   /// Draw the command/search input line at the bottom of the screen.
   void drawLineEdit(StringBuffer buffer, FileBuffer file) {
-    final String lineEdit = file.input.lineEdit;
-
-    buffer.write(Ansi.cursor(x: 1, y: terminal.height));
-    if (file.mode == .search) {
-      buffer.write('/$lineEdit ');
-    } else if (file.mode == .searchBackward) {
-      buffer.write('?$lineEdit ');
-    } else {
-      buffer.write(':$lineEdit ');
-    }
+    final lineEdit = file.input.lineEdit;
+    final prompt = switch (file.mode) {
+      .search => '/',
+      .searchBackward => '?',
+      _ => ':',
+    };
     final beforeCursor = lineEdit.substring(0, file.input.lineEditCursor);
-    final cursor = beforeCursor.renderLength() + 2;
+    final cursorCol = prompt.length + beforeCursor.renderLength();
+
+    // Scroll the line so the cursor stays on screen. Leave the last column
+    // empty: filling it on the bottom row can make the terminal scroll.
+    final width = terminal.width - 1;
+    final scroll = max(0, cursorCol - width + 1);
+    buffer.write(Ansi.cursor(x: 1, y: terminal.height));
+    buffer.write('$prompt$lineEdit'.visibleLine(scroll, width));
     buffer.write(Ansi.cursorStyle(.steadyBar));
-    buffer.write(Ansi.cursor(x: cursor, y: terminal.height));
+    buffer.write(Ansi.cursor(x: cursorCol - scroll + 1, y: terminal.height));
   }
 
   /// Draw the status bar at the bottom of the screen.

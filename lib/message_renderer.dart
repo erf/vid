@@ -1,7 +1,9 @@
+import 'package:characters/characters.dart';
 import 'package:termio/termio.dart';
 
 import 'highlighting/highlighter.dart';
 import 'message.dart';
+import 'string_ext.dart';
 
 /// Renders transient messages (info/error) just above the status bar.
 class MessageRenderer {
@@ -18,26 +20,23 @@ class MessageRenderer {
     final text = message.text;
     final contentWidth = terminal.width - 2; // Leave space for padding
 
-    // Split text into lines, respecting embedded newlines and wrapping long lines
+    // Split text into lines, respecting embedded newlines and wrapping long
+    // lines by rendered width (wide chars take two columns)
     final lines = <String>[];
     for (final paragraph in text.split('\n')) {
       if (lines.length >= maxLines) break;
       var remaining = paragraph;
       while (remaining.isNotEmpty && lines.length < maxLines) {
-        if (remaining.length <= contentWidth) {
-          lines.add(remaining);
-          break;
+        var line = remaining.visibleLine(0, contentWidth);
+        // A wide char wider than the line: take it anyway, to make progress
+        if (line.isEmpty) line = remaining.characters.first;
+        // Prefer to break at a space in the second half of the line
+        if (line.length < remaining.length && remaining[line.length] != ' ') {
+          final space = line.lastIndexOf(' ');
+          if (space > line.length ~/ 2) line = line.substring(0, space);
         }
-        // Find a good break point (prefer space)
-        var breakAt = contentWidth;
-        for (var i = contentWidth; i > contentWidth ~/ 2; i--) {
-          if (remaining[i] == ' ') {
-            breakAt = i;
-            break;
-          }
-        }
-        lines.add(remaining.substring(0, breakAt));
-        remaining = remaining.substring(breakAt).trimLeft();
+        lines.add(line);
+        remaining = remaining.substring(line.length).trimLeft();
       }
     }
 
