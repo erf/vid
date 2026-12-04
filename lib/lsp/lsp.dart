@@ -218,6 +218,10 @@ class Lsp {
 
     // Request semantic tokens immediately for the whole file
     requestSemanticTokens(uri, immediate: true);
+
+    // Diagnostics published before the document was opened weren't checked.
+    final diags = _diagnosticsCache.get(uri);
+    if (diags.isNotEmpty) _checkCodeActionsForDiagnostics(uri, diags);
   }
 
   void onBufferClose(FileBuffer file) {
@@ -232,6 +236,8 @@ class Lsp {
 
     _documents.close(uri);
     _diagnosticsCache.remove(uri);
+    _codeActionsCache.cancelTimer(uri);
+    _codeActionsCache.removeLines(uri);
     clearSemanticTokens(uri);
   }
 
@@ -567,8 +573,9 @@ class Lsp {
     final diags = parseDiagnostics(params);
     _diagnosticsCache.set(uri, diags);
 
-    // Check for code actions on diagnostic lines (debounced)
-    _checkCodeActionsForDiagnostics(uri, diags);
+    // Check for code actions on diagnostic lines (debounced). Only for open
+    // documents: servers like the Dart analyzer publish for every file.
+    if (_documents.isOpen(uri)) _checkCodeActionsForDiagnostics(uri, diags);
 
     // Redraw to update diagnostic count and gutter signs (only shown for the
     // current file; servers like the Dart analyzer publish for many files).
@@ -631,8 +638,12 @@ class Lsp {
           }
         }
 
+        // Newer diagnostics arrived while checking: their check sets the
+        // lines, even if this one finishes last.
+        if (!identical(_diagnosticsCache.get(uri), diags)) return;
+
         _codeActionsCache.setLines(uri, linesWithActions);
-        editor.requestDraw();
+        if (_isCurrentFile(uri)) editor.requestDraw();
       }),
     );
   }

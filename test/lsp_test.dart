@@ -6,6 +6,7 @@ import 'package:vid/editor.dart';
 import 'package:vid/file_buffer/file_buffer.dart';
 import 'package:vid/lsp/code_actions_popup.dart';
 import 'package:vid/lsp/lsp.dart';
+import 'package:vid/lsp/lsp_client.dart';
 import 'package:vid/lsp/lsp_command_actions.dart';
 import 'package:vid/lsp/lsp_config_loader.dart';
 import 'package:vid/lsp/lsp_protocol.dart';
@@ -42,7 +43,11 @@ class FakeLspEditor {
     );
     final lsp = Lsp(e);
     e.lsp = lsp;
-    return FakeLspEditor._(e, lsp, Directory.systemTemp.createTempSync('vid'));
+    // Resolved, as buffers are (macOS's temp dir is behind a symlink).
+    final dir = Directory.systemTemp
+        .createTempSync('vid')
+        .resolveSymbolicLinksSync();
+    return FakeLspEditor._(e, lsp, Directory(dir));
   }
 
   /// Create [name] with [text] and open it.
@@ -68,6 +73,21 @@ class FakeLspEditor {
     });
     return response?['result'] as String?;
   }
+
+  /// Make the server publish one diagnostic per line in [lines] for [uri].
+  Future<void> publish(String uri, List<int> lines) =>
+      _client.sendRequest('fake/publish', {'uri': uri, 'lines': lines});
+
+  /// The `(method, uri)` of every message the server received.
+  Future<List<(String?, String?)>> received() async {
+    final response = await _client.sendRequest('fake/received', null);
+    return [
+      for (final m in response!['result'] as List)
+        (m['method'] as String?, m['uri'] as String?),
+    ];
+  }
+
+  LspClient get _client => lsp.getClientForPath('x.fake')!;
 
   void dispose() {
     lsp.onQuit();
@@ -134,6 +154,47 @@ void main() {
       );
       expect(result, FormatResult.error);
       expect(f.text, 'abc\n');
+    });
+  });
+
+  group('code action signs', () {
+    test('are checked only for open documents', () async {
+      t = FakeLspEditor.create();
+      final f = await t.openAndWait('a.fake', 'a\nb\n');
+      final uri = fileUri(f.absolutePath!);
+      final other = fileUri('${t.dir.path}/other.fake');
+      await t.publish(other, [0]);
+      await t.publish(uri, [1]);
+      await waitFor(() async => t.lsp.getLinesWithCodeActions(uri).isNotEmpty);
+      expect(t.lsp.getLinesWithCodeActions(uri), {1});
+      final checked = (await t.received())
+          .where((m) => m.$1 == 'textDocument/codeAction')
+          .map((m) => m.$2);
+      expect(checked, [uri]);
+    });
+
+    test('are checked when a document is opened later', () async {
+      t = FakeLspEditor.create();
+      await t.openAndWait('a.fake', 'a\n');
+      final path = '${t.dir.path}/b.fake';
+      final uri = fileUri(path);
+      await t.publish(uri, [0]);
+      File(path).writeAsStringSync('b\n');
+      t.e.loadFile(path);
+      await waitFor(() async => t.lsp.getLinesWithCodeActions(uri).isNotEmpty);
+    });
+
+    test('an older check finishing last does not win', () async {
+      t = FakeLspEditor.create(['--code-action-delay-ms=150']);
+      final f = await t.openAndWait('a.fake', 'a\n');
+      final uri = fileUri(f.absolutePath!);
+      // Checks 4 lines, one request at a time: done after ~800 ms.
+      await t.publish(uri, [0, 1, 2, 3]);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      // Checks 1 line: done after ~350 ms.
+      await t.publish(uri, [5]);
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      expect(t.lsp.getLinesWithCodeActions(uri), {5});
     });
   });
 
