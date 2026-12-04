@@ -31,13 +31,20 @@ class TextEdit {
 /// Merge overlapping edits into non-overlapping ones.
 ///
 /// For deletions (empty newText), overlapping ranges are merged.
-/// For insertions at the same position, texts are concatenated.
+/// For insertions at the same position, texts are concatenated in the
+/// order given (as LSP requires).
 /// Mixed overlapping edits combine deletions and concatenate insertions.
 List<TextEdit> mergeOverlappingEdits(List<TextEdit> edits) {
   if (edits.length <= 1) return edits;
 
-  // Sort by start position ascending
-  final sorted = edits.toList()..sort((a, b) => a.start.compareTo(b.start));
+  // Sort by start position ascending, keeping the given order for equal
+  // starts (List.sort is not stable).
+  final indexed = edits.indexed.toList()
+    ..sort((a, b) {
+      final byStart = a.$2.start.compareTo(b.$2.start);
+      return byStart != 0 ? byStart : a.$1.compareTo(b.$1);
+    });
+  final sorted = [for (final (_, edit) in indexed) edit];
 
   final merged = <TextEdit>[];
   var current = sorted.first;

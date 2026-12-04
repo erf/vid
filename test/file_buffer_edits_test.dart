@@ -28,6 +28,24 @@ void main() {
   });
 
   group('applyEdits', () {
+    test('edits at the same position apply in the given order', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = '${'x' * 100}\n';
+      // Many edits, so List.sort's (unstable) quicksort is used, with
+      // pairs of an insert and a replace at the same position.
+      applyEdits(f, [
+        for (var i = 0; i < 50; i++) ...[
+          TextEdit(i * 2, i * 2, '<'),
+          TextEdit(i * 2, i * 2 + 1, '>'),
+        ],
+      ], e.config);
+      expect(f.text, '${'<>x' * 50}\n');
+    });
+
     test('single edit', () {
       final e = Editor(
         terminal: TestTerminal(width: 80, height: 24),
