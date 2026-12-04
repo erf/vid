@@ -227,11 +227,12 @@ class Editor {
       showMessage(.error('Buffer has unsaved changes (use :bd! to force)'));
       return;
     }
+    // Quit before removing: quit() reads the current buffer.
+    if (buffers.length == 1) return quit();
 
     _cursorPositions?.remember(buffer);
     lsp?.onBufferClose(buffer);
     buffers.removeAt(index);
-    if (buffers.isEmpty) return quit();
 
     if (_currentIndex >= buffers.length) {
       _currentIndex = buffers.length - 1;

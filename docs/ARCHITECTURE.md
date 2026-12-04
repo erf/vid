@@ -277,7 +277,7 @@ file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
    override earlier ones (visual over normal). Don't mutate at runtime.
 6. **The buffer list is never empty during normal operation** — the
    constructor seeds one buffer; the only drain path (`Editor.closeBuffer`)
-   quits when it closes the last one. Accessing `editor.file` on
+   quits instead of removing the last one. Accessing `editor.file` on
    an empty list intentionally throws.
 7. **Selections list is non-empty** — the first entry is always the primary
    selection; collapsed entries are bare cursors.

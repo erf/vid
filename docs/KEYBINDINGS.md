@@ -315,7 +315,7 @@ Enter command mode with `:`.
 | `:bn` / `:bnext` | Next buffer |
 | `:bp` / `:bprev` / `:bprevious` | Previous buffer |
 | `:b {name}` / `:buffer {name}` | Switch to buffer |
-| `:bd` / `:bdelete` | Close buffer |
+| `:bd` / `:bdelete` | Close buffer (quits if it is the last one) |
 | `:bd!` / `:bdelete!` | Force close buffer |
 | `:ls` / `:buffers` / `:buf` | List buffers |
 
