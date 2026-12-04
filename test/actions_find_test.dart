@@ -265,4 +265,16 @@ void main() {
       expect(e.file.text, 'xd\n');
     });
   });
+
+  test('f to the char under the cursor with no later one stays', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'abc\n';
+    f.cursor = 0;
+    e.input('fa');
+    expect(f.cursor, 0);
+  });
 }

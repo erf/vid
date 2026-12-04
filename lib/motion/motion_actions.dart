@@ -235,7 +235,8 @@ class FindNextChar extends MotionAction {
   int call(Editor e, FileBuffer f, int offset) {
     final findStr = this.findStr;
     if (findStr == null) return offset;
-    return findStr.literal.nextMatch(f.text, offset);
+    final index = f.text.indexOf(findStr, f.nextGrapheme(offset));
+    return index == -1 ? offset : index;
   }
 }
 
