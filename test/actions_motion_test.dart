@@ -524,16 +524,20 @@ void main() {
       expect(pos, 6);
     });
 
-    test('paragraphNext stays at end when no more paragraphs', () {
-      final e = Editor(
-        terminal: TestTerminal(width: 80, height: 24),
-        redraw: false,
-      );
-      final f = e.file;
-      f.text = 'abc\ndef\n';
-      // No empty lines, should stay at current position
-      expect(const ParagraphNext()(e, f, 0), 0);
-    });
+    test(
+      'paragraphNext goes to the end of the text after the last paragraph',
+      () {
+        final e = Editor(
+          terminal: TestTerminal(width: 80, height: 24),
+          redraw: false,
+        );
+        final f = e.file;
+        f.text = 'abc\ndef\n';
+        // No empty lines: the final newline, as { goes to the start
+        expect(const ParagraphNext()(e, f, 0), 7);
+        expect(const ParagraphNext()(e, f, 7), 7);
+      },
+    );
 
     test('paragraphPrev moves to previous empty line', () {
       final e = Editor(
@@ -846,5 +850,17 @@ void main() {
       e.input('*');
       expect(f.cursor, 3);
     });
+  });
+
+  test('d} in the last paragraph deletes to the end of the text', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'a\n\nb\nc\n';
+    f.cursor = 3;
+    e.input('d}');
+    expect(f.text, 'a\n\n\n');
   });
 }

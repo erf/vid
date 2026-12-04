@@ -284,13 +284,15 @@ class FindTillPrevChar extends MotionAction {
   }
 }
 
-/// Move to next paragraph (})
+/// Move to next paragraph (}), or to the end of the text (its final
+/// newline) after the last one, as { goes to the start of the text.
 class ParagraphNext extends MotionAction {
   const ParagraphNext();
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    return Regex.paragraph.nextMatch(f.text, offset, skip: 1);
+    final next = Regex.paragraph.nextMatch(f.text, offset, skip: 1);
+    return next > offset ? next : max(offset, f.text.length - 1);
   }
 }
 
