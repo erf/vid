@@ -835,11 +835,12 @@ class Renderer {
   }
 
   void _drawCursor(int screenCol, int cursorScreenRow) {
-    // Apply theme cursor color via OSC 12 if set
-    final theme = highlighter.theme;
-    if (theme.cursorColor != null && theme.cursorColor != _lastCursorColor) {
-      buffer.write(theme.cursorColor);
-      _lastCursorColor = theme.cursorColor;
+    // Apply the theme cursor color via OSC 12, or reset it to the terminal
+    // default (OSC 112) when switching to a theme without one
+    final color = highlighter.theme.cursorColor;
+    if (color != _lastCursorColor) {
+      buffer.write(color ?? Ansi.resetCursorColor());
+      _lastCursorColor = color;
     }
 
     buffer.write(Ansi.cursor(x: screenCol, y: cursorScreenRow));
