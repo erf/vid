@@ -151,22 +151,15 @@ extension FileBufferNav on FileBuffer {
 
   /// Clamp viewport so cursor is visible
   /// Returns the (possibly clamped) viewportLine for reuse
-  int clampViewport(
-    TerminalBase term,
-    int cursorRenderCol,
-    int cursorLine,
-    int viewportLine,
-  ) {
+  void clampViewport(TerminalBase term, int cursorLine) {
     // Vertical: ensure cursor line is visible
-    var maxViewLine = cursorLine;
-    int minViewLine = cursorLine - term.height + 2;
-    viewportLine = viewportLine.clamp(minViewLine, maxViewLine);
+    final viewportLine = lineNumber(viewport)
+        .clamp(cursorLine - term.height + 2, cursorLine);
 
     // Update viewport to start of that line - O(1) lookup
     viewport = lineOffset(math.max(0, viewportLine));
 
-    // Note: horizontal scrolling is handled at render time based on cursorRenderCol
-    return viewportLine;
+    // Note: horizontal scrolling is handled at render time
   }
 
   /// Center viewport on cursor

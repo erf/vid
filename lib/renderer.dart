@@ -191,23 +191,16 @@ class Renderer {
   }) {
     file.clampCursor();
 
-    // Compute cursorLine and viewportLine from offsets
-    int cursorLine = file.lineNumber(file.cursor);
-    int viewportLine = file.lineNumber(file.viewport);
+    final cursorLine = file.lineNumber(file.cursor);
 
     // Calculate cursor render position (column width on screen)
-    String lineTextToCursor = file.text.substring(
+    final lineTextToCursor = file.text.substring(
       file.lines[cursorLine].start,
       file.cursor,
     );
-    int cursorRenderCol = lineTextToCursor.renderLength(config.tabWidth);
+    final cursorRenderCol = lineTextToCursor.renderLength(config.tabWidth);
 
-    viewportLine = file.clampViewport(
-      terminal,
-      cursorRenderCol,
-      cursorLine,
-      viewportLine,
-    );
+    file.clampViewport(terminal, cursorLine);
 
     // Calculate gutter width early (needed for horizontal scroll calculation)
     // Always reserve sign column space when showDiagnosticSigns is enabled
@@ -304,11 +297,10 @@ class Renderer {
     theme.resetCode(buffer);
     buffer.write(Ansi.eraseLine());
 
+    if (message != null) messageRenderer.draw(buffer, message);
     if (file.mode case .command || .search || .searchBackward) {
-      if (message != null) messageRenderer.draw(buffer, message);
       statusBar.drawLineEdit(buffer, file);
     } else {
-      if (message != null) messageRenderer.draw(buffer, message);
       statusBar.draw(
         buffer,
         file,
@@ -698,17 +690,9 @@ class Renderer {
   (List<(int, int)>, List<(int, int)>) _computeSelectionRanges(
     FileBuffer file,
   ) {
-    // Extend a cursor-based range end to include the grapheme at [pos].
-    (int, int) cursorRange(Selection s) {
-      var end = s.cursor < file.text.length
-          ? file.nextGrapheme(s.cursor)
-          : s.cursor;
-      // Ensure we always have a visible highlight (at least 1 code unit)
-      if (end == s.cursor && s.cursor < file.text.length) {
-        end = s.cursor + 1;
-      }
-      return (s.cursor, end);
-    }
+    // A cursor's range covers the grapheme at the cursor.
+    (int, int) cursorRange(Selection s) =>
+        (s.cursor, file.nextGrapheme(s.cursor));
 
     if (file.mode == .visualLine) {
       final ranges = file.selections.map((s) {
@@ -724,10 +708,10 @@ class Renderer {
     if (file.hasVisualSelection) {
       // Visual mode selections are cursor-based: end is the cursor position
       // (last char). Extend by 1 to include the cursor character.
-      final ranges = file.selections.where((s) => !s.isCollapsed).map((s) {
-        final end = s.end < file.text.length ? file.nextGrapheme(s.end) : s.end;
-        return (s.start, end);
-      }).toList();
+      final ranges = file.selections
+          .where((s) => !s.isCollapsed)
+          .map((s) => (s.start, file.nextGrapheme(s.end)))
+          .toList();
       final secondary = file.selections.length > 1
           ? file.selections.skip(1).map(cursorRange).toList()
           : <(int, int)>[];
