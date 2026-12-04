@@ -189,6 +189,31 @@ void main() {
     });
   });
 
+  group('offsetAfterEdits', () {
+    test('an edit before the offset shifts it', () {
+      expect(offsetAfterEdits(5, [TextEdit.insert(0, 'abc')]), 8);
+      expect(offsetAfterEdits(5, [TextEdit.delete(1, 3)]), 3);
+    });
+
+    test('an insertion at the offset shifts it', () {
+      expect(offsetAfterEdits(5, [TextEdit.insert(5, 'ab')]), 7);
+    });
+
+    test('an edit that replaces the offset moves it to its start', () {
+      expect(
+        offsetAfterEdits(6, [
+          TextEdit.insert(0, 'x'),
+          TextEdit(5, 8, 'String'),
+        ]),
+        6,
+      );
+    });
+
+    test('an edit after the offset leaves it', () {
+      expect(offsetAfterEdits(5, [TextEdit(6, 8, 'abc')]), 5);
+    });
+  });
+
   group('undo with applyEdits', () {
     test('undo reverses all edits', () {
       final e = Editor(

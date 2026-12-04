@@ -229,9 +229,11 @@ void main() {
     test('apply the edit, then run the command', () async {
       t = FakeLspEditor.create();
       final f = await t.openAndWait('a.fake', 'abc\n');
+      f.cursor = 2;
       await CodeActionsPopup.show(t.e, f);
       t.e.popup!.invokeSelect();
       expect(f.text, '!abc\n');
+      expect(f.cursor, 3, reason: 'the cursor stays on c');
       await waitFor(
         () async =>
             (await t.received()).any((m) => m.$1 == 'workspace/executeCommand'),

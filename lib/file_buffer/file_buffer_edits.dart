@@ -71,6 +71,21 @@ List<TextEdit> mergeOverlappingEdits(List<TextEdit> edits) {
   return merged;
 }
 
+/// Where [offset] ends up after [edits] are applied.
+///
+/// An edit before [offset] shifts it, so it stays on the same text; this
+/// includes an insertion at [offset]. An edit that replaces the text at
+/// [offset] moves it to the start of the new text.
+int offsetAfterEdits(int offset, List<TextEdit> edits) {
+  var shift = 0;
+  for (final edit in mergeOverlappingEdits(edits)) {
+    if (edit.start > offset) break;
+    if (edit.end > offset) return edit.start + shift;
+    shift += edit.newText.length - (edit.end - edit.start);
+  }
+  return offset + shift;
+}
+
 /// Apply multiple edits to a buffer as a single undo operation.
 ///
 /// Overlapping edits are automatically merged. Edits are applied in reverse

@@ -1,6 +1,7 @@
 import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../message.dart';
+import '../selection.dart';
 import 'lsp_protocol.dart';
 
 /// Convert an LSP position (line, character) to a text offset in [file].
@@ -80,7 +81,18 @@ WorkspaceEditResult applyWorkspaceEdit(Editor editor, WorkspaceEdit edit) {
 
   var editCount = 0;
   for (final (buffer, edits) in planned) {
+    final selections = buffer.selections;
     applyEdits(buffer, edits, editor.config);
+    // Keep each cursor on the text it was on, e.g. when an import is added
+    // above it.
+    buffer.selections = [
+      for (final s in selections)
+        Selection(
+          offsetAfterEdits(s.anchor, edits),
+          offsetAfterEdits(s.cursor, edits),
+        ),
+    ];
+    buffer.clampCursor();
     editCount += edits.length;
   }
   return WorkspaceEditResult.success(editCount, planned.length);
