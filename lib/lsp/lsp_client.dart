@@ -299,7 +299,10 @@ class LspClient {
               },
             },
           },
-          'publishDiagnostics': {'relatedInformation': true},
+          'publishDiagnostics': {
+            'relatedInformation': true,
+            'dataSupport': true,
+          },
           'semanticTokens': {
             'dynamicRegistration': false,
             'requests': {

@@ -358,19 +358,7 @@ class LspProtocol {
       'textDocument': {'uri': uri},
       'range': range.toJson(),
       'context': {
-        'diagnostics':
-            diagnostics
-                ?.map(
-                  (d) => {
-                    'range': d.range.toJson(),
-                    'severity': d.severity.value,
-                    'message': d.message,
-                    if (d.code != null) 'code': d.code,
-                    if (d.source != null) 'source': d.source,
-                  },
-                )
-                .toList() ??
-            [],
+        'diagnostics': diagnostics?.map((d) => d.toJson()).toList() ?? [],
       },
     });
 
@@ -527,12 +515,17 @@ class LspDiagnostic {
   final String? code;
   final String? source;
 
+  /// The diagnostic as the server sent it, so it can be sent back unchanged
+  /// (with `data`, a numeric `code`, ...) in a code action request.
+  final Map<String, dynamic> json;
+
   LspDiagnostic({
     required this.range,
     required this.severity,
     required this.message,
     this.code,
     this.source,
+    this.json = const {},
   });
 
   /// 0-based start line.
@@ -548,8 +541,21 @@ class LspDiagnostic {
       message: json['message'] as String,
       code: json['code']?.toString(),
       source: json['source'] as String?,
+      json: json,
     );
   }
+
+  /// The diagnostic as the server sent it, or built from the fields when it
+  /// was not parsed from JSON.
+  Map<String, dynamic> toJson() => json.isNotEmpty
+      ? json
+      : {
+          'range': range.toJson(),
+          'severity': severity.value,
+          'message': message,
+          'code': ?code,
+          'source': ?source,
+        };
 }
 
 /// Parse diagnostics from a textDocument/publishDiagnostics notification.

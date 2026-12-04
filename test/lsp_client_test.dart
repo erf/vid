@@ -95,6 +95,24 @@ void main() {
     });
   });
 
+  group('LspDiagnostic.toJson', () {
+    test('returns the diagnostic as the server sent it', () {
+      final json = {
+        'range': {
+          'start': {'line': 1, 'character': 2},
+          'end': {'line': 1, 'character': 5},
+        },
+        'severity': 1,
+        'message': 'unused',
+        'code': 42,
+        'data': {
+          'fix': [1, 2],
+        },
+      };
+      expect(LspDiagnostic.fromJson(json).toJson(), json);
+    });
+  });
+
   group('replacedLspRange', () {
     LspRange rangeAfter(String before, int start, int end, String insert) {
       final f = FileBuffer(text: before);
