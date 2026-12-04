@@ -193,11 +193,34 @@ class Yank extends OperatorAction {
   }) {
     yankRanges(e, f, ranges, linewise: linewise);
 
-    // Collapse selections to range starts
-    f.selections = collapseToStarts(ranges, mainIndex);
+    // Collapse selections to range starts. A linewise motion (yy, yj)
+    // leaves a cursor that is on the first yanked line where it is.
+    f.selections = linewise && f.mode == .operatorPending
+        ? mergeSelections([
+            for (final s in f.selections)
+              _cursorAfterLinewiseYank(f, ranges, s.cursor),
+          ])
+        : collapseToStarts(ranges, mainIndex);
     f.setMode(e, .normal);
     f.clampCursor();
   }
+}
+
+/// The cursor at [cursor] after a linewise yank of [ranges]: where it is
+/// if it is on the first yanked line (yy, yj), else at the start of the
+/// range (yk, ygg).
+Selection _cursorAfterLinewiseYank(
+  FileBuffer f,
+  List<Selection> ranges,
+  int cursor,
+) {
+  for (final r in ranges) {
+    if (r.start <= cursor && cursor < r.end) {
+      final sameLine = f.lineNumber(r.start) == f.lineNumber(cursor);
+      return Selection.collapsed(sameLine ? cursor : r.start);
+    }
+  }
+  return Selection.collapsed(cursor);
 }
 
 enum CaseType { lower, upper }

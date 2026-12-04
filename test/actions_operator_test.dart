@@ -513,4 +513,21 @@ void main() {
     e.input('dge');
     expect(f.text, 'for\n');
   });
+
+  test('yy and yj keep the cursor, yk moves to the line above', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'abc def\nghi\n';
+    f.cursor = 4;
+    e.input('yy');
+    expect(f.cursor, 4);
+    e.input('yj');
+    expect(f.cursor, 4);
+    f.cursor = 10;
+    e.input('yk');
+    expect(f.cursor, 0);
+  });
 }
