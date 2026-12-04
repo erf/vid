@@ -127,6 +127,18 @@ void main() {
     });
   });
 
+  group('requests', () {
+    test('are not sent before the server is initialized', () async {
+      t = FakeLspEditor.create(['--init-delay-ms=300']);
+      final f = t.open('a.fake', 'abc\n');
+      expect(lspTarget(t.e, f), isNull);
+      expect(t.e.message?.text, 'LSP server not connected');
+      expect(await formatBuffer(t.e, f), FormatResult.noLsp);
+      await waitFor(() async => await t.serverText(f) != null);
+      expect(lspTarget(t.e, f), isNotNull);
+    });
+  });
+
   group('format', () {
     test('applies an edit replacing the whole document', () async {
       t = FakeLspEditor.create();

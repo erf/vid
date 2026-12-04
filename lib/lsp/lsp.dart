@@ -20,7 +20,8 @@ typedef LspTarget = ({
 });
 
 /// Resolve the [LspTarget] for [file]'s cursor, or show why LSP can't be
-/// used (no LSP, unsaved file, no server for the file type) and return null.
+/// used (no LSP, unsaved file, no server for the file type, server not
+/// connected) and return null.
 LspTarget? lspTarget(Editor editor, FileBuffer file) {
   final lsp = editor.lsp;
   if (lsp == null) {
@@ -34,7 +35,13 @@ LspTarget? lspTarget(Editor editor, FileBuffer file) {
   }
   final protocol = lsp.getProtocolForPath(path);
   if (protocol == null) {
-    editor.showMessage(Message.error('No LSP server for this file type'));
+    editor.showMessage(
+      Message.error(
+        lsp.getClientForPath(path) == null
+            ? 'No LSP server for this file type'
+            : 'LSP server not connected',
+      ),
+    );
     return null;
   }
   final line = file.lineNumber(file.cursor);
@@ -83,9 +90,13 @@ class Lsp {
   /// Get client for a specific file path.
   LspClient? getClientForPath(String path) => _clients[_serverKeyForPath(path)];
 
-  /// Get protocol for a specific file path.
-  LspProtocol? getProtocolForPath(String path) =>
-      _protocols[_serverKeyForPath(path)];
+  /// Get protocol for a specific file path, if its server is connected:
+  /// requests must wait for initialization, and get no answer after the
+  /// server has exited.
+  LspProtocol? getProtocolForPath(String path) {
+    final key = _serverKeyForPath(path);
+    return _clients[key]?.isConnected ?? false ? _protocols[key] : null;
+  }
 
   bool get isConnected => _clients.values.any((c) => c.isConnected);
 
