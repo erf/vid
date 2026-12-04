@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:vid/lsp/lsp_client.dart';
 import 'package:vid/lsp/lsp_position.dart';
 import 'package:vid/lsp/lsp_protocol.dart';
+import 'package:vid/lsp/lsp_server_config.dart';
 import 'package:vid/file_buffer/file_buffer.dart';
 
 List<int> frame(Map<String, dynamic> message) {
@@ -42,6 +44,28 @@ void main() {
         'héllo 👍 wörld',
         'second',
       ]);
+    });
+  });
+
+  group('LspClient process', () {
+    test('writing to a server that closed its input does not throw', () async {
+      final c = LspClient();
+      // A "server" that closes stdin at once but keeps running, so writes
+      // fail with a broken pipe before the client sees it exit.
+      final started = c.start(
+        Directory.current.path,
+        config: const LspServerConfig(
+          name: 'closed stdin',
+          executable: 'sh',
+          args: ['-c', 'exec 0<&-; sleep 5'],
+          extensions: {},
+          languageIds: {},
+          projectMarkers: [],
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      c.terminate();
+      expect(await started, false);
     });
   });
 

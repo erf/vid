@@ -89,6 +89,11 @@ class LspClient {
 
       _process!.stdout.listen(addBytes, onError: _onError, onDone: _onDone);
 
+      // Writing to a server that has exited fails with a broken pipe, which
+      // would crash the editor unhandled. The exit itself is handled by
+      // _onDone when stdout closes.
+      _process!.stdin.done.catchError((_) {});
+
       _process!.stderr.transform(utf8.decoder).listen((data) {
         // LSP servers may log to stderr - ignore or log
       });
