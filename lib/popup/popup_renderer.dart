@@ -137,14 +137,32 @@ class PopupRenderer {
 
     // Draw items (fixed height, fill empty rows)
     final scrollOffset = popup.scrollOffset;
-    final selectionBg =
-        highlighter.theme.selectionBackground ?? Ansi.bg(Color.brightBlack);
+    final theme = highlighter.theme;
+    final selectionBg = theme.selectionBackground ?? Ansi.bg(Color.brightBlack);
+    // Line in the left padding column marking the popup's edge against the
+    // text behind it
+    final edgeColor = '${Ansi.dim()}${theme.gutterForeground ?? ''}';
+    // Scroll marker, stronger than the edge
+    final markerColor = theme.gutterForeground ?? '';
+    void writeMark(String color, String mark) {
+      buffer.write('$color$mark');
+      theme.resetCode(buffer);
+    }
+
+    // Row of the scroll marker in the right padding column, or -1 when all
+    // items fit
+    final scrollRange = items.length - maxVisible;
+    final markerRow = scrollRange > 0
+        ? (min(scrollOffset, scrollRange) * (maxVisible - 1) / scrollRange)
+              .round()
+        : -1;
+
     for (var i = 0; i < maxVisible; i++) {
       final itemIndex = scrollOffset + i;
       final row = top + 2 + i; // +2 for header row
 
       buffer.write(Ansi.cursor(x: left + 1, y: row));
-      buffer.write(' ' * innerPadding); // Left padding
+      writeMark(edgeColor, _edge); // Left padding
 
       if (itemIndex < items.length) {
         final item = items[itemIndex];
@@ -160,7 +178,7 @@ class PopupRenderer {
         _writeHighlighted(buffer, content, popup.matchPositions(item));
 
         if (isSelected) {
-          highlighter.theme.resetCode(buffer);
+          theme.resetCode(buffer);
         }
 
         // Map row to item index for mouse clicks
@@ -171,7 +189,12 @@ class PopupRenderer {
         popupRowMap.add(-1);
       }
 
-      buffer.write(' ' * innerPadding); // Right padding
+      // Right padding, with the scroll marker
+      if (i == markerRow) {
+        writeMark(markerColor, _scrollMarker);
+      } else {
+        buffer.write(' ' * innerPadding);
+      }
     }
 
     // Draw the filter input line if shown, scrolled so the cursor stays in
@@ -186,7 +209,7 @@ class PopupRenderer {
       final filterContent =
           '${popup.filterPrompt}${_printable(popup.filterText)}';
       buffer.write(Ansi.cursor(x: left + 1, y: filterY));
-      buffer.write(' ' * innerPadding);
+      writeMark(edgeColor, _edge);
       buffer.write(
         filterContent.visibleLine(scroll, contentWidth).fitWidth(contentWidth),
       );
@@ -238,6 +261,12 @@ class PopupRenderer {
     }
     if (on) buffer.write(_matchOff);
   }
+
+  /// Left edge of the item and filter rows, in the left padding column.
+  static const _edge = '▌';
+
+  /// Scroll position marker, in the right padding column of the item rows.
+  static const _scrollMarker = '▐';
 
   static const _matchOn = '\x1b[1;4m';
   static const _matchOff = '\x1b[22;24m';

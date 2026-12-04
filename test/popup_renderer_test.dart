@@ -116,8 +116,13 @@ void main() {
       final m = RegExp(r'\x1b\[(\d+);(\d+)H').allMatches(out).last;
       // The cursor is in the last content column, before the right padding.
       expect(int.parse(m.group(2)!), r.popupRight - 1);
-      final filterRow = RegExp('\x1b\\[${m.group(1)};\\d+H([^\x1b]*)');
-      expect(filterRow.firstMatch(out)!.group(1)!.trim(), 'a' * 25);
+      final filterRow = RegExp('\x1b\\[${m.group(1)};\\d+H(.*?)\x1b\\[\\d+ q');
+      final text = filterRow
+          .firstMatch(out)!
+          .group(1)!
+          .replaceAll(RegExp(r'\x1b\[[\d;]*m'), '');
+      expect(text, startsWith('▌'));
+      expect(text.substring(1).trim(), 'a' * 25);
     });
 
     test('a click below the last drawn row is outside', () {
@@ -129,6 +134,27 @@ void main() {
       final x = r.popupLeft + 1;
       expect(r.hitTest(x, rows.reduce(max)), isA<PopupHitInside>());
       expect(r.hitTest(x, rows.reduce(max) + 1), isA<PopupHitOutside>());
+    });
+
+    test('no scroll marker when all items fit', () {
+      expect(draw(renderer(), popup(['a', 'b'])), isNot(contains('▐')));
+    });
+
+    test('scroll marker follows the scroll position', () {
+      final r = renderer();
+      final p = popup([for (var i = 0; i < 50; i++) '$i']);
+      final rows = r.visibleRows(p);
+      // Screen row of the marker: the row of the last cursor move before it.
+      int markerRow(String out) {
+        final at = out.indexOf('▐');
+        final moves = RegExp(r'\x1b\[(\d+);\d+H')
+            .allMatches(out.substring(0, at));
+        return int.parse(moves.last.group(1)!);
+      }
+
+      expect(markerRow(draw(r, p)), r.popupTop + 2);
+      final end = p.copyWith(scrollOffset: 50 - rows);
+      expect(markerRow(draw(r, end)), r.popupTop + 1 + rows);
     });
 
     test('filter prompt is drawn and cursor placed after it', () {
