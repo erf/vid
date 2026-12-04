@@ -158,22 +158,23 @@ class BashTokenizer extends MultilineTokenizer {
     // Check if we're inside a here-doc
     final multiline = findMultiline(text, start);
     if (multiline != null && multiline.delimiter != null) {
-      // Find the end of the here-doc
+      // Find the delimiter line within the range (trimmed, as in
+      // scanMultiline, so `<<-` delimiters may be indented)
       final delimiter = multiline.delimiter!;
-      final delimiterPos = text.indexOf(
-        RegExp('^$delimiter\$', multiLine: true),
-        pos,
-      );
-      if (delimiterPos == -1 || delimiterPos >= end) {
+      var lineStart = pos;
+      while (lineStart < end) {
+        final lineEnd = findLineEnd(text, lineStart, text.length);
+        if (text.substring(lineStart, lineEnd).trim() == delimiter) break;
+        lineStart = lineEnd + 1;
+      }
+      if (lineStart >= end) {
         // Entire range is inside here-doc
         tokens.add(Token(TokenType.string, pos, end));
         return tokens;
-      } else {
-        // Here-doc ends within range
-        tokens.add(Token(TokenType.string, pos, delimiterPos));
-        pos = delimiterPos + delimiter.length;
-        if (pos < text.length && text[pos] == '\n') pos++;
       }
+      // Here-doc ends within range
+      tokens.add(Token(TokenType.string, pos, lineStart));
+      pos = findLineEnd(text, lineStart, text.length) + 1;
     }
 
     while (pos < end) {

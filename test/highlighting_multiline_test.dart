@@ -29,6 +29,15 @@ void main() {
       expect(BashTokenizer().findMultiline(text, 10)?.delimiter, 'EOF');
       expect(BashTokenizer().findMultiline(text, text.indexOf('echo')), isNull);
     });
+    test('indented <<- delimiter ends the here-doc in the range', () {
+      const text = 'cat <<-EOF\n\thello\n\tEOF\necho\n';
+      final hello = text.indexOf('\thello');
+      final tokens = BashTokenizer().tokenize(text, hello, text.length);
+      expect(tokens.first.type, TokenType.string);
+      expect(tokens.first.end, text.indexOf('\tEOF'));
+      final echo = text.indexOf('echo');
+      expect(tokens.any((t) => t.start == echo), true);
+    });
     test('quoted delimiter', () {
       const text = 'cat <<"END"\nhello\nEND\n';
       expect(BashTokenizer().findMultiline(text, 12)?.delimiter, 'END');
