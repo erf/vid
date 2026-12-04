@@ -153,7 +153,7 @@ Double an operator to apply to the whole line: `dd` (delete line), `cc` (change 
 | `gd` | Go to definition |
 | `gr` | Find references |
 | `gR` | LSP rename symbol |
-| `ga` | Show code actions |
+| `ga` / `Alt+.` | Show code actions |
 | `gl` | Show line diagnostic |
 | `gs` | Show symbols |
 | `Ctrl+R` | Find references |

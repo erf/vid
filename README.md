@@ -13,7 +13,7 @@ A minimal vim-like text editor for modern terminals written in [Dart](https://da
 
 - vim motions, operators, text objects, visual and command mode
 - multiple selections with regex search (`:select <pattern>`)
-- proper emoji and wide character support for modern terminals (like Ghostty!)
+- proper emoji and wide character support for modern terminals (like Ghostty)
 - syntax highlighting with theme selector (mono, rosepine, ayu, unicorn; light and dark variants picked from the terminal)
 - LSP support (go to definition, references, rename, format, etc.)
 - multi-buffer support with interactive popups

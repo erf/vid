@@ -65,6 +65,7 @@ const normalCommands = <String, Command>{
   'gr': ActionCommand(.findReferences),
   'gR': ActionCommand(.lspRename),
   'ga': ActionCommand(.showCodeActions),
+  '\x1b.': ActionCommand(.showCodeActions), // Alt+. (map Cmd+. to it)
   'gl': ActionCommand(.showLineDiagnostic),
   'gs': ActionCommand(.showSymbols),
   Keys.ctrlR: ActionCommand(.findReferences),

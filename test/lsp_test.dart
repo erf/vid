@@ -218,6 +218,14 @@ void main() {
       expect(t.e.popup?.items.map((i) => i.label), ['* fix']);
     });
 
+    test('are shown by Alt+.', () async {
+      t = FakeLspEditor.create();
+      await t.openAndWait('a.fake', 'abc\n');
+      t.e.input('\x1b.');
+      await waitFor(() async => t.e.popup != null);
+      expect(t.e.file.text, 'abc\n');
+    });
+
     test('apply the edit, then run the command', () async {
       t = FakeLspEditor.create();
       final f = await t.openAndWait('a.fake', 'abc\n');
