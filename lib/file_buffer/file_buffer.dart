@@ -61,9 +61,10 @@ class FileBuffer {
     final abs = absolutePath;
     if (abs == null) return null;
     final workingDir = cwd;
-    if (workingDir != null && abs.startsWith(workingDir)) {
-      final rel = abs.substring(workingDir.length);
-      return rel.startsWith('/') ? rel.substring(1) : rel;
+    if (workingDir != null) {
+      // Only a whole directory: /a/b is not a prefix of /a/bc/file.
+      final dir = workingDir.endsWith('/') ? workingDir : '$workingDir/';
+      if (abs.startsWith(dir)) return abs.substring(dir.length);
     }
     return abs;
   }
@@ -157,19 +158,28 @@ class FileBuffer {
   void pushUndo(UndoGroup group, int maxNumUndo) {
     final open = _openUndoGroup;
     if (open != null && identical(undoList.lastOrNull, open)) {
+      // The saved state, if it was this group, is gone.
+      if (savepoint == undoList.length) savepoint = -1;
       open.ops.addAll(group.ops);
       redoList.clear();
       return;
     }
+    // The saved state, if it was on the redo list, is gone.
+    if (savepoint > undoList.length) savepoint = -1;
     undoList.add(group);
     if (undoList.length > maxNumUndo) {
-      undoList.removeRange(0, undoList.length - maxNumUndo);
+      final removed = undoList.length - maxNumUndo;
+      undoList.removeRange(0, removed);
+      // Keep the savepoint on the same group; if it was dropped, no undo
+      // gets back to the saved state.
+      savepoint = savepoint < removed ? -1 : savepoint - removed;
     }
     redoList.clear();
     if (_undoGroupOpen) _openUndoGroup = group;
   }
 
-  /// the savepoint for undo operations
+  /// The length of [undoList] at the saved state, or -1 if undo and redo can
+  /// no longer get back to it.
   var savepoint = 0;
 
   final List<TextChangeListener> _listeners = [];

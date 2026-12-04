@@ -171,23 +171,21 @@ extension FileBufferText on FileBuffer {
     if (!file.existsSync()) {
       return ErrorOr.error('File not found: \'$path\'');
     }
-    insertChunk(e, file.readAsStringSync());
+    final String str;
+    try {
+      str = file.readAsStringSync();
+    } on FileSystemException catch (error) {
+      final reason = error.osError?.message ?? error.message;
+      return ErrorOr.error('Error reading file \'$path\': $reason');
+    }
+    insertChunk(e, str);
     return ErrorOr.value(true);
   }
 
-  /// Insert a chunk of text at cursor position.
-  /// Batches the entire insert as a single undo operation.
+  /// Insert a chunk of text at cursor position as a single undo operation.
   void insertChunk(Editor e, String str) {
-    final int startOffset = cursor;
-    // Insert entire string at once
-    insertAt(cursor, str, undo: false, config: e.config);
-    cursor += str.length;
-    // Add single undo entry for the whole chunk
-    addUndo(
-      start: startOffset,
-      end: startOffset,
-      newText: str,
-      config: e.config,
-    );
+    final start = cursor;
+    insertAt(start, str, config: e.config);
+    cursor = start + str.length;
   }
 }

@@ -103,7 +103,6 @@ class CmdWrite extends LineEditAction {
     if (error != null) {
       e.showMessage(.error(error));
     } else {
-      f.path = path; // set path after successful save
       final msg = formatted ? 'Saved \'$path\' (formatted)' : 'Saved \'$path\'';
       e.showMessage(.info(msg));
     }
@@ -140,7 +139,6 @@ class CmdWriteAndQuit extends LineEditAction {
         e.showMessage(.error(error));
         return;
       }
-      f.path = path;
     }
     await saveAllAndQuit(e);
   }

@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:termio/testing.dart';
 import 'package:test/test.dart';
 import 'package:vid/action/history_actions.dart';
+import 'package:vid/config.dart';
 import 'package:vid/editor.dart';
 import 'package:vid/file_buffer/file_buffer.dart';
 import 'package:vid/modes.dart';
@@ -229,5 +232,109 @@ void main() {
     e.input('dd');
     expect(f.text, 'abc\ndef\n');
     expect(f.lineNumber(f.cursor), 1);
+  });
+
+  group('modified', () {
+    test('after undo past the save and a different edit', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\n';
+      e.input('x');
+      f.setSavepoint();
+      e.input('u');
+      e.input('lx');
+      expect(f.text, 'ac\n');
+      expect(f.modified, isTrue);
+      // The saved state is gone from redo too.
+      e.input('u');
+      expect(f.modified, isTrue);
+    });
+
+    test('after an edit that drops the oldest undo step', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+        config: const Config(maxNumUndo: 2),
+      );
+      final f = e.file;
+      f.text = 'abcdef\n';
+      e.input('xx');
+      f.setSavepoint();
+      e.input('x');
+      expect(f.modified, isTrue);
+      e.input('u');
+      expect(f.modified, isFalse);
+    });
+
+    test('once undo can no longer reach the saved state', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+        config: const Config(maxNumUndo: 2),
+      );
+      final f = e.file;
+      f.text = 'abcdef\n';
+      e.input('x');
+      f.setSavepoint();
+      e.input('xxx');
+      e.input('uu');
+      expect(f.text, 'cdef\n');
+      expect(f.modified, isTrue);
+    });
+
+    test('undo and redo back to the save', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\n';
+      e.input('x');
+      f.setSavepoint();
+      e.input('u');
+      expect(f.modified, isTrue);
+      e.input('U');
+      expect(f.modified, isFalse);
+    });
+  });
+
+  group('insertFile', () {
+    test('reports a file that is not UTF-8 instead of throwing', () {
+      final dir = Directory.systemTemp.createTempSync('vid_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/binary';
+      File(path).writeAsBytesSync([0xff, 0xfe, 0xc3]);
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\n';
+      final result = f.insertFile(e, path);
+      expect(result.hasError, isTrue);
+      expect(f.text, 'abc\n');
+    });
+
+    test('undo restores the text and the cursor', () {
+      final dir = Directory.systemTemp.createTempSync('vid_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/part';
+      File(path).writeAsStringSync('xyz\n');
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'abc\ndef\n';
+      f.cursor = 4;
+      f.insertFile(e, path);
+      expect(f.text, 'abc\nxyz\ndef\n');
+      e.input('u');
+      expect(f.text, 'abc\ndef\n');
+      expect(f.cursor, 4);
+    });
   });
 }

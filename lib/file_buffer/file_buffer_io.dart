@@ -63,19 +63,28 @@ extension FileBufferIo on FileBuffer {
     cursor = lineOffset(line - 1);
   }
 
-  /// save file to disk or create new file
-  /// we pass a path so we can try to save to a new file name before setting the path
+  /// Write the buffer to [path]. If [path] is a new name, the buffer takes
+  /// it only once the write has succeeded.
   ErrorOr<bool> save(Editor e, String? path) {
     if (path == null || path.isEmpty) {
       return ErrorOr.error('Path is empty');
     }
     try {
       File(path).writeAsStringSync(text);
-    } catch (error) {
-      return ErrorOr.error('Error saving file: \'$path\'');
+    } on FileSystemException catch (error) {
+      final reason = error.osError?.message ?? error.message;
+      return ErrorOr.error('Error saving file \'$path\': $reason');
     }
     setSavepoint();
-    e.lsp?.onFileSave(this);
+    if (path == this.path) {
+      e.lsp?.onFileSave(this);
+    } else {
+      // Close the document under its old name, open it under the new one.
+      e.lsp?.onBufferClose(this);
+      this.path = path;
+      absolutePath = toAbsolutePath(path);
+      e.lsp?.onFileOpen(this);
+    }
     e.terminal.write(Ansi.setTitle('vid $path'));
     return ErrorOr.value(true);
   }
