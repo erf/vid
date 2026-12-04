@@ -316,18 +316,13 @@ const lineEditCommands = <String, LineEditCommand>{
   'selclear': LineEditCommand(.selectClear),
   // Popup commands
   'themes': LineEditCommand(.themes),
-  'theme': LineEditCommand(.themes),
-  'th': LineEditCommand(.themes),
   'files': LineEditCommand(.files),
-  'browse': LineEditCommand(.files),
   'f': LineEditCommand(.files),
   'ref': LineEditCommand(.references),
   'references': LineEditCommand(.references),
   'help': LineEditCommand(.help),
   'h': LineEditCommand(.help),
   'keys': LineEditCommand(.help),
-  'bindings': LineEditCommand(.help),
-  'keybindings': LineEditCommand(.help),
 };
 
 // Editing keys for the command and search lines

@@ -350,9 +350,9 @@ Enter command mode with `:`.
 
 | Command | Action |
 |---------|--------|
-| `:th` / `:theme` / `:themes` | Open theme picker |
-| `:f` / `:files` / `:browse` | Open file browser |
-| `:h` / `:help` / `:keys` / `:bindings` / `:keybindings` | Show keybindings help |
+| `:themes` | Open theme picker |
+| `:f` / `:files` | Open file browser |
+| `:h` / `:help` / `:keys` | Show keybindings help |
 
 ### Command Line Editing
 
