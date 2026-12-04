@@ -22,6 +22,15 @@ mode determines how input is interpreted. Undo and redo operate as a linear
 history of replace operations, with each undo step restoring both text and
 cursor position.
 
+Unlike vim, which works line by line, vid treats the text as one stream of
+characters, and a newline is a character like any other: the cursor can rest
+on it, and motions cross it (`h`/`l`, `f`/`t`, `w`). An operator acts on the
+range its motion covers, newlines included (`dw` on the last word of a line
+joins the lines). A motion that cannot go all the way goes as far as it can,
+and its operator still applies. Only linewise motions (`j`, `k`, `dd`,
+visual-line mode) work on whole lines. New motions should follow this;
+`docs/KEYBINDINGS.md` lists the differences users notice.
+
 Beyond the core engine, vid supports multiple buffers, multiple selections
 (in the style of [vis](https://github.com/martanne/vis): vim's verb-object
 grammar applied to many cursors at once), built-in tokenizers for syntax
