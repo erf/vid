@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:termio/testing.dart';
 import 'package:test/test.dart';
@@ -10,6 +11,8 @@ import 'package:vid/modes.dart';
 import 'package:vid/range.dart';
 
 void main() {
+  _lineIndexTests();
+
   test('replaceAt', () {
     final e = Editor(
       terminal: TestTerminal(width: 80, height: 24),
@@ -335,6 +338,74 @@ void main() {
       e.input('u');
       expect(f.text, 'abc\ndef\n');
       expect(f.cursor, 4);
+    });
+  });
+}
+
+/// Line index of [f] as (start, end) pairs.
+List<(int, int)> _index(FileBuffer f) => [
+  for (final line in f.lines) (line.start, line.end),
+];
+
+/// Line index built from scratch for [text].
+List<(int, int)> _fullIndex(String text) => _index(FileBuffer(text: text));
+
+void _expectIndexAfter(String text, int start, int end, String newText) {
+  final f = FileBuffer(text: text);
+  f.replace(start, end, newText, undo: false);
+  expect(
+    _index(f),
+    _fullIndex(f.text),
+    reason:
+        'replace($start, $end, ${newText.replaceAll('\n', r'\n')}) '
+        'in ${text.replaceAll('\n', r'\n')}',
+  );
+}
+
+void _lineIndexTests() {
+  group('updateText keeps the line index', () {
+    const text = 'ab\ncd\n\nef\n';
+    test('insert inside a line', () => _expectIndexAfter(text, 1, 1, 'X'));
+    test('insert a newline', () => _expectIndexAfter(text, 1, 1, '\n'));
+    test('insert at a line start', () => _expectIndexAfter(text, 3, 3, 'X'));
+    test(
+      'insert lines at a line start',
+      () => _expectIndexAfter(text, 3, 3, 'X\nY\n'),
+    );
+    test(
+      'insert before the final newline',
+      () => _expectIndexAfter(text, 9, 9, 'X'),
+    );
+    test(
+      'insert after the final newline',
+      () => _expectIndexAfter(text, 10, 10, 'X\n'),
+    );
+    test(
+      'delete a newline (join lines)',
+      () => _expectIndexAfter(text, 2, 3, ''),
+    );
+    test('delete an empty line', () => _expectIndexAfter(text, 6, 7, ''));
+    test('delete across lines', () => _expectIndexAfter(text, 1, 8, ''));
+    test(
+      'replace across lines with lines',
+      () => _expectIndexAfter(text, 1, 8, '1\n2\n3'),
+    );
+    test('delete the last line', () => _expectIndexAfter(text, 7, 10, ''));
+    test('delete everything', () => _expectIndexAfter(text, 0, 10, ''));
+    test('replace everything', () => _expectIndexAfter(text, 0, 10, 'z\n'));
+
+    test('random edits', () {
+      final random = Random(42);
+      const pieces = ['', 'a', 'bc', '\n', 'x\n', '\n\n', 'y\nz', 'é😀\n'];
+      final f = FileBuffer(text: 'one\ntwo\n\nthree\n');
+      for (var i = 0; i < 2000; i++) {
+        // before the final newline, where the cursor can be
+        final start = random.nextInt(f.text.length);
+        final end = start + random.nextInt(f.text.length - start + 1);
+        final newText = pieces[random.nextInt(pieces.length)];
+        f.replace(start, end, newText, undo: false);
+        expect(_index(f), _fullIndex(f.text), reason: 'edit $i');
+      }
     });
   });
 }

@@ -219,7 +219,12 @@ class FileBuffer {
     }
   }
 
-  /// update text and partially rebuild line index from edit point
+  /// Replace [start, end) with [newText] and update the line index.
+  ///
+  /// Only the lines the edit touches are rescanned. The lines after them hold
+  /// the same text as before, so they are shifted by the change in length
+  /// instead of being scanned again. The cost is the lines touched plus one
+  /// pass over the line list, not a scan of the rest of the text.
   void updateText(int start, int end, String newText) {
     assert(start >= 0, 'start must be non-negative');
     assert(end >= start, 'end must be >= start');
@@ -238,16 +243,39 @@ class FileBuffer {
       'Text must end with newline after update',
     );
 
-    // Truncate lines list and rebuild only from edit point
-    lines.length = startLine;
-    int scanFrom = (startLine > 0) ? lines[startLine - 1].end + 1 : 0;
+    // Everything from tailStart on (in the new text) is old text from end on,
+    // moved by delta.
+    final delta = newText.length - (end - start);
+    final tailStart = start + newText.length;
 
-    int idx = _text.indexOf(Keys.newline, scanFrom);
+    // Scan from the start of the edited line up to the first newline in the
+    // unchanged tail. That newline ends an old line; every old line after it
+    // is unchanged. Without one, the edit reaches the end of the text and
+    // all lines from startLine are rescanned.
+    final fresh = <LineInfo>[];
+    var lastOldLine = lines.length - 1;
+    var from = lines[startLine].start;
+    var idx = _text.indexOf(Keys.newline, from);
     while (idx != -1) {
-      lines.add(LineInfo(scanFrom, idx));
-      scanFrom = idx + 1;
-      idx = _text.indexOf(Keys.newline, scanFrom);
+      fresh.add(LineInfo(from, idx));
+      from = idx + 1;
+      if (idx >= tailStart) {
+        // lines still holds the old index here
+        lastOldLine = lineNumber(idx - delta);
+        break;
+      }
+      idx = _text.indexOf(Keys.newline, from);
     }
+
+    // Shift the unchanged lines, then swap the touched lines for fresh ones.
+    if (delta != 0) {
+      for (var i = lastOldLine + 1; i < lines.length; i++) {
+        final line = lines[i];
+        line.start += delta;
+        line.end += delta;
+      }
+    }
+    lines.replaceRange(startLine, lastOldLine + 1, fresh);
 
     // Notify listeners of text change
     for (final listener in _listeners) {
