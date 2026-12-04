@@ -821,4 +821,18 @@ void main() {
       expect(const MatchBracket()(e, f, 11), 3); // ) -> (
     });
   });
+
+  group('word end motions and empty lines', () {
+    test('e passes empty lines', () {
+      final e = Editor(
+        terminal: TestTerminal(width: 80, height: 24),
+        redraw: false,
+      );
+      final f = e.file;
+      f.text = 'foo\n\nbar\n';
+      f.cursor = 2;
+      e.input('e');
+      expect(f.cursor, 7);
+    });
+  });
 }

@@ -149,20 +149,19 @@ class WordEndAfterMotion extends MotionAction {
 }
 
 /// Move to end of word/WORD (e/E) - inclusive
-/// Returns the position of the last character of the word.
+/// Returns the position of the last character of the word. Passes empty
+/// lines, which have no word to end (unlike w and b, which stop on them).
 class WordEndMotion extends MotionAction {
   final RegExp pattern;
   const WordEndMotion(this.pattern);
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final matches = pattern.allMatches(f.text, offset);
-    if (matches.isEmpty) return offset;
-    final match = matches.firstWhere(
-      (m) => offset < f.prevGrapheme(m.end),
-      orElse: () => matches.first,
-    );
-    return f.prevGrapheme(match.end); // Position ON the last char
+    for (final m in pattern.allMatches(f.text, offset)) {
+      final last = f.prevGrapheme(m.end); // Position ON the last char
+      if (offset < last && m[0] != '\n') return last;
+    }
+    return offset;
   }
 }
 
