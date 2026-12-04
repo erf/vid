@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:termio/termio.dart';
 
 import 'editor.dart';
@@ -78,12 +80,15 @@ void _handleClick(Editor e, MouseEvent mouse) {
   // Ignore clicks on ~ lines (past end of file)
   if (rowInfo.lineNum < 0) return;
 
-  // contentCol + wrapCol gives the position within the full line
-  f.cursor = f.screenColToOffset(
-    rowInfo.lineNum,
-    rowInfo.wrapCol + contentCol,
-    e.config.tabWidth,
-  );
+  // contentCol + wrapCol gives the position within the full line. Past the
+  // end of a wrapped row, stay on its last column, not the next row's text.
+  var col = rowInfo.wrapCol + contentCol;
+  final map = e.renderer.screenRowMap;
+  if (screenRow + 1 < map.length &&
+      map[screenRow + 1].lineNum == rowInfo.lineNum) {
+    col = min(col, map[screenRow + 1].wrapCol - 1);
+  }
+  f.cursor = f.screenColToOffset(rowInfo.lineNum, col, e.config.tabWidth);
   f.clampCursor();
 }
 

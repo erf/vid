@@ -218,7 +218,8 @@ extension FileBufferNav on FileBuffer {
     this.mode = mode;
   }
 
-  /// Convert screen column to offset within a line
+  /// Offset of the character covering render column [screenCol] of a line
+  /// (any cell of a wide char or tab), or the line end past it.
   int screenColToOffset(int lineNum, int screenCol, int tabWidth) {
     final lineText = lineTextAt(lineNum);
     final lineStart = lineOffset(lineNum);
@@ -228,8 +229,9 @@ extension FileBufferNav on FileBuffer {
     var offsetInLine = 0;
 
     for (final char in lineText.characters) {
-      if (renderCol >= screenCol) break;
-      renderCol += char.charWidth(tabWidth).toInt();
+      final width = char.charWidth(tabWidth);
+      if (renderCol + width > screenCol) break;
+      renderCol += width;
       offsetInLine += char.length;
     }
 
