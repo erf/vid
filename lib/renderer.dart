@@ -19,13 +19,16 @@ import 'string_ext.dart';
 /// Map a render-column window `[startCol, endCol)` over the tab-expanded form
 /// of [original] back to the raw text.
 ///
-/// Returns the offset where the window starts and the raw substring whose
-/// tab-expansion fills the window. Tabs count as [tabWidth] columns; wide
+/// Returns the offset where the raw text starts, the raw substring whose
+/// tab-expansion fills the window, and [padLeft]: the number of columns
+/// before it, to draw as spaces. Tabs count as [tabWidth] columns; wide
 /// chars (CJK, emoji) count as their terminal width; never splits a grapheme
-/// cluster. A wide char straddling either edge is excluded (visibleLine
-/// renders a left-edge straddler as a padding space and drops a right-edge
-/// one), so offset ranges line up with what is actually drawn.
-({int offsetInLine, String slice}) _renderedToOriginalSlice(
+/// cluster. A cluster straddling the left edge is left out of the slice and
+/// its visible columns become [padLeft] (visibleLine draws a split wide char
+/// as one space, a split tab as its remaining spaces). One straddling the
+/// right edge is left out too (visibleLine drops it), so offset ranges line
+/// up with what is actually drawn.
+({int offsetInLine, String slice, int padLeft}) _renderedToOriginalSlice(
   String original,
   int startCol,
   int endCol,
@@ -33,35 +36,25 @@ import 'string_ext.dart';
 ) {
   var col = 0;
   var offsetInLine = 0;
-  var straddle = false;
 
-  // Find the offset of the first cluster whose cell range reaches
-  // startCol. A wide char straddling the boundary is left out (padding).
+  // Skip the clusters that end at or before startCol, and one straddling it.
   for (final char in original.characters) {
     if (col >= startCol) break;
-    final w = char == '\t' ? tabWidth : char.charWidth(tabWidth);
-    if (col + w > startCol) {
-      straddle = true;
-      break; // do not consume: it renders as a padding space, not raw text
-    }
-    col += w;
+    col += char == '\t' ? tabWidth : char.charWidth(tabWidth);
     offsetInLine += char.length;
   }
+  final padLeft = max(0, col - startCol);
 
-  // Collect clusters until endCol is covered, starting at offsetInLine.
+  // Collect clusters that fit before endCol, starting at offsetInLine.
   final buf = StringBuffer();
-  var cur = straddle ? startCol : col;
   for (final char in original.substring(offsetInLine).characters) {
-    if (cur >= endCol) break;
     final w = char == '\t' ? tabWidth : char.charWidth(tabWidth);
-    // A wide char straddling the right edge is dropped by visibleLine;
-    // exclude it from the slice so offset ranges line up.
-    if (cur + w > endCol && cur >= startCol) break;
+    if (col + w > endCol) break;
     buf.write(char);
-    cur += w;
+    col += w;
   }
 
-  return (offsetInLine: offsetInLine, slice: buf.toString());
+  return (offsetInLine: offsetInLine, slice: buf.toString(), padLeft: padLeft);
 }
 
 /// A single planned screen row, produced by the layout pass and drawn
@@ -89,6 +82,10 @@ class _RowPlan {
   /// so tokens/selections resolve by offset.
   final String raw;
 
+  /// Columns of a cluster split by the left edge, drawn as spaces before
+  /// [raw] when styling ([chunk] already starts with them).
+  final int padLeft;
+
   /// Render column offset of this row within the line (wrap offset, or
   /// viewportCol in no-wrap mode).
   final int wrapCol;
@@ -106,6 +103,7 @@ class _RowPlan {
     this.offsetInLine = 0,
     this.chunk = '',
     this.raw = '',
+    this.padLeft = 0,
     this.wrapCol = 0,
     this.isFirstWrap = true,
     this.drawNewline = false,
@@ -221,23 +219,24 @@ class Renderer {
     );
 
     // Horizontal scrolling (disabled when word wrap is on)
-    // Reset viewportCol when changing lines
     if (config.wrapMode != .none) {
       file.viewportCol = 0;
-    } else if (file.lastCursorLine != cursorLine) {
-      file.viewportCol = 0;
-      file.lastCursorLine = cursorLine;
     } else {
-      // Adjust viewportCol to keep cursor visible with scrollMargin
+      // Start from the left edge on a new line, then scroll to the cursor
+      if (file.lastCursorLine != cursorLine) {
+        file.viewportCol = 0;
+        file.lastCursorLine = cursorLine;
+      }
+      // Adjust viewportCol to keep cursor visible with scrollMargin, at most
+      // half the width so the two margins don't overlap
+      final margin = min(config.scrollMargin, (contentWidth - 1) ~/ 2);
       // Scroll right when cursor approaches right edge
-      if (cursorRenderCol >=
-          file.viewportCol + contentWidth - config.scrollMargin) {
-        file.viewportCol =
-            cursorRenderCol - contentWidth + config.scrollMargin + 1;
+      if (cursorRenderCol >= file.viewportCol + contentWidth - margin) {
+        file.viewportCol = cursorRenderCol - contentWidth + margin + 1;
       }
       // Scroll left when cursor approaches left edge
-      else if (cursorRenderCol < file.viewportCol + config.scrollMargin) {
-        file.viewportCol = max(0, cursorRenderCol - config.scrollMargin);
+      else if (cursorRenderCol < file.viewportCol + margin) {
+        file.viewportCol = max(0, cursorRenderCol - margin);
       }
       // Otherwise viewportCol stays where it is
     }
@@ -489,6 +488,7 @@ class Renderer {
     var chunk = '';
     var raw = '';
     var offsetInLine = 0;
+    var padLeft = 0;
     if (rendered.isNotEmpty) {
       chunk = rendered.visibleLine(viewportCol, contentWidth);
       final endCol = viewportCol + chunk.renderLength(tabWidth);
@@ -500,6 +500,7 @@ class Renderer {
       );
       offsetInLine = slice.offsetInLine;
       raw = slice.slice;
+      padLeft = slice.padLeft;
     }
 
     final lineRenderLength = rendered.renderLength(tabWidth);
@@ -513,6 +514,7 @@ class Renderer {
         offsetInLine: offsetInLine,
         chunk: chunk,
         raw: raw,
+        padLeft: padLeft,
         wrapCol: viewportCol,
         isFirstWrap: true,
         drawNewline: drawNewline,
@@ -578,6 +580,7 @@ class Renderer {
 
       var offsetInLine = 0;
       var raw = '';
+      var padLeft = 0;
       if (chunk.isNotEmpty) {
         final slice = _renderedToOriginalSlice(
           original,
@@ -587,6 +590,7 @@ class Renderer {
         );
         offsetInLine = slice.offsetInLine;
         raw = slice.slice;
+        padLeft = slice.padLeft;
       }
 
       final row = _RowPlan(
@@ -596,6 +600,7 @@ class Renderer {
         offsetInLine: offsetInLine,
         chunk: chunk,
         raw: raw,
+        padLeft: padLeft,
         wrapCol: wrapCol,
         isFirstWrap: firstWrap,
       );
@@ -790,6 +795,7 @@ class Renderer {
 
       if (row.chunk.isNotEmpty) {
         if (needsStyling) {
+          buffer.write(' ' * row.padLeft);
           highlighter.style(
             buffer,
             row.raw,
