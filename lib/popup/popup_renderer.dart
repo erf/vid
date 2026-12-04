@@ -120,11 +120,12 @@ class PopupRenderer {
     }
     final contentWidth = popupWidth - (innerPadding * 2);
 
-    // Store bounds for mouse detection
+    // Store bounds for mouse detection: the rows drawn (header, items and
+    // filter line), which can be fewer than popupHeight
     popupLeft = left;
     popupTop = top;
     popupRight = left + popupWidth;
-    popupBottom = top + popupHeight;
+    popupBottom = top + 1 + maxVisible + (popup.showFilter ? 1 : 0);
 
     // Draw header with title and count (contrasting background)
     buffer.write(Ansi.cursor(x: left + 1, y: top + 1));
@@ -173,30 +174,25 @@ class PopupRenderer {
       buffer.write(' ' * innerPadding); // Right padding
     }
 
-    // Draw filter input line if shown
+    // Draw the filter input line if shown, scrolled so the cursor stays in
+    // the content columns, and put the cursor there
     if (popup.showFilter) {
-      final filterRow = top + 2 + maxVisible;
-      buffer.write(Ansi.cursor(x: left + 1, y: filterRow));
-      buffer.write(' ' * innerPadding);
+      final filterY = top + 2 + maxVisible;
+      final beforeCursor = popup.filterText.substring(0, popup.filterCursor);
+      final cursorCol =
+          popup.filterPrompt.renderLength() +
+          _printable(beforeCursor).renderLength();
+      final scroll = max(0, cursorCol - (contentWidth - 1));
       final filterContent =
           '${popup.filterPrompt}${_printable(popup.filterText)}';
+      buffer.write(Ansi.cursor(x: left + 1, y: filterY));
+      buffer.write(' ' * innerPadding);
       buffer.write(
-        filterContent.visibleLine(0, contentWidth).fitWidth(contentWidth),
+        filterContent.visibleLine(scroll, contentWidth).fitWidth(contentWidth),
       );
       buffer.write(' ' * innerPadding);
-    }
 
-    // Position cursor in filter input if shown
-    if (popup.showFilter) {
-      // After padding + prompt, by screen columns
-      final beforeCursor = popup.filterText.substring(0, popup.filterCursor);
-      final cursorCol = min(
-        popup.filterPrompt.renderLength() +
-            _printable(beforeCursor).renderLength(),
-        contentWidth,
-      );
-      final filterX = left + 1 + innerPadding + cursorCol;
-      final filterY = top + 2 + maxVisible;
+      final filterX = left + 1 + innerPadding + cursorCol - scroll;
       buffer.write(Ansi.cursorStyle(.steadyBar));
       buffer.write(Ansi.cursor(x: filterX, y: filterY));
     }

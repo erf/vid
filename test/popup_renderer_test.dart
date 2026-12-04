@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:termio/testing.dart';
 import 'package:test/test.dart';
 import 'package:vid/config.dart';
@@ -106,6 +108,27 @@ void main() {
       final m = RegExp(r'\x1b\[(\d+);(\d+)H').allMatches(out).last;
       // left + 1 (1-based) + 1 padding + '> ' + wide char.
       expect(int.parse(m.group(2)!), r.popupLeft + 1 + 1 + 2 + 2);
+    });
+
+    test('long filter scrolls to keep the cursor in the popup', () {
+      final r = renderer();
+      final out = draw(r, popup(['x']).setFilter('a' * 40));
+      final m = RegExp(r'\x1b\[(\d+);(\d+)H').allMatches(out).last;
+      // The cursor is in the last content column, before the right padding.
+      expect(int.parse(m.group(2)!), r.popupRight - 1);
+      final filterRow = RegExp('\x1b\\[${m.group(1)};\\d+H([^\x1b]*)');
+      expect(filterRow.firstMatch(out)!.group(1)!.trim(), 'a' * 25);
+    });
+
+    test('a click below the last drawn row is outside', () {
+      final r = renderer();
+      final out = draw(r, popup(['x']));
+      final rows = RegExp(r'\x1b\[(\d+);\d+H')
+          .allMatches(out)
+          .map((m) => int.parse(m.group(1)!));
+      final x = r.popupLeft + 1;
+      expect(r.hitTest(x, rows.reduce(max)), isA<PopupHitInside>());
+      expect(r.hitTest(x, rows.reduce(max) + 1), isA<PopupHitOutside>());
     });
 
     test('filter prompt is drawn and cursor placed after it', () {
