@@ -17,21 +17,6 @@ extension RegExpExt on RegExp {
     return matches.takeWhile((m) => m.start < end);
   }
 
-  /// Returns all matches ending before or at [endBefore].
-  ///
-  /// Uses [start] as the starting string index (default 0).
-  /// If [endBefore] is provided, only matches with `m.end <= endBefore` are included.
-  /// Useful for backward search where we need matches that fully complete before a position.
-  Iterable<RegExpMatch> allMatchesEndingBefore(
-    String text, {
-    int start = 0,
-    int? endBefore,
-  }) {
-    final matches = allMatches(text, start);
-    if (endBefore == null) return matches;
-    return matches.takeWhile((m) => m.end <= endBefore);
-  }
-
   /// Find the first match at or after the given offset.
   ///
   /// If a match starts exactly at [offset], its *end* is returned (moving
@@ -53,22 +38,33 @@ extension RegExpExt on RegExp {
   /// Find the last match before the given offset.
   ///
   /// If [offset] is *inside* a match (starts before it, ends after it),
-  /// that match's start is returned. For "previous fully completed match"
-  /// semantics, use [allMatchesEndingBefore] instead.
+  /// that match's start is returned.
   ///
-  /// Returns [offset] unchanged if no match is found. Searches back in
-  /// chunks of [chunkSize] for efficiency.
-  int prevMatch(String text, int offset, {int chunkSize = 1000}) {
-    int searchStart = max(0, offset - chunkSize);
+  /// Returns [offset] unchanged if no match is found.
+  int prevMatch(String text, int offset) =>
+      lastMatchWhere(text, offset, (m) => m.start < offset)?.start ?? offset;
 
+  /// The last match of those that pass [take], tested in order from the
+  /// start of the text until one fails, or null if there is none. [take]
+  /// should hold for matches before [offset] and fail after it.
+  ///
+  /// Searches back from [offset] in chunks that double in size, so a match
+  /// nearby is found fast and none at all costs one pass over the text. A
+  /// match at a chunk's start may be cut short by it (part of a word), so
+  /// it counts only once the chunk reaches the start of the text.
+  RegExpMatch? lastMatchWhere(
+    String text,
+    int offset,
+    bool Function(RegExpMatch m) take, {
+    int chunkSize = 1000,
+  }) {
+    var size = chunkSize;
     while (true) {
-      final matches = allMatchesInRange(text, start: searchStart, end: offset);
-      final lastMatch = matches.lastOrNull;
-      if (lastMatch != null) return lastMatch.start;
-
-      // No match found - expand search or give up
-      if (searchStart == 0) return offset;
-      searchStart = max(0, searchStart - chunkSize);
+      final searchStart = max(0, offset - size);
+      final last = allMatches(text, searchStart).takeWhile(take).lastOrNull;
+      if (searchStart == 0) return last;
+      if (last != null && last.start > searchStart) return last;
+      size *= 2;
     }
   }
 }

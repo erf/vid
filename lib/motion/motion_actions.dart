@@ -172,22 +172,9 @@ class WordEndPrevMotion extends MotionAction {
   const WordEndPrevMotion(this.pattern);
 
   @override
-  int call(Editor e, FileBuffer f, int offset, {int chunkSize = 1000}) {
-    int searchStart = max(0, offset - chunkSize);
-
-    while (true) {
-      final matches = pattern.allMatchesEndingBefore(
-        f.text,
-        start: searchStart,
-        endBefore: offset,
-      );
-      final lastMatch = matches.lastOrNull;
-      if (lastMatch != null) return f.prevGrapheme(lastMatch.end);
-
-      // No match found - expand search or give up
-      if (searchStart == 0) return offset;
-      searchStart = max(0, searchStart - chunkSize);
-    }
+  int call(Editor e, FileBuffer f, int offset) {
+    final m = pattern.lastMatchWhere(f.text, offset, (m) => m.end <= offset);
+    return m == null ? offset : f.prevGrapheme(m.end);
   }
 }
 
@@ -373,18 +360,11 @@ class SameWordMotion extends MotionAction {
   static String? wordAt(String text, int offset) =>
       _wordMatch(text, offset)?[0];
 
-  /// The word containing [offset], or the first word after it. Searches
-  /// backwards in chunks for the start of the word.
-  static Match? _wordMatch(String text, int offset, {int chunkSize = 1000}) {
-    int searchStart = max(0, offset - chunkSize);
-    while (true) {
-      for (final m in Regex.word.allMatches(text, searchStart)) {
-        if (offset < m.end) return m;
-      }
-      // No match found - expand search or give up
-      if (searchStart == 0) return null;
-      searchStart = max(0, searchStart - chunkSize);
-    }
+  /// The word containing [offset], or the first word after it.
+  static Match? _wordMatch(String text, int offset) {
+    final m = Regex.word.lastMatchWhere(text, offset, (m) => m.start <= offset);
+    if (m != null && offset < m.end) return m;
+    return Regex.word.allMatches(text, offset).firstOrNull;
   }
 }
 

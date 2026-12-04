@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:vid/regex.dart';
 import 'package:vid/regex_ext.dart';
 
 void main() {
@@ -54,6 +55,16 @@ void main() {
     test('expands chunks to find distant match', () {
       final text = 'word${' ' * 2000}';
       expect(word.prevMatch(text, text.length), 0);
+    });
+
+    test('a match cut by the chunk start is not taken for the whole', () {
+      final text = '${'x' * 1500}\n';
+      expect(word.prevMatch(text, 1500), 0);
+    });
+
+    test('a long run of emoji is not entered in the middle', () {
+      final text = '${'😀' * 600} a\n';
+      expect(Regex.word.prevMatch(text, 1201), 0);
     });
   });
 }
