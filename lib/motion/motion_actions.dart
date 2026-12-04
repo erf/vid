@@ -426,24 +426,15 @@ class MatchBracket extends MotionAction {
   }
 }
 
-/// Linewise motion for same-line operators (dd, yy, cc)
+/// Linewise motion for same-line operators (dd, yy, cc): one line down,
+/// as `3dd` is `d2j`. `Motion.run` runs it `count - 1` times, so the range
+/// covers `count` lines.
 class Linewise extends MotionAction {
   const Linewise();
 
   @override
   int call(Editor e, FileBuffer f, int offset) {
-    final lineNum = f.lineNumber(offset);
-    final lineEndOff = f.lines[lineNum].end;
-    final lineStartOff = f.lines[lineNum].start;
-
-    // If already at line end (but not an empty line), move to end of next line
-    // This enables count support (e.g., 3dd deletes 3 lines)
-    // For empty lines (lineStart == lineEnd), stay on current line
-    if (offset >= lineEndOff &&
-        lineStartOff != lineEndOff &&
-        lineEndOff + 1 < f.text.length) {
-      return f.lines[lineNum + 1].end;
-    }
-    return lineEndOff;
+    final next = f.lineNumber(offset) + 1;
+    return next < f.totalLines ? f.lines[next].start : offset;
   }
 }

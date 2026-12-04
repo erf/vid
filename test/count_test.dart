@@ -151,4 +151,40 @@ void main() {
     e.input(Keys.arrowRight);
     expect(f.cursor, 1);
   });
+
+  test('3dd counts empty lines', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'a\n\nb\nc\nd\n';
+    f.cursor = 0;
+    e.input('3dd');
+    expect(f.text, 'c\nd\n');
+  });
+
+  test('2dd on an empty line deletes 2 lines', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = '\n\nb\nc\n';
+    f.cursor = 0;
+    e.input('2dd');
+    expect(f.text, 'b\nc\n');
+  });
+
+  test('a count past the last line deletes to the end', () {
+    final e = Editor(
+      terminal: TestTerminal(width: 80, height: 24),
+      redraw: false,
+    );
+    final f = e.file;
+    f.text = 'a\nb\nc\n';
+    f.cursor = 2;
+    e.input('5dd');
+    expect(f.text, 'a\n');
+  });
 }

@@ -47,10 +47,14 @@ class Motion {
   /// A till motion (t/T) stops next to its target, so each further step
   /// starts one character on, past that target. A repeat with ; or , and no
   /// count starts past it too, as in vim; otherwise it would not move.
+  ///
+  /// The same-line motion of dd, yy and cc moves one line down per step,
+  /// and runs `count - 1` steps: `3dd` covers the current line and 2 more.
   int run(Editor e, FileBuffer f, int offset, int count) {
     final action = fn;
+    final steps = type == .linewise ? count - 1 : count;
     var pos = offset;
-    for (var i = 0; i < count; i++) {
+    for (var i = 0; i < steps; i++) {
       if (type.isTill && (i > 0 || (repeated && count == 1))) {
         final start = type == .findTillNextChar
             ? f.nextGrapheme(pos)
