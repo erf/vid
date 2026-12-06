@@ -70,12 +70,12 @@ void main() {
   group('popup rows', () {
     test('wide labels are cut by screen width', () {
       final r = renderer();
-      // 40 wide terminal: popup 76% of width, minus padding.
+      // 40 wide terminal: popup 76% of width, minus border and padding.
       final out = draw(r, popup(['日本語' * 20]));
-      // The selected row's text runs up to the escape that resets its colors.
-      final row = RegExp('(日[^\x1b]*)').firstMatch(out)!.group(1)!;
+      // The selected row's text runs up to the padding before the border.
+      final row = RegExp('(日[^\x1b ]*)').firstMatch(out)!.group(1)!;
       expect(row, contains('..'));
-      final contentWidth = r.popupRight - r.popupLeft - 2;
+      final contentWidth = r.popupRight - r.popupLeft - 4;
       expect(row.renderLength(), contentWidth);
     });
 
@@ -106,23 +106,26 @@ void main() {
       final p = popup(['日本']).setFilter('日');
       final out = draw(r, p);
       final m = RegExp(r'\x1b\[(\d+);(\d+)H').allMatches(out).last;
-      // left + 1 (1-based) + 1 padding + '> ' + wide char.
-      expect(int.parse(m.group(2)!), r.popupLeft + 1 + 1 + 2 + 2);
+      // left + 1 (1-based) + border and padding + '> ' + wide char.
+      expect(int.parse(m.group(2)!), r.popupLeft + 1 + 2 + 2 + 2);
     });
 
     test('long filter scrolls to keep the cursor in the popup', () {
       final r = renderer();
       final out = draw(r, popup(['x']).setFilter('a' * 40));
       final m = RegExp(r'\x1b\[(\d+);(\d+)H').allMatches(out).last;
-      // The cursor is in the last content column, before the right padding.
-      expect(int.parse(m.group(2)!), r.popupRight - 1);
-      final filterRow = RegExp('\x1b\\[${m.group(1)};\\d+H(.*?)\x1b\\[\\d+ q');
+      // The cursor is in the last content column, before padding and border.
+      expect(int.parse(m.group(2)!), r.popupRight - 2);
+      final filterRow = RegExp(
+        '\x1b\\[${m.group(1)};\\d+H(.*?)\x1b\\[\\d+;\\d+H',
+      );
       final text = filterRow
           .firstMatch(out)!
           .group(1)!
           .replaceAll(RegExp(r'\x1b\[[\d;]*m'), '');
-      expect(text, startsWith('▌'));
-      expect(text.substring(1).trim(), 'a' * 25);
+      expect(text, startsWith('│'));
+      expect(text, endsWith('│'));
+      expect(text.substring(1, text.length - 1).trim(), 'a' * 23);
     });
 
     test('a click below the last drawn row is outside', () {
@@ -137,7 +140,7 @@ void main() {
     });
 
     test('no scroll marker when all items fit', () {
-      expect(draw(renderer(), popup(['a', 'b'])), isNot(contains('▐')));
+      expect(draw(renderer(), popup(['a', 'b'])), isNot(contains('┃')));
     });
 
     test('scroll marker follows the scroll position', () {
@@ -146,7 +149,7 @@ void main() {
       final rows = r.visibleRows(p);
       // Screen row of the marker: the row of the last cursor move before it.
       int markerRow(String out) {
-        final at = out.indexOf('▐');
+        final at = out.indexOf('┃');
         final moves = RegExp(r'\x1b\[(\d+);\d+H')
             .allMatches(out.substring(0, at));
         return int.parse(moves.last.group(1)!);
@@ -161,9 +164,71 @@ void main() {
       final r = renderer();
       final p = popup(['a']).copyWith(filterPrompt: 'New name: ');
       final out = draw(r, p.setFilter('ab'));
-      expect(out, contains('New name: ab'));
+      expect(
+        out.replaceAll(RegExp(r'\x1b\[[\d;]*m'), ''),
+        contains('New name: ab'),
+      );
       final m = RegExp(r'\x1b\[(\d+);(\d+)H').allMatches(out).last;
-      expect(int.parse(m.group(2)!), r.popupLeft + 1 + 1 + 10 + 2);
+      expect(int.parse(m.group(2)!), r.popupLeft + 1 + 2 + 10 + 2);
+    });
+  });
+
+  group('filter prompt', () {
+    test('is drawn in the accent color', () {
+      final r = renderer();
+      final out = draw(r, popup(['a']).setFilter('ab'));
+      final accent = r.highlighter.theme.colorFor(.keyword);
+      expect(out, contains('$accent> '));
+    });
+
+    test('scrolled out of view is not drawn', () {
+      final out = draw(renderer(), popup(['x']).setFilter('a' * 40));
+      expect(out, isNot(contains('> ')));
+    });
+  });
+
+  group('popup border', () {
+    /// Drawn rows of [out] by screen row, without colors.
+    Map<int, String> rows(String out) {
+      final plain = out.replaceAll(RegExp(r'\x1b\[[\d;]*m|\x1b\[\d+ q'), '');
+      return {
+        for (final m in RegExp(r'\x1b\[(\d+);\d+H([^\x1b]*)').allMatches(plain))
+          if (m.group(2)!.isNotEmpty) int.parse(m.group(1)!): m.group(2)!,
+      };
+    }
+
+    test('frames the title, items, filter row and count', () {
+      final r = renderer();
+      final p = popup(['a', 'b']).copyWith(title: 'Files').setFilter('x');
+      final drawn = rows(draw(r, p.copyWith(allItems: p.allItems)));
+      final width = r.popupRight - r.popupLeft;
+      final lines = [
+        for (final row in drawn.keys.toList()..sort()) drawn[row]!,
+      ];
+      for (final line in lines) {
+        expect(line.renderLength(), width, reason: line);
+      }
+      expect(lines.first, startsWith('╭─ Files ─'));
+      expect(lines.first, endsWith('─ 0/2 ─╮'));
+      expect(lines[1], startsWith('│ '));
+      expect(lines[lines.length - 3], startsWith('├─'));
+      expect(lines[lines.length - 2], startsWith('│ > x'));
+      expect(lines.last, startsWith('╰─'));
+      expect(drawn.keys.reduce(max), r.popupBottom);
+    });
+
+    test('a long title is cut to keep the count', () {
+      final r = renderer();
+      final p = popup(['a']).copyWith(title: 'x' * 60);
+      final top = rows(draw(r, p))[r.popupTop + 1]!;
+      expect(top.renderLength(), r.popupRight - r.popupLeft);
+      expect(top, contains('.. ─ 1 ─╮'));
+    });
+
+    test('popup at the cursor has no border', () {
+      final out = draw(renderer(), popup(['a'], atCursor: true));
+      expect(out, contains('▌'));
+      expect(out, isNot(contains('╭')));
     });
   });
 }
