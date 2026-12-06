@@ -9,7 +9,7 @@ don't add tools or dependencies that aren't there, and follow existing patterns.
 dart test               # Run tests
 dart analyze            # Check code
 dart run bin/vid.dart   # Run directly
-./build.sh              # Build to ~/bin/vid
+dart compile exe bin/vid.dart -o build/vid   # Build binary
 ```
 
 ## Rules

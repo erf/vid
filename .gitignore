@@ -12,3 +12,6 @@ build/
 # Local project config (global configs live in ~/.config/vid/)
 .vid.yaml
 .vid-lsp.yaml
+
+# Local build script
+build.sh

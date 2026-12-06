@@ -24,7 +24,10 @@ A minimal vim-like text editor for modern terminals written in [Dart](https://da
 
 Requires the [Dart SDK](https://dart.dev/get-dart) (3.14+).
 
-See [build.sh](build.sh).
+```bash
+dart pub get
+dart compile exe bin/vid.dart -o vid
+```
 
 ## Configuration
 
