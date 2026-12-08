@@ -282,9 +282,8 @@ class Editor {
   }
 
   void quit() {
-    _cursorPositions
-      ?..remember(file)
-      ..save();
+    _cursorPositions?.remember(file);
+    _cursorPositions?.save();
     lsp?.onQuit();
 
     terminal.write(
