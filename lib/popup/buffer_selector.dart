@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import '../editor.dart';
 import '../message.dart';
 import 'popup.dart';
@@ -37,27 +35,15 @@ class BufferSelector {
       final isCurrent = i == editor.currentBufferIndex;
       final isModified = buffer.modified;
 
-      // Get filename or [No Name]
-      final path = buffer.path;
-      String name;
+      // File name, and its directory relative to the working directory as
+      // detail
+      final path = buffer.relativePath;
+      var name = '[No Name]';
       String? detail;
-
       if (path != null) {
-        name = path.split(Platform.pathSeparator).last;
-        // Show parent directory as detail
-        final parts = path.split(Platform.pathSeparator);
-        if (parts.length > 1) {
-          detail = parts.sublist(0, parts.length - 1).join('/');
-          // Shorten long paths
-          if (detail.length > 30) {
-            final dirParts = detail.split('/');
-            if (dirParts.length > 3) {
-              detail = '.../${dirParts.sublist(dirParts.length - 2).join('/')}';
-            }
-          }
-        }
-      } else {
-        name = '[No Name]';
+        final slash = path.lastIndexOf('/');
+        name = path.substring(slash + 1);
+        if (slash > 0) detail = path.substring(0, slash);
       }
 
       final prefix = isCurrent ? '> ' : '  ';

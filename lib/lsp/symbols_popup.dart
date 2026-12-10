@@ -55,13 +55,13 @@ class SymbolsPopup {
       final indentStr = '  ' * indent;
       final detail = symbol.detail;
 
-      // Format: "icon name : line" with optional detail
+      // "icon name", with the line and optional detail on the right
       final label = '$indentStr${symbol.kind.icon} ${symbol.name}';
 
       items.add(
         PopupItem<SymbolLocation>(
           label: label,
-          detail: detail != null ? '$detail  L$lineNum' : 'L$lineNum',
+          detail: detail != null ? 'L$lineNum  $detail' : 'L$lineNum',
           value: SymbolLocation(
             line: symbol.selectionRange.startLine,
             character: symbol.selectionRange.startChar,

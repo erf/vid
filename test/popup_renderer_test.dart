@@ -70,7 +70,7 @@ void main() {
   group('popup rows', () {
     test('wide labels are cut by screen width', () {
       final r = renderer();
-      // 40 wide terminal: popup 76% of width, minus border and padding.
+      // 40 wide terminal: popup 60% of width, minus border and padding.
       final out = draw(r, popup(['日本語' * 20]));
       // The selected row's text runs up to the padding before the border.
       final row = RegExp('(日[^\x1b ]*)').firstMatch(out)!.group(1)!;
@@ -85,8 +85,43 @@ void main() {
         items: [const PopupItem(label: 'a\tb', detail: 'x\ny', value: '')],
       );
       final out = draw(renderer(), p);
-      expect(out, contains('a b x y'));
+      expect(out, contains('a b'));
+      expect(out, contains('x y'));
       expect(out, isNot(contains('x\ny')));
+    });
+
+    test('details are drawn at the right end of the row', () {
+      final r = renderer();
+      final p = PopupState<String>.create(
+        title: 't',
+        items: [const PopupItem(label: 'msg', detail: 'file.dart', value: '')],
+      );
+      final out = draw(r, p);
+      final contentWidth = r.popupRight - r.popupLeft - 4;
+      final gap = ' ' * (contentWidth - 'msg'.length - 'file.dart'.length);
+      expect(out, contains('msg${gap}file.dart'));
+    });
+
+    test('long labels are cut first, keeping the detail', () {
+      final r = renderer();
+      final p = PopupState<String>.create(
+        title: 't',
+        items: [PopupItem(label: 'x' * 60, detail: 'f.dart', value: '')],
+      );
+      final out = draw(r, p);
+      expect(out, contains('.. f.dart'));
+    });
+
+    test('long details get at most a third of the row', () {
+      final r = renderer();
+      final p = PopupState<String>.create(
+        title: 't',
+        items: [PopupItem(label: 'x' * 60, detail: 'y' * 60, value: '')],
+      );
+      final out = draw(r, p);
+      final contentWidth = r.popupRight - r.popupLeft - 4;
+      final detail = RegExp('y+\\.\\.').firstMatch(out)!.group(0)!;
+      expect(detail.length, contentWidth ~/ 3);
     });
 
     test('popup at cursor is as wide as its widest row on screen', () {
@@ -125,7 +160,12 @@ void main() {
           .replaceAll(RegExp(r'\x1b\[[\d;]*m'), '');
       expect(text, startsWith('│'));
       expect(text, endsWith('│'));
-      expect(text.substring(1, text.length - 1).trim(), 'a' * 23);
+      // The content width minus the column for the cursor.
+      final contentWidth = r.popupRight - r.popupLeft - 4;
+      expect(
+        text.substring(1, text.length - 1).trim(),
+        'a' * (contentWidth - 1),
+      );
     });
 
     test('a click below the last drawn row is outside', () {

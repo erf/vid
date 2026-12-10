@@ -61,12 +61,7 @@ class FileBuffer {
     final abs = absolutePath;
     if (abs == null) return null;
     final workingDir = cwd;
-    if (workingDir != null) {
-      // Only a whole directory: /a/b is not a prefix of /a/bc/file.
-      final dir = workingDir.endsWith('/') ? workingDir : '$workingDir/';
-      if (abs.startsWith(dir)) return abs.substring(dir.length);
-    }
-    return abs;
+    return workingDir != null ? pathRelativeTo(abs, workingDir) : abs;
   }
 
   /// list of selections (always at least one; first is "main" selection)
@@ -323,4 +318,12 @@ class FileBuffer {
       cwd: cwd,
     );
   }
+}
+
+/// [path] relative to directory [dir], or [path] itself if it is not inside
+/// [dir].
+String pathRelativeTo(String path, String dir) {
+  // Only a whole directory: /a/b is not a prefix of /a/bc/file.
+  final prefix = dir.endsWith('/') ? dir : '$dir/';
+  return path.startsWith(prefix) ? path.substring(prefix.length) : path;
 }

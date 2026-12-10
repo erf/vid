@@ -41,8 +41,8 @@ class PopupRenderer {
 
   PopupRenderer({required this.terminal, required this.highlighter});
 
-  /// Horizontal margin: ~12% on each side, so the popup takes ~76% width.
-  int get _horizontalMargin => (terminal.width * 0.12).round().clamp(6, 24);
+  /// Horizontal margin: ~20% on each side, so the popup takes ~60% width.
+  int get _horizontalMargin => (terminal.width * 0.20).round().clamp(6, 40);
 
   /// Vertical margin: ~12% on top and bottom.
   int get _verticalMargin => (terminal.height * 0.12).round().clamp(3, 12);
@@ -97,7 +97,7 @@ class PopupRenderer {
       final popupHeight = maxVisible + (popup.showFilter ? 2 : 1);
       var widest = _header(popup, countStr).renderLength();
       for (final item in items) {
-        widest = max(widest, _rowText(item).renderLength());
+        widest = max(widest, _rowWidth(item));
       }
       popupWidth = min(
         widest + side * 2,
@@ -199,7 +199,7 @@ class PopupRenderer {
         }
 
         // Fit content to the width by screen columns
-        final content = _rowText(item).fitWidth(contentWidth);
+        final content = _rowText(item, contentWidth);
         buffer.write(pad);
         _writeHighlighted(buffer, content, popup.matchPositions(item));
         buffer.write(pad);
@@ -316,10 +316,31 @@ class PopupRenderer {
     theme.resetCode(buffer);
   }
 
-  /// Item label and detail as drawn in a row.
-  static String _rowText(PopupItem item) {
+  /// Screen columns [item] needs: label, and a space and the detail.
+  static int _rowWidth(PopupItem item) {
     final detail = item.detail;
-    return _printable(detail != null ? '${item.label} $detail' : item.label);
+    final labelWidth = _printable(item.label).renderLength();
+    if (detail == null) return labelWidth;
+    return labelWidth + 1 + _printable(detail).renderLength();
+  }
+
+  /// Item label and detail fitted to [width] columns, the detail at the
+  /// right end. When both don't fit, the label is cut first, but the detail
+  /// gets at most a third of [width]. The label stays at the start, so match
+  /// offsets still line up.
+  static String _rowText(PopupItem item, int width) {
+    final label = _printable(item.label);
+    final detail = item.detail;
+    if (detail == null) return label.fitWidth(width);
+    final shownDetail = _printable(detail);
+    final labelWidth = label.renderLength();
+    final detailWidth = min(
+      shownDetail.renderLength(),
+      max(width - labelWidth - 1, width ~/ 3),
+    );
+    if (detailWidth <= 0) return label.fitWidth(width);
+    final labelRoom = width - detailWidth - 1;
+    return '${label.fitWidth(labelRoom)} ${shownDetail.fitWidth(detailWidth)}';
   }
 
   /// [text] with control characters (newlines, tabs, ...) as spaces, so they

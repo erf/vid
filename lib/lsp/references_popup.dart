@@ -2,7 +2,6 @@ import '../editor.dart';
 import '../file_buffer/file_buffer.dart';
 import '../message.dart';
 import '../popup/popup.dart';
-import '../string_ext.dart';
 import 'lsp.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
@@ -65,8 +64,8 @@ List<PopupItem<LspLocation>> buildLocationItems(
 
 PopupItem<LspLocation> _locationItem(Editor editor, LspLocation loc) {
   final filePath = loc.filePath;
-  final shortPath = _shortenPath(filePath);
-  final where = '$shortPath:${loc.line + 1}';
+  final relativePath = pathRelativeTo(filePath, editor.workingDirectory);
+  final where = '$relativePath:${loc.line + 1}';
 
   final buffer = editor.buffers
       .where((b) => b.absolutePath == filePath)
@@ -77,18 +76,10 @@ PopupItem<LspLocation> _locationItem(Editor editor, LspLocation loc) {
 
   return PopupItem(
     label: preview != null ? '$where  $preview' : where,
-    detail: filePath != shortPath ? filePath : null,
     value: loc,
   );
 }
 
-/// Trimmed line content, cut to 50 columns.
+/// Trimmed line content; the popup cuts it to its width.
 String _linePreview(FileBuffer buffer, int line) =>
-    buffer.lineTextAt(line).trim().cutWidth(50);
-
-/// Last two path components, for display.
-String _shortenPath(String path) {
-  final parts = path.split('/');
-  if (parts.length <= 2) return path;
-  return parts.sublist(parts.length - 2).join('/');
-}
+    buffer.lineTextAt(line).trim();

@@ -1,7 +1,7 @@
 import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
 import '../message.dart';
 import '../popup/popup.dart';
-import '../string_ext.dart';
 import 'lsp_position.dart';
 import 'lsp_protocol.dart';
 
@@ -74,7 +74,8 @@ class DiagnosticsPopup {
       final diagnostics = lsp.getDiagnostics(uri);
 
       if (diagnostics.isNotEmpty) {
-        items.addAll(_buildItems(diagnostics, buffer.absolutePath));
+        final shownPath = pathRelativeTo(path, editor.workingDirectory);
+        items.addAll(_buildItems(diagnostics, path, shownPath: shownPath));
       }
     }
 
@@ -101,22 +102,26 @@ class DiagnosticsPopup {
     );
   }
 
-  /// Build popup items from diagnostics.
+  /// Build popup items from [diagnostics] in [filePath]. With [shownPath],
+  /// each label starts with it and the line, for diagnostics of many files.
   static List<PopupItem<_DiagnosticLocation>> _buildItems(
     List<LspDiagnostic> diagnostics,
-    String? filePath,
-  ) {
+    String? filePath, {
+    String? shownPath,
+  }) {
     return diagnostics.map((diag) {
       final prefix = diag.severity.label[0];
+      final line = diag.startLine + 1;
 
-      // One line, cut to 60 columns
-      final message = diag.message.replaceAll('\n', ' ').cutWidth(60);
+      // One line; the popup cuts it to its width
+      final message = diag.message.replaceAll('\n', ' ');
 
-      final label = '[$prefix] L${diag.startLine + 1}: $message';
+      final label = shownPath != null
+          ? '$shownPath:$line [$prefix] $message'
+          : '[$prefix] L$line: $message';
 
       return PopupItem<_DiagnosticLocation>(
         label: label,
-        detail: filePath != null ? _shortenPath(filePath) : null,
         value: _DiagnosticLocation(
           filePath: filePath,
           line: diag.startLine,
@@ -132,12 +137,5 @@ class DiagnosticsPopup {
 
     final loc = item.value;
     jumpToPosition(editor, loc.filePath, loc.line, loc.character);
-  }
-
-  /// Shorten path for display.
-  static String _shortenPath(String path) {
-    final parts = path.split('/');
-    if (parts.length <= 2) return path;
-    return parts.last;
   }
 }
