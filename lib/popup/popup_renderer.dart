@@ -356,8 +356,7 @@ class PopupRenderer {
 
   /// Write [text] with the grapheme clusters containing [positions] (sorted
   /// offsets) underlined, and grapheme clusters starting before [dimEnd]
-  /// muted: in the theme's muted color, or faint without one. Leaves the
-  /// background as set.
+  /// faint. Leaves colors and background as set.
   void _writeHighlighted(
     StringBuffer buffer,
     String text,
@@ -368,10 +367,6 @@ class PopupRenderer {
       buffer.write(text);
       return;
     }
-    final theme = highlighter.theme;
-    final dimOn = theme.mutedForeground ?? _dimOn;
-    // Back to plain text: not underlined or faint, in the text color
-    final styleOff = '$_styleOff${theme.foreground ?? _defaultForeground}';
     var p = 0;
     var style = ''; // Style of the last grapheme cluster: '' for plain
     for (var i = 0; i < text.length;) {
@@ -381,16 +376,16 @@ class PopupRenderer {
       }
       final match = p < positions.length && positions[p] < next;
       final dim = i < dimEnd;
-      final newStyle = '${dim ? dimOn : ''}${match ? _matchOn : ''}';
+      final newStyle = '${dim ? _dimOn : ''}${match ? _matchOn : ''}';
       if (newStyle != style) {
-        if (style.isNotEmpty) buffer.write(styleOff);
+        if (style.isNotEmpty) buffer.write(_styleOff);
         buffer.write(newStyle);
         style = newStyle;
       }
       buffer.write(text.substring(i, next));
       i = next;
     }
-    if (style.isNotEmpty) buffer.write(styleOff);
+    if (style.isNotEmpty) buffer.write(_styleOff);
   }
 
   /// Left edge of the item and filter rows of a popup at the cursor.
@@ -409,7 +404,6 @@ class PopupRenderer {
   static const _matchOn = '\x1b[4m';
   static const _styleOff = '\x1b[22;24m';
   static const _dimOn = '\x1b[2m';
-  static const _defaultForeground = '\x1b[39m';
 
   /// Hit-test a mouse click at 1-based terminal coordinates [x], [y].
   ///

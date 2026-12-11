@@ -50,10 +50,6 @@ class Theme {
   /// ANSI code for active line number color (current cursor line).
   final String? gutterActiveLine;
 
-  /// ANSI code for muted text, e.g. directories in the file popup: between
-  /// the background and [foreground], lighter than the gutter.
-  final String? mutedForeground;
-
   /// ANSI code for diagnostic error signs in gutter.
   final String? diagnosticError;
 
@@ -76,7 +72,6 @@ class Theme {
     this.gutterBackground,
     this.gutterForeground,
     this.gutterActiveLine,
-    this.mutedForeground,
     this.diagnosticError,
     this.diagnosticWarning,
     this.diagnosticHint,
@@ -106,7 +101,6 @@ class Theme {
     String? gutterBackground,
     String? gutterForeground,
     String? gutterActiveLine,
-    String? mutedForeground,
     String? diagnosticError,
     String? diagnosticWarning,
     String? diagnosticHint,
@@ -150,7 +144,6 @@ class Theme {
          gutterBackground: gutterBackground,
          gutterForeground: gutterForeground,
          gutterActiveLine: gutterActiveLine,
-         mutedForeground: mutedForeground,
          diagnosticError: diagnosticError,
          diagnosticWarning: diagnosticWarning,
          diagnosticHint: diagnosticHint,
@@ -193,7 +186,6 @@ class Theme {
     selectionBackground: Ansi.bgRgb(223, 218, 228), // Highlight Med #dfdae4
     gutterBackground: Ansi.bgRgb(242, 233, 222), // Surface #f2e9de
     gutterForeground: Ansi.fgRgb(152, 147, 165), // Muted #9893a5
-    mutedForeground: Ansi.fgRgb(121, 117, 147), // Subtle #797593
     gutterActiveLine: Ansi.fgRgb(87, 82, 121), // Text #575279
     diagnosticError: Ansi.fgRgb(180, 99, 122), // Love #b4637a
     diagnosticWarning: Ansi.fgRgb(234, 157, 52), // Gold #ea9d34
@@ -226,7 +218,6 @@ class Theme {
     selectionBackground: Ansi.bgRgb(57, 53, 82), // Highlight Med #393552
     gutterBackground: Ansi.bgRgb(30, 28, 45), // Surface #1e1c2d
     gutterForeground: Ansi.fgRgb(110, 106, 134), // Muted #6e6a86
-    mutedForeground: Ansi.fgRgb(144, 140, 170), // Subtle #908caa
     gutterActiveLine: Ansi.fgRgb(224, 222, 244), // Text #e0def4
     diagnosticError: Ansi.fgRgb(235, 111, 146), // Love #eb6f92
     diagnosticWarning: Ansi.fgRgb(246, 193, 119), // Gold #f6c177
@@ -255,7 +246,6 @@ class Theme {
     selectionBackground: Ansi.bgRgb(49, 57, 68), // #313944
     gutterBackground: Ansi.bgRgb(22, 27, 37), // Slightly lighter than base
     gutterForeground: Ansi.fgRgb(106, 115, 125), // #6A737D
-    mutedForeground: Ansi.fgRgb(130, 130, 128), // #828280
     gutterActiveLine: Ansi.fgRgb(191, 189, 182), // #BFBDB6
     diagnosticError: Ansi.fgRgb(240, 113, 120), // #F07178
     diagnosticWarning: Ansi.fgRgb(255, 180, 84), // #FFB454
@@ -284,7 +274,6 @@ class Theme {
     selectionBackground: Ansi.bgRgb(229, 237, 246), // #E5EDF6
     gutterBackground: Ansi.bgRgb(242, 242, 242), // Slightly darker than base
     gutterForeground: Ansi.fgRgb(150, 155, 160), // #969BA0
-    mutedForeground: Ansi.fgRgb(148, 151, 154), // #94979A
     gutterActiveLine: Ansi.fgRgb(92, 97, 102), // #5C6166
     diagnosticError: Ansi.fgRgb(240, 113, 113), // #F07171
     diagnosticWarning: Ansi.fgRgb(242, 163, 0), // #F2A300
@@ -313,7 +302,6 @@ class Theme {
     selectionBackground: Ansi.bgRgb(68, 71, 90), // Selection #44475A
     gutterBackground: Ansi.bgRgb(48, 50, 64), // Slightly lighter than base
     gutterForeground: Ansi.fgRgb(122, 129, 150), // Muted #7A8196
-    mutedForeground: Ansi.fgRgb(160, 160, 172), // #A0A0AC
     gutterActiveLine: Ansi.fgRgb(224, 224, 235), // Light gray #E0E0EB
     diagnosticError: Ansi.fgRgb(255, 121, 121), // Soft red #FF7979
     diagnosticWarning: Ansi.fgRgb(255, 218, 185), // Peach #FFDAB9
@@ -342,7 +330,6 @@ class Theme {
     selectionBackground: Ansi.bgRgb(243, 226, 238), // Light pink #F3E2EE
     gutterBackground: Ansi.bgRgb(243, 235, 240), // Slightly darker than base
     gutterForeground: Ansi.fgRgb(149, 165, 166), // Gray #95A5A6
-    mutedForeground: Ansi.fgRgb(133, 130, 143), // #85828F
     gutterActiveLine: Ansi.fgRgb(68, 68, 85), // Dark gray #444455
     diagnosticError: Ansi.fgRgb(231, 76, 60), // Soft red #E74C3C
     diagnosticWarning: Ansi.fgRgb(230, 126, 34), // Orange #E67E22

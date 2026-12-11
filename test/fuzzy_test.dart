@@ -155,7 +155,7 @@ void main() {
 
   group('match highlighting', () {
     const on = '\x1b[4m';
-    const off = '\x1b[22;24m\x1b[39m';
+    const off = '\x1b[22;24m';
 
     String draw(PopupState<String> popup) {
       final r = PopupRenderer(
