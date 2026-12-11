@@ -41,14 +41,9 @@ class Theme {
   /// ANSI code for selection background color.
   final String? selectionBackground;
 
-  /// ANSI code for gutter background color (where line numbers appear).
-  final String? gutterBackground;
-
-  /// ANSI code for gutter foreground color (line numbers).
+  /// ANSI code for gutter foreground color (line numbers, except the cursor
+  /// line's, which is in [foreground]).
   final String? gutterForeground;
-
-  /// ANSI code for active line number color (current cursor line).
-  final String? gutterActiveLine;
 
   /// ANSI code for diagnostic error signs in gutter.
   final String? diagnosticError;
@@ -69,9 +64,7 @@ class Theme {
     this.foreground,
     this.cursorColor,
     this.selectionBackground,
-    this.gutterBackground,
     this.gutterForeground,
-    this.gutterActiveLine,
     this.diagnosticError,
     this.diagnosticWarning,
     this.diagnosticHint,
@@ -98,9 +91,7 @@ class Theme {
     String? foreground,
     String? cursorColor,
     String? selectionBackground,
-    String? gutterBackground,
     String? gutterForeground,
-    String? gutterActiveLine,
     String? diagnosticError,
     String? diagnosticWarning,
     String? diagnosticHint,
@@ -141,9 +132,7 @@ class Theme {
          foreground: foreground,
          cursorColor: cursorColor,
          selectionBackground: selectionBackground,
-         gutterBackground: gutterBackground,
          gutterForeground: gutterForeground,
-         gutterActiveLine: gutterActiveLine,
          diagnosticError: diagnosticError,
          diagnosticWarning: diagnosticWarning,
          diagnosticHint: diagnosticHint,
@@ -184,9 +173,7 @@ class Theme {
     foreground: Ansi.fgRgb(87, 82, 121), // Text #575279
     cursorColor: Ansi.setCursorColor('#9893a5'), // Muted
     selectionBackground: Ansi.bgRgb(223, 218, 228), // Highlight Med #dfdae4
-    gutterBackground: Ansi.bgRgb(242, 233, 222), // Surface #f2e9de
     gutterForeground: Ansi.fgRgb(152, 147, 165), // Muted #9893a5
-    gutterActiveLine: Ansi.fgRgb(87, 82, 121), // Text #575279
     diagnosticError: Ansi.fgRgb(180, 99, 122), // Love #b4637a
     diagnosticWarning: Ansi.fgRgb(234, 157, 52), // Gold #ea9d34
     diagnosticHint: Ansi.fgRgb(86, 148, 159), // Foam #56949f
@@ -216,9 +203,7 @@ class Theme {
     foreground: Ansi.fgRgb(224, 222, 244), // Text #e0def4
     cursorColor: Ansi.setCursorColor('#e0def4'), // Text
     selectionBackground: Ansi.bgRgb(57, 53, 82), // Highlight Med #393552
-    gutterBackground: Ansi.bgRgb(30, 28, 45), // Surface #1e1c2d
     gutterForeground: Ansi.fgRgb(110, 106, 134), // Muted #6e6a86
-    gutterActiveLine: Ansi.fgRgb(224, 222, 244), // Text #e0def4
     diagnosticError: Ansi.fgRgb(235, 111, 146), // Love #eb6f92
     diagnosticWarning: Ansi.fgRgb(246, 193, 119), // Gold #f6c177
     diagnosticHint: Ansi.fgRgb(156, 207, 216), // Foam #9ccfd8
@@ -244,9 +229,7 @@ class Theme {
     foreground: Ansi.fgRgb(191, 189, 182), // #BFBDB6
     cursorColor: Ansi.setCursorColor('#E6B450'),
     selectionBackground: Ansi.bgRgb(49, 57, 68), // #313944
-    gutterBackground: Ansi.bgRgb(22, 27, 37), // Slightly lighter than base
     gutterForeground: Ansi.fgRgb(106, 115, 125), // #6A737D
-    gutterActiveLine: Ansi.fgRgb(191, 189, 182), // #BFBDB6
     diagnosticError: Ansi.fgRgb(240, 113, 120), // #F07178
     diagnosticWarning: Ansi.fgRgb(255, 180, 84), // #FFB454
     diagnosticHint: Ansi.fgRgb(89, 194, 255), // #59C2FF
@@ -272,9 +255,7 @@ class Theme {
     foreground: Ansi.fgRgb(92, 97, 102), // #5C6166
     cursorColor: Ansi.setCursorColor('#F29718'),
     selectionBackground: Ansi.bgRgb(229, 237, 246), // #E5EDF6
-    gutterBackground: Ansi.bgRgb(242, 242, 242), // Slightly darker than base
     gutterForeground: Ansi.fgRgb(150, 155, 160), // #969BA0
-    gutterActiveLine: Ansi.fgRgb(92, 97, 102), // #5C6166
     diagnosticError: Ansi.fgRgb(240, 113, 113), // #F07171
     diagnosticWarning: Ansi.fgRgb(242, 163, 0), // #F2A300
     diagnosticHint: Ansi.fgRgb(57, 158, 230), // #399EE6
@@ -300,9 +281,7 @@ class Theme {
     foreground: Ansi.fgRgb(224, 224, 235), // Light gray #E0E0EB
     cursorColor: Ansi.setCursorColor('#C692E9'), // Soft purple
     selectionBackground: Ansi.bgRgb(68, 71, 90), // Selection #44475A
-    gutterBackground: Ansi.bgRgb(48, 50, 64), // Slightly lighter than base
     gutterForeground: Ansi.fgRgb(122, 129, 150), // Muted #7A8196
-    gutterActiveLine: Ansi.fgRgb(224, 224, 235), // Light gray #E0E0EB
     diagnosticError: Ansi.fgRgb(255, 121, 121), // Soft red #FF7979
     diagnosticWarning: Ansi.fgRgb(255, 218, 185), // Peach #FFDAB9
     diagnosticHint: Ansi.fgRgb(137, 207, 240), // Soft blue #89CFF0
@@ -328,9 +307,7 @@ class Theme {
     foreground: Ansi.fgRgb(68, 68, 85), // Dark gray #444455
     cursorColor: Ansi.setCursorColor('#9B59B6'), // Purple
     selectionBackground: Ansi.bgRgb(243, 226, 238), // Light pink #F3E2EE
-    gutterBackground: Ansi.bgRgb(243, 235, 240), // Slightly darker than base
     gutterForeground: Ansi.fgRgb(149, 165, 166), // Gray #95A5A6
-    gutterActiveLine: Ansi.fgRgb(68, 68, 85), // Dark gray #444455
     diagnosticError: Ansi.fgRgb(231, 76, 60), // Soft red #E74C3C
     diagnosticWarning: Ansi.fgRgb(230, 126, 34), // Orange #E67E22
     diagnosticHint: Ansi.fgRgb(52, 152, 219), // Blue #3498DB
@@ -374,7 +351,6 @@ class Theme {
     secondaryCursorBackground: Ansi.bg(
       Color.brightBlack,
     ), // Subtle cursor marker
-    // Mono theme uses default terminal colors for gutter
-    // gutterForeground uses dim text for non-active lines
+    // Mono theme draws line numbers faint
   );
 }

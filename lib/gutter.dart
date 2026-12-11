@@ -180,18 +180,9 @@ class GutterRenderer {
         final numStr = (lineNum + 1).toString().padLeft(digits);
         gutterContent = ' $numStr';
 
-        // Apply active line highlight or muted color
-        if (lineNum == cursorLine) {
-          if (theme.gutterActiveLine != null) {
-            buffer.write(theme.gutterActiveLine);
-          }
-        } else {
-          if (theme.gutterForeground != null) {
-            buffer.write(theme.gutterForeground);
-          } else {
-            // Fallback: use dim for non-active lines
-            buffer.write(Ansi.dim());
-          }
+        // Muted, except the cursor line in the text color
+        if (lineNum != cursorLine) {
+          buffer.write(theme.gutterForeground ?? Ansi.dim());
         }
       }
 
