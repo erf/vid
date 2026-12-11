@@ -266,6 +266,7 @@ const lineEditCommands = <String, LineEditCommand>{
   'open': LineEditCommand(.open),
   'e': LineEditCommand(.open),
   'edit': LineEditCommand(.open),
+  'new': LineEditCommand(.newBuffer),
   'r': LineEditCommand(.read),
   'read': LineEditCommand(.read),
   'w': LineEditCommand(.write),

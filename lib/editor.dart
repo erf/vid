@@ -170,8 +170,14 @@ class Editor {
   }
 
   /// Open [path] in a buffer, or find the buffer it is already open in, and
-  /// switch to it unless [switchTo] is false.
-  ErrorOr<FileBuffer> loadFile(String path, {bool switchTo = true}) {
+  /// switch to it unless [switchTo] is false. A missing file is an error,
+  /// unless [createIfNotExists] is true: then the buffer gets [path] and
+  /// the file is created on write.
+  ErrorOr<FileBuffer> loadFile(
+    String path, {
+    bool switchTo = true,
+    bool createIfNotExists = false,
+  }) {
     final absolutePath = FileBufferIo.toAbsolutePath(path);
     final open = buffers.indexWhere((b) => b.absolutePath == absolutePath);
     if (open != -1) {
@@ -181,7 +187,7 @@ class Editor {
 
     final result = FileBuffer.load(
       path,
-      createIfNotExists: false,
+      createIfNotExists: createIfNotExists,
       cwd: workingDirectory,
     );
     if (result.hasError) return result;
@@ -197,6 +203,12 @@ class Editor {
     if (switchTo) _onBufferActivated();
     _onFileOpen(buffer);
     return result;
+  }
+
+  /// Add an empty buffer with no path and switch to it.
+  void newBuffer() {
+    buffers.add(_attach(FileBuffer(cwd: workingDirectory)));
+    switchBuffer(buffers.length - 1);
   }
 
   /// Switch to buffer at given index

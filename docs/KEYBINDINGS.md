@@ -304,8 +304,10 @@ Enter command mode with `:`.
 | `:w` / `:write` | Write (save) file |
 | `:w!` / `:write!` | Force write |
 | `:wq` / `:x` / `:exit` | Write and quit |
-| `:e {file}` / `:edit {file}` | Edit/open file |
+| `:e {file}` / `:edit {file}` | Edit/open file (a new file is created on write) |
 | `:o {file}` / `:open {file}` | Open file |
+| `:new` | New empty buffer |
+| `:new {file}` | Same as `:e {file}` |
 | `:r {file}` / `:read {file}` | Read file into buffer |
 
 ### Buffer Commands

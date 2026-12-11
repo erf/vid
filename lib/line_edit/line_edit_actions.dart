@@ -41,13 +41,28 @@ class CmdOpen extends LineEditAction {
       return;
     }
 
-    // Path is a file - open it directly
-    ErrorOr<FileBuffer> result = e.loadFile(path);
+    // Path is a file - open it, or start a new one that is created on write
+    final exists = File(path).existsSync();
+    final result = e.loadFile(path, createIfNotExists: true);
     if (result.hasError) {
       e.showMessage(.error(result.error!));
     } else {
-      e.showMessage(.info('Opened \'$path\''));
+      e.showMessage(.info(exists ? 'Opened \'$path\'' : 'New file \'$path\''));
     }
+  }
+}
+
+/// Open an empty buffer (:new), or a file as :e does (:new {file}).
+class CmdNew extends LineEditAction {
+  const CmdNew();
+
+  @override
+  void call(Editor e, FileBuffer f, List<String> args) {
+    if (args.length > 1 && args[1].isNotEmpty) {
+      return const CmdOpen()(e, f, args);
+    }
+    f.setMode(e, .normal);
+    e.newBuffer();
   }
 }
 

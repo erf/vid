@@ -136,5 +136,45 @@ void main() {
       final result = e.loadFile('${tmp.path}/nope.txt');
       expect(result.hasError, isTrue);
     });
+
+    test('createIfNotExists opens missing file without creating it', () {
+      final path = '${tmp.path}/new.txt';
+      final result = e.loadFile(path, createIfNotExists: true);
+      expect(result.hasError, isFalse);
+      expect(e.file.path, path);
+      expect(e.file.text, '\n');
+      expect(File(path).existsSync(), isFalse);
+    });
+
+    test(':e on missing file opens it and :w creates it', () async {
+      final path = '${tmp.path}/new.txt';
+      e.input(':e $path\n');
+      expect(e.file.path, path);
+      e.input('ihi\x1b:w\n');
+      await Future<void>.delayed(Duration.zero);
+      expect(File(path).readAsStringSync(), 'hi\n');
+    });
+  });
+
+  group(':new', () {
+    test('adds an empty buffer and switches to it', () {
+      e.input(':new\n');
+      expect(e.bufferCount, 2);
+      expect(e.currentBufferIndex, 1);
+      expect(e.file.path, isNull);
+      expect(e.file.text, '\n');
+      expect(e.buffers[0].text, 'initial\n');
+    });
+
+    test('with a file works like :e', () {
+      final tmp = Directory.systemTemp.createTempSync('vid_new_test');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final path = '${tmp.path}/b.txt';
+      File(path).writeAsStringSync('b\n');
+      makeModified(e.file);
+      e.input(':new $path\n');
+      expect(e.bufferCount, 2);
+      expect(e.file.text, 'b\n');
+    });
   });
 }

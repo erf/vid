@@ -14,6 +14,7 @@ extension LineEditTypeExt on LineEditType {
     .quit => const CmdQuit(),
     .forceQuit => const CmdForceQuit(),
     .open => const CmdOpen(),
+    .newBuffer => const CmdNew(),
     .read => const CmdRead(),
     .write => const CmdWrite(),
     .forceWrite => const CmdForceWrite(),

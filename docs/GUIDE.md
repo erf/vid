@@ -93,6 +93,7 @@ Open files become buffers. Navigate between them:
 :bp         Previous buffer
 :ls         List all buffers
 :b name     Switch to buffer by name
+:new        New empty buffer
 Ctrl+F      Open buffer picker
 ```
 

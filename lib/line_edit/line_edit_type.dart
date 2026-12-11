@@ -5,6 +5,7 @@ enum LineEditType {
   quit,
   forceQuit,
   open,
+  newBuffer,
   read,
   write,
   forceWrite,
