@@ -252,20 +252,6 @@ class PopupState<T> {
     return copyWith(selectedIndex: newIndex, scrollOffset: newScroll);
   }
 
-  /// Move selection to top.
-  PopupState<T> moveToTop() {
-    if (items.isEmpty) return this;
-    return copyWith(selectedIndex: 0, scrollOffset: 0);
-  }
-
-  /// Move selection to bottom.
-  PopupState<T> moveToBottom() {
-    if (items.isEmpty) return this;
-    final newIndex = items.length - 1;
-    final newScroll = (newIndex - maxVisibleItems + 1).clamp(0, newIndex);
-    return copyWith(selectedIndex: newIndex, scrollOffset: newScroll);
-  }
-
   /// Move selection down by half a page (Ctrl+D style).
   PopupState<T> pageDown() {
     if (items.isEmpty) return this;

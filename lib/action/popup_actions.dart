@@ -165,24 +165,4 @@ class PopupActions {
       e.notifyPopupHighlight();
     }
   }
-
-  /// Move selection to top (g or gg).
-  static void moveToTop(Editor e, FileBuffer f) {
-    if (e.popup == null) return;
-    final oldIndex = e.popup!.selectedIndex;
-    e.popup = e.popup!.moveToTop();
-    if (e.popup!.selectedIndex != oldIndex) {
-      e.notifyPopupHighlight();
-    }
-  }
-
-  /// Move selection to bottom (G).
-  static void moveToBottom(Editor e, FileBuffer f) {
-    if (e.popup == null) return;
-    final oldIndex = e.popup!.selectedIndex;
-    e.popup = e.popup!.moveToBottom();
-    if (e.popup!.selectedIndex != oldIndex) {
-      e.notifyPopupHighlight();
-    }
-  }
 }
