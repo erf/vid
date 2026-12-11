@@ -94,10 +94,6 @@ class DartTokenizer extends ScanningTokenizer {
     'Record',
   };
 
-  static final _rawDoubleString = RegExp(r'r"[^"\n]*"');
-  static final _rawSingleString = RegExp(r"r'[^'\n]*'");
-  static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
-  static final _singleString = RegExp(r"'(?:[^'\\\n]|\\.)*'");
   static final _number = RegExp(
     r'\b(?:0x[0-9a-fA-F]+|[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?)\b',
   );
@@ -118,49 +114,13 @@ class DartTokenizer extends ScanningTokenizer {
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
-      final endIdx = text.indexOf('*/', pos + 2);
-      if (endIdx == -1) {
-        // Unclosed - goes to end of range
-        return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
-      }
-      final end = endIdx + 2;
-      return TokenMatch(Token(.blockComment, pos, end), end);
+      return blockComment(text, pos, rangeEnd);
     }
 
-    // Raw triple-quoted strings
-    if (matchesAt(text, pos, 'r"""')) {
-      return _matchTripleString(text, pos, rangeEnd, '"""', raw: true);
-    }
-    if (matchesAt(text, pos, "r'''")) {
-      return _matchTripleString(text, pos, rangeEnd, "'''", raw: true);
-    }
-
-    // Triple-quoted strings
-    if (matchesAt(text, pos, '"""')) {
-      return _matchTripleString(text, pos, rangeEnd, '"""', raw: false);
-    }
-    if (matchesAt(text, pos, "'''")) {
-      return _matchTripleString(text, pos, rangeEnd, "'''", raw: false);
-    }
-
-    // Raw single-line strings
-    final rawDbl = _rawDoubleString.matchAsPrefix(text, pos);
-    if (rawDbl != null) {
-      return TokenMatch(Token(.string, pos, rawDbl.end), rawDbl.end);
-    }
-    final rawSgl = _rawSingleString.matchAsPrefix(text, pos);
-    if (rawSgl != null) {
-      return TokenMatch(Token(.string, pos, rawSgl.end), rawSgl.end);
-    }
-
-    // Regular strings
-    final dbl = _doubleString.matchAsPrefix(text, pos);
-    if (dbl != null) {
-      return TokenMatch(Token(.string, pos, dbl.end), dbl.end);
-    }
-    final sgl = _singleString.matchAsPrefix(text, pos);
-    if (sgl != null) {
-      return TokenMatch(Token(.string, pos, sgl.end), sgl.end);
+    // Strings (an unclosed single-line string is no token)
+    final stringEnd = _stringEnd(text, pos);
+    if (stringEnd != null && stringEnd != -1) {
+      return TokenMatch(Token(.string, pos, stringEnd), stringEnd);
     }
 
     // Numbers
@@ -179,6 +139,7 @@ class DartTokenizer extends ScanningTokenizer {
         literals: _literals,
         types: _builtinTypes,
         typePattern: _typePattern,
+        member: isMemberName(text, pos),
       );
       return TokenMatch(Token(type, pos, ident.end), ident.end);
     }
@@ -186,37 +147,36 @@ class DartTokenizer extends ScanningTokenizer {
     return null;
   }
 
-  TokenMatch _matchTripleString(
-    String text,
-    int pos,
-    int rangeEnd,
-    String delim, {
-    required bool raw,
-  }) {
-    final searchStart = pos + (raw ? 4 : 3);
-    final endIdx = _findStringEnd(text, searchStart, delim, raw);
-
-    if (endIdx == -1) {
-      // Unclosed - goes to end of range
-      return TokenMatch(Token(.string, pos, rangeEnd), rangeEnd);
-    }
-
-    final end = endIdx + 3;
-    return TokenMatch(Token(.string, pos, end), end);
-  }
-
-  int _findStringEnd(String text, int start, String delim, bool raw) {
-    var pos = start;
-    while (pos <= text.length - delim.length) {
-      if (text.startsWith(delim, pos)) {
-        return pos;
-      }
-      if (!raw && pos < text.length - 1 && text[pos] == r'\') {
-        pos += 2;
+  /// End of the string literal at [pos], or null if none starts there.
+  ///
+  /// Handles raw (`r'...'`) and triple-quoted strings, escapes, and `${...}`
+  /// interpolations that contain strings of their own. A single-line string
+  /// must close on its line (-1 if it doesn't); an unclosed triple-quoted
+  /// string runs to the end of [text].
+  int? _stringEnd(String text, int pos) {
+    var p = pos;
+    final raw = matchesAt(text, p, 'r');
+    if (raw) p++;
+    if (p >= text.length) return null;
+    final q = text.codeUnitAt(p);
+    if (q != 0x22 /* " */ && q != 0x27 /* ' */ ) return null;
+    final quote = text[p];
+    final triple = matchesAt(text, p, quote * 3);
+    final delim = triple ? quote * 3 : quote;
+    p += delim.length;
+    final limit = triple ? text.length : findLineEnd(text, p, text.length);
+    while (p < limit) {
+      if (text.startsWith(delim, p)) return p + delim.length;
+      final c = text.codeUnitAt(p);
+      if (!raw && c == 0x5C /* \ */ ) {
+        p += 2;
+      } else if (!raw && c == 0x24 /* $ */ && matchesAt(text, p + 1, '{')) {
+        p = interpolationEnd(text, p + 2, limit, (i) => _stringEnd(text, i));
+        if (p == -1) return triple ? text.length : -1;
       } else {
-        pos++;
+        p++;
       }
     }
-    return -1;
+    return triple ? text.length : -1;
   }
 }

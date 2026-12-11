@@ -65,7 +65,7 @@ class CssTokenizer extends ScanningTokenizer {
     'top',
     'bottom',
     'transparent',
-    'currentColor',
+    'currentcolor',
   };
 
   /// Named colors (common ones)
@@ -99,9 +99,7 @@ class CssTokenizer extends ScanningTokenizer {
   TokenMatch? matchToken(String text, int pos, int end, List<Token> tokens) {
     // Block comment /* */
     if (matchesAt(text, pos, '/*')) {
-      final endIdx = text.indexOf('*/', pos + 2);
-      final endPos = endIdx == -1 ? end : endIdx + 2;
-      return TokenMatch(Token(TokenType.blockComment, pos, endPos), endPos);
+      return blockComment(text, pos, end);
     }
 
     // At-rule (@media, @import, etc.)
@@ -137,7 +135,7 @@ class CssTokenizer extends ScanningTokenizer {
     }
 
     // Pseudo-class/element (:hover, ::before)
-    if (text[pos] == ':') {
+    if (text[pos] == ':' && _isPseudoColon(text, pos)) {
       final match = _pseudo.matchAsPrefix(text, pos);
       if (match != null) {
         return TokenMatch(Token(TokenType.keyword, pos, match.end), match.end);
@@ -189,7 +187,9 @@ class CssTokenizer extends ScanningTokenizer {
       while (lookAhead < text.length && isWhitespace(text, lookAhead)) {
         lookAhead++;
       }
-      if (lookAhead < text.length && text[lookAhead] == ':') {
+      if (lookAhead < text.length &&
+          text[lookAhead] == ':' &&
+          !_isPseudoColon(text, lookAhead)) {
         return TokenMatch(
           Token(TokenType.property, pos, idMatch.end),
           idMatch.end,
@@ -222,5 +222,26 @@ class CssTokenizer extends ScanningTokenizer {
     }
 
     return null;
+  }
+
+  static final _pseudoStart = RegExp(r'[a-zA-Z:-]');
+
+  /// Whether the `:` at [pos] starts a pseudo-class or pseudo-element
+  /// (`a:hover {`) rather than separating a property from its value
+  /// (`color:red;`): it is followed by a name, and a `{` comes before the
+  /// next `;` or `}`.
+  bool _isPseudoColon(String text, int pos) {
+    if (pos + 1 >= text.length || !_pseudoStart.hasMatch(text[pos + 1])) {
+      return false;
+    }
+    for (var i = pos + 1; i < text.length; i++) {
+      switch (text.codeUnitAt(i)) {
+        case 0x7B: // {
+          return true;
+        case 0x3B || 0x7D: // ; }
+          return false;
+      }
+    }
+    return false;
   }
 }

@@ -104,24 +104,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
   static final _identifier = RegExp(r'\b[a-zA-Z_$][a-zA-Z0-9_$]*\b');
   static final _typePattern = RegExp(r'^[A-Z][a-zA-Z0-9_$]*$');
   static final _identChar = RegExp(r'[a-zA-Z0-9_$]');
-  static final _regexFlag = RegExp(r'[gimsuydr]');
-
-  /// Characters that can precede a regex literal (not division)
-  static const _regexPrecedingChars = {
-    '(',
-    ',',
-    '=',
-    ':',
-    '[',
-    '!',
-    '&',
-    '|',
-    '?',
-    '{',
-    '}',
-    ';',
-    '\n',
-  };
+  static final _regexFlag = RegExp(r'[dgimsuvy]');
 
   static const _regexPrecedingKeywords = {
     'return',
@@ -152,15 +135,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
-      final endIdx = text.indexOf('*/', pos + 2);
-      if (endIdx == -1) {
-        return TokenMatch(
-          Token(TokenType.blockComment, pos, rangeEnd),
-          rangeEnd,
-        );
-      }
-      final end = endIdx + 2;
-      return TokenMatch(Token(TokenType.blockComment, pos, end), end);
+      return blockComment(text, pos, rangeEnd);
     }
 
     // Template literal
@@ -202,6 +177,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
         literals: literals,
         types: builtinTypes,
         typePattern: _typePattern,
+        member: isMemberName(text, pos),
       );
       return TokenMatch(Token(type, pos, ident.end), ident.end);
     }
@@ -210,8 +186,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
   }
 
   TokenMatch matchTemplateLiteral(String text, int pos, int rangeEnd) {
-    final searchStart = pos + 1;
-    final endIdx = findTemplateLiteralEnd(text, searchStart);
+    final endIdx = findTemplateLiteralEnd(text, pos + 1);
 
     if (endIdx == -1 || endIdx >= rangeEnd) {
       return TokenMatch(Token(TokenType.string, pos, rangeEnd), rangeEnd);
@@ -221,20 +196,24 @@ class JavaScriptTokenizer extends ScanningTokenizer {
     return TokenMatch(Token(TokenType.string, pos, end), end);
   }
 
-  /// Find end of template literal, handling escape sequences.
-  /// Does not handle nested template literals inside ${} for simplicity.
+  /// Offset of the backtick closing a template literal whose body starts at
+  /// [start], or -1. Skips escapes and `${...}` (with nested strings and
+  /// template literals).
   int findTemplateLiteralEnd(String text, int start) {
     var pos = start;
     while (pos < text.length) {
-      final c = text[pos];
-      if (c == '`') {
-        return pos;
-      }
-      if (c == r'\' && pos + 1 < text.length) {
-        pos += 2; // Skip escaped character
-      } else if (c == r'$' && pos + 1 < text.length && text[pos + 1] == '{') {
-        // Skip ${...} interpolation - find matching }
-        pos = _skipInterpolation(text, pos + 2);
+      final c = text.codeUnitAt(pos);
+      if (c == 0x60 /* ` */ ) return pos;
+      if (c == 0x5C /* \ */ ) {
+        pos += 2;
+      } else if (c == 0x24 /* $ */ && matchesAt(text, pos + 1, '{')) {
+        pos = interpolationEnd(
+          text,
+          pos + 2,
+          text.length,
+          (i) => _stringEnd(text, i),
+        );
+        if (pos == -1) return -1;
       } else {
         pos++;
       }
@@ -242,44 +221,19 @@ class JavaScriptTokenizer extends ScanningTokenizer {
     return -1;
   }
 
-  /// Skip over ${...} interpolation, handling nested braces.
-  int _skipInterpolation(String text, int start) {
-    var pos = start;
-    var depth = 1;
-    while (pos < text.length && depth > 0) {
-      final c = text[pos];
-      if (c == '{') {
-        depth++;
-      } else if (c == '}') {
-        depth--;
-      } else if (c == '"' || c == "'") {
-        // Skip string inside interpolation
-        pos = _skipString(text, pos, c);
-        continue;
-      } else if (c == '`') {
-        // Nested template literal - skip it
-        pos++;
-        final end = findTemplateLiteralEnd(text, pos);
-        if (end != -1) pos = end;
-        continue;
-      }
-      pos++;
+  /// End of the string or template literal at [pos] (-1 if unclosed), or
+  /// null if none starts there.
+  int? _stringEnd(String text, int pos) {
+    switch (text.codeUnitAt(pos)) {
+      case 0x60: // `
+        final end = findTemplateLiteralEnd(text, pos + 1);
+        return end == -1 ? -1 : end + 1;
+      case 0x22: // "
+        return _doubleString.matchAsPrefix(text, pos)?.end ?? -1;
+      case 0x27: // '
+        return _singleString.matchAsPrefix(text, pos)?.end ?? -1;
     }
-    return pos;
-  }
-
-  /// Skip a string starting at pos with given quote character.
-  int _skipString(String text, int start, String quote) {
-    var pos = start + 1;
-    while (pos < text.length) {
-      if (text[pos] == quote) return pos + 1;
-      if (text[pos] == r'\' && pos + 1 < text.length) {
-        pos += 2;
-      } else {
-        pos++;
-      }
-    }
-    return pos;
+    return null;
   }
 
   /// Check if / at pos could be start of regex literal (not division).
@@ -299,9 +253,6 @@ class JavaScriptTokenizer extends ScanningTokenizer {
     if (checkPos < 0) return true; // Start of text - can be regex
 
     final prevChar = text[checkPos];
-
-    // After these chars, / is regex
-    if (_regexPrecedingChars.contains(prevChar)) return true;
 
     // Check if previous token was a regex-preceding keyword
     if (tokens.isNotEmpty) {
@@ -340,7 +291,7 @@ class JavaScriptTokenizer extends ScanningTokenizer {
         inCharClass = false;
       } else if (c == '/' && !inCharClass) {
         end++; // Include closing /
-        // Match flags (g, i, m, s, u, y, d)
+        // Match flags (d, g, i, m, s, u, v, y)
         while (end < text.length && _regexFlag.hasMatch(text[end])) {
           end++;
         }

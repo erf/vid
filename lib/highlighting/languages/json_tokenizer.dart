@@ -14,8 +14,8 @@ class JsonTokenizer extends Tokenizer {
   /// Boolean and null literals
   static final _literal = RegExp(r'\b(?:true|false|null)\b');
 
-  /// Key pattern (string followed by colon) - we'll handle this specially
-  static final _keyLookahead = RegExp(r'"(?:[^"\\\n]|\\.)*"\s*:');
+  /// A colon after a string makes it a key
+  static final _colon = RegExp(r'\s*:');
 
   @override
   List<Token> tokenize(String text, int start, int end) {
@@ -41,23 +41,12 @@ class JsonTokenizer extends Tokenizer {
         continue;
       }
 
-      // Double-quoted string (check if it's a key first)
+      // Double-quoted string: a key if a colon follows, else a value
       if (char == '"') {
-        final keyMatch = _keyLookahead.matchAsPrefix(text, pos);
-        if (keyMatch != null) {
-          // This is a key - find just the string part
-          final stringMatch = _string.matchAsPrefix(text, pos);
-          if (stringMatch != null) {
-            tokens.add(Token(.keyword, pos, stringMatch.end));
-            pos = stringMatch.end;
-            continue;
-          }
-        }
-
-        // Regular string value
         final stringMatch = _string.matchAsPrefix(text, pos);
         if (stringMatch != null) {
-          tokens.add(Token(.string, pos, stringMatch.end));
+          final isKey = _colon.matchAsPrefix(text, stringMatch.end) != null;
+          tokens.add(Token(isKey ? .keyword : .string, pos, stringMatch.end));
           pos = stringMatch.end;
           continue;
         }

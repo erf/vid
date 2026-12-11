@@ -73,8 +73,7 @@ class LuaTokenizer extends ScanningTokenizer {
         }
       }
       // Regular line comment
-      final lineEnd = findLineEnd(text, pos, text.length);
-      return TokenMatch(Token(.lineComment, pos, lineEnd), lineEnd);
+      return lineComment(text, pos, rangeEnd);
     }
 
     // Long bracket string [[ or [=[

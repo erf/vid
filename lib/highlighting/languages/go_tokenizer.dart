@@ -63,7 +63,10 @@ class GoTokenizer extends ScanningTokenizer {
   /// Backtick raw strings can span multiple lines and contain no escapes.
   static final _rawString = RegExp(r'`[^`]*`', dotAll: true);
   static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
-  static final _runeLiteral = RegExp(r"'(?:[^'\\]|\\(?:[^\n]|x[0-9a-fA-F]+))'");
+  static final _runeLiteral = RegExp(
+    r"'(?:[^'\\\n]|\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|[0-7]{3}|.))'",
+    unicode: true,
+  );
   static final _number = RegExp(
     r'\b(?:'
     r'0[xX][0-9a-fA-F_]+(?:\.[0-9a-fA-F_]*)?(?:[pP][+-]?[0-9_]+)?i?'
@@ -90,12 +93,7 @@ class GoTokenizer extends ScanningTokenizer {
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
-      final endIdx = text.indexOf('*/', pos + 2);
-      if (endIdx == -1) {
-        return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
-      }
-      final end = endIdx + 2;
-      return TokenMatch(Token(.blockComment, pos, end), end);
+      return blockComment(text, pos, rangeEnd);
     }
 
     // Raw (backtick) string

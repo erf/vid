@@ -52,17 +52,13 @@ class SwiftTokenizer extends ScanningTokenizer {
     'where',
     'while',
     // Expressions and types
-    'Any',
     'as',
     'await',
-    'false',
     'is',
-    'nil',
     'self',
     'Self',
     'super',
     'throws',
-    'true',
     'try',
     // Pattern matching
     '_',
@@ -241,6 +237,7 @@ class SwiftTokenizer extends ScanningTokenizer {
         literals: _literals,
         types: _builtinTypes,
         typePattern: _typePattern,
+        member: isMemberName(text, pos) && word != 'self' && word != 'init',
       );
       return TokenMatch(Token(type, pos, ident.end), ident.end);
     }

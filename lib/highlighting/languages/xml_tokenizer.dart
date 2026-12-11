@@ -15,10 +15,6 @@ class XmlTokenizer extends MultilineTokenizer {
   /// Attribute name
   static final _attrName = RegExp(r'[a-zA-Z_:][\w:.-]*');
 
-  /// Quoted strings (attribute values)
-  static final _doubleString = RegExp(r'"[^"]*"');
-  static final _singleString = RegExp(r"'[^']*'");
-
   /// Entity reference &...; or &#...;
   static final _entityRef = RegExp(
     r'&(?:#[xX]?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);',
@@ -28,25 +24,21 @@ class XmlTokenizer extends MultilineTokenizer {
   List<Token> tokenize(String text, int start, int end) {
     final tokens = <Token>[];
     var pos = start;
-    var state = findMultiline(text, start);
 
-    // If starting inside a comment, find its end
-    if (state != null && state.isComment) {
-      final endPos = _findCommentEnd(text, pos, end);
-      tokens.add(Token(.blockComment, pos, endPos));
-      pos = endPos;
-      if (endPos < end && _endsWithCommentClose(text, endPos)) {
-        state = null;
-      }
-    }
-
-    // If starting inside CDATA, find its end
-    if (state != null && state.delimiter == 'CDATA') {
-      final endPos = _findCdataEnd(text, pos, end);
-      tokens.add(Token(.string, pos, endPos));
-      pos = endPos;
-      if (endPos < end && _endsWithCdataClose(text, endPos)) {
-        state = null;
+    // If starting inside a comment, CDATA or tag, finish it first
+    final open = findMultiline(text, start);
+    if (open != null) {
+      if (open.isComment) {
+        final endPos = _findCommentEnd(text, pos, end);
+        tokens.add(Token(.blockComment, pos, endPos));
+        pos = endPos;
+      } else if (open.delimiter == 'CDATA') {
+        final endPos = _findCdataEnd(text, pos, end);
+        tokens.add(Token(.string, pos, endPos));
+        pos = endPos;
+      } else {
+        final quote = open.delimiter == 'TAG' ? null : open.delimiter;
+        pos = _scanTag(text, pos, end, tokens, quote: quote).$1;
       }
     }
 
@@ -90,77 +82,12 @@ class XmlTokenizer extends MultilineTokenizer {
         continue;
       }
 
-      // Tag start (< or </)
-      final tagStartMatch = _tagStart.matchAsPrefix(text, pos);
-      if (tagStartMatch != null) {
-        final tagStartEnd = tagStartMatch.end;
-
-        // Match tag name
-        final nameMatch = _tagName.matchAsPrefix(text, tagStartEnd);
-        if (nameMatch != null) {
-          // Highlight the tag name (including < or </)
-          tokens.add(Token(.keyword, pos, nameMatch.end));
-          pos = nameMatch.end;
-
-          // Parse attributes until > or />
-          while (pos < end) {
-            // Skip whitespace
-            while (pos < end && isWhitespace(text, pos)) {
-              pos++;
-            }
-
-            // Check for tag end
-            if (pos < end && text[pos] == '>') {
-              pos++;
-              break;
-            }
-            if (matchesAt(text, pos, '/>')) {
-              pos += 2;
-              break;
-            }
-
-            // Attribute name
-            final attrMatch = _attrName.matchAsPrefix(text, pos);
-            if (attrMatch != null) {
-              tokens.add(Token(.type, pos, attrMatch.end));
-              pos = attrMatch.end;
-
-              // Skip whitespace around =
-              while (pos < end && isWhitespace(text, pos)) {
-                pos++;
-              }
-
-              // Check for =
-              if (pos < end && text[pos] == '=') {
-                pos++;
-
-                // Skip whitespace after =
-                while (pos < end && isWhitespace(text, pos)) {
-                  pos++;
-                }
-
-                // Attribute value (quoted string)
-                final dblMatch = _doubleString.matchAsPrefix(text, pos);
-                if (dblMatch != null) {
-                  tokens.add(Token(.string, pos, dblMatch.end));
-                  pos = dblMatch.end;
-                  continue;
-                }
-                final sglMatch = _singleString.matchAsPrefix(text, pos);
-                if (sglMatch != null) {
-                  tokens.add(Token(.string, pos, sglMatch.end));
-                  pos = sglMatch.end;
-                  continue;
-                }
-              }
-              continue;
-            }
-
-            // If nothing matched, move forward to avoid infinite loop
-            pos++;
-          }
-          continue;
-        }
+      // Tag: < or </ and the name, then its attributes
+      final nameEnd = _tagNameEnd(text, pos);
+      if (nameEnd != null) {
+        tokens.add(Token(.keyword, pos, nameEnd));
+        pos = _scanTag(text, nameEnd, end, tokens).$1;
+        continue;
       }
 
       // Closing tag marker >
@@ -211,10 +138,91 @@ class XmlTokenizer extends MultilineTokenizer {
         continue;
       }
 
+      // Processing instruction (no state: just skip it, as tokenize does)
+      if (matchesAt(text, pos, '<?')) {
+        pos = _findPiEnd(text, pos + 2, start);
+        continue;
+      }
+
+      // Tag, open at start if its > comes later
+      final nameEnd = _tagNameEnd(text, pos);
+      if (nameEnd != null) {
+        final (tagEnd, open) = _scanTag(text, nameEnd, start, null);
+        if (open != null) return Multiline(open);
+        pos = tagEnd;
+        continue;
+      }
+
       pos++;
     }
 
     return null;
+  }
+
+  /// End of `<name` or `</name` at [pos], or null if no tag starts there.
+  int? _tagNameEnd(String text, int pos) {
+    final tagStart = _tagStart.matchAsPrefix(text, pos);
+    if (tagStart == null) return null;
+    return _tagName.matchAsPrefix(text, tagStart.end)?.end;
+  }
+
+  /// Scans the rest of a tag from [pos], just after its name (or, with
+  /// [quote], inside an attribute value quoted with it), adding attribute
+  /// tokens to [tokens] if given.
+  ///
+  /// Returns the offset after the tag's `>` or `/>` and null, or [end] and
+  /// what is still open there: 'TAG', or the quote of an attribute value.
+  (int, String?) _scanTag(
+    String text,
+    int pos,
+    int end,
+    List<Token>? tokens, {
+    String? quote,
+  }) {
+    var valueStart = pos;
+    while (true) {
+      if (quote != null) {
+        final close = text.indexOf(quote, pos);
+        if (close == -1 || close >= end) {
+          if (end > valueStart) tokens?.add(Token(.string, valueStart, end));
+          return (end, quote);
+        }
+        tokens?.add(Token(.string, valueStart, close + 1));
+        pos = close + 1;
+        quote = null;
+      }
+
+      while (pos < end && isWhitespace(text, pos)) {
+        pos++;
+      }
+      if (pos >= end) return (end, 'TAG');
+      if (text[pos] == '>') return (pos + 1, null);
+      if (matchesAt(text, pos, '/>')) return (pos + 2, null);
+
+      final attrMatch = _attrName.matchAsPrefix(text, pos);
+      if (attrMatch == null) {
+        pos++; // skip anything else
+        continue;
+      }
+      tokens?.add(Token(.type, pos, attrMatch.end));
+      pos = attrMatch.end;
+
+      // = and a quoted value, with optional whitespace around =
+      while (pos < end && isWhitespace(text, pos)) {
+        pos++;
+      }
+      if (pos < end && text[pos] == '=') {
+        pos++;
+        while (pos < end && isWhitespace(text, pos)) {
+          pos++;
+        }
+        if (pos < end && (text[pos] == '"' || text[pos] == "'")) {
+          quote = text[pos];
+          valueStart = pos;
+          pos++;
+        }
+      }
+    }
   }
 
   int _findCommentEnd(String text, int pos, int end) {
@@ -225,20 +233,12 @@ class XmlTokenizer extends MultilineTokenizer {
     return endIdx + 3;
   }
 
-  bool _endsWithCommentClose(String text, int endPos) {
-    return endPos >= 3 && text.substring(endPos - 3, endPos) == '-->';
-  }
-
   int _findCdataEnd(String text, int pos, int end) {
     final endIdx = text.indexOf(']]>', pos);
     if (endIdx == -1 || endIdx + 3 > end) {
       return end;
     }
     return endIdx + 3;
-  }
-
-  bool _endsWithCdataClose(String text, int endPos) {
-    return endPos >= 3 && text.substring(endPos - 3, endPos) == ']]>';
   }
 
   int _findPiEnd(String text, int pos, int end) {

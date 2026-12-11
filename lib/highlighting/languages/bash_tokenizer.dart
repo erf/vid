@@ -132,13 +132,8 @@ class BashTokenizer extends MultilineTokenizer {
 
   /// Patterns
   static final _lineComment = RegExp(r'#.*');
-  static final _shebang = RegExp(r'^#!.*');
-  static final _doubleString = RegExp(r'"(?:[^"\\]|\\.)*"');
-  static final _singleString = RegExp(r"'[^']*'");
-  static final _dollarString = RegExp(r"\$'(?:[^'\\]|\\.)*'");
-  static final _backtickCommand = RegExp(r'`[^`]*`');
   static final _variable = RegExp(
-    r'\$(?:\{[^}]+\}|[a-zA-Z_][a-zA-Z0-9_]*|\d+|[@*#?$!-])',
+    r'\$(?:\{[^}\n]+\}|[a-zA-Z_][a-zA-Z0-9_]*|\d+|[@*#?$!-])',
   );
   static final _number = RegExp(r'\b(?:0x[0-9a-fA-F]+|0[0-7]*|[0-9]+)\b');
   static final _identifier = RegExp(r'[a-zA-Z_][a-zA-Z0-9_]*');
@@ -150,126 +145,144 @@ class BashTokenizer extends MultilineTokenizer {
     r"""(?<![<\d])<<(?!<)-?\s*(['"]?)([A-Za-z_]\w*)\1""",
   );
 
+  /// Openings of quoted strings, which may span lines. A here-doc delimiter
+  /// is a word, so [Multiline.delimiter] tells the two apart.
+  static const _quotes = [r"$'", '"', "'", '`'];
+
   @override
   List<Token> tokenize(String text, int start, int end) {
     final tokens = <Token>[];
-    var pos = start;
+    _scan(text, start, end, tokens, findMultiline(text, start));
+    return tokens;
+  }
 
-    // Check if we're inside a here-doc
-    final multiline = findMultiline(text, start);
-    if (multiline != null && multiline.delimiter != null) {
-      // Find the delimiter line within the range (trimmed, as in
-      // scanMultiline, so `<<-` delimiters may be indented)
-      final delimiter = multiline.delimiter!;
-      var lineStart = pos;
-      while (lineStart < end) {
-        final lineEnd = findLineEnd(text, lineStart, text.length);
-        if (text.substring(lineStart, lineEnd).trim() == delimiter) break;
-        lineStart = lineEnd + 1;
-      }
-      if (lineStart >= end) {
-        // Entire range is inside here-doc
-        tokens.add(Token(TokenType.string, pos, end));
-        return tokens;
-      }
-      // Here-doc ends within range
-      tokens.add(Token(TokenType.string, pos, lineStart));
-      pos = findLineEnd(text, lineStart, text.length) + 1;
+  @override
+  Multiline? scanMultiline(String text, int from, int start) =>
+      _scan(text, from, start, null, null);
+
+  /// Scans [text] from [pos] to [end], adding tokens to [tokens] if given,
+  /// and returns the string or here-doc still open at [end]. [open] is the
+  /// one open at [pos].
+  ///
+  /// tokenize and scanMultiline share this scan, so where a construct
+  /// starts and ends never depends on where the range starts.
+  Multiline? _scan(
+    String text,
+    int pos,
+    int end,
+    List<Token>? tokens,
+    Multiline? open,
+  ) {
+    void add(TokenType type, int from, int to) {
+      if (to > from) tokens?.add(Token(type, from, to));
     }
 
+    /// Colors the here-doc body from [pos] up to its [delimiter] line and
+    /// moves past that line; false if the body is still open at [end].
+    bool hereDocBody(String delimiter) {
+      final line = _delimiterLine(text, pos, end, delimiter);
+      if (line == -1) {
+        add(.string, pos, end);
+        return false;
+      }
+      add(.string, pos, line);
+      pos = findLineEnd(text, line, text.length) + 1;
+      return true;
+    }
+
+    /// Colors the string whose body starts at [bodyStart] and moves past
+    /// it; false if it is still open at [end].
+    bool string(int from, int bodyStart, String quote) {
+      final close = _quotedEnd(text, bodyStart, quote);
+      if (close == -1 || close > end) {
+        add(.string, from, end);
+        return false;
+      }
+      add(.string, from, close);
+      pos = close;
+      return true;
+    }
+
+    if (open != null) {
+      final delimiter = open.delimiter!;
+      final done = _quotes.contains(delimiter)
+          ? string(pos, pos, delimiter)
+          : hereDocBody(delimiter);
+      if (!done) return open;
+    }
+
+    String? hereDoc; // started on this line; its body starts on the next
     while (pos < end) {
+      final c = text[pos];
+
+      if (c == '\n') {
+        pos++;
+        if (hereDoc != null) {
+          if (!hereDocBody(hereDoc)) return Multiline(hereDoc);
+          hereDoc = null;
+        }
+        continue;
+      }
+
       // Skip whitespace
       if (isWhitespace(text, pos)) {
         pos++;
         continue;
       }
 
-      // Shebang (first line only)
-      if (pos == 0 && matchesAt(text, pos, '#!')) {
-        final match = _shebang.matchAsPrefix(text, pos);
-        if (match != null) {
-          final endPos = match.end > end ? end : match.end;
-          tokens.add(Token(TokenType.lineComment, pos, endPos));
-          pos = endPos;
-          continue;
-        }
+      // Escaped character (\" is no string, \<newline> continues the line)
+      if (c == r'\') {
+        pos += 2;
+        continue;
       }
 
-      // Line comment
-      if (text[pos] == '#') {
-        final match = _lineComment.matchAsPrefix(text, pos);
-        if (match != null) {
-          final endPos = match.end > end ? end : match.end;
-          tokens.add(Token(TokenType.lineComment, pos, endPos));
-          pos = endPos;
-          continue;
-        }
+      // Line comment (also the shebang); # inside a word is no comment
+      if (c == '#' && _wordStart(text, pos)) {
+        final match = _lineComment.matchAsPrefix(text, pos)!;
+        final endPos = match.end > end ? end : match.end;
+        add(.lineComment, pos, endPos);
+        pos = endPos;
+        continue;
       }
 
-      // Here-doc start
+      // Here-doc start (only the first on a line gets a body)
       if (matchesAt(text, pos, '<<')) {
         final match = _hereDocStart.matchAsPrefix(text, pos);
         if (match != null) {
-          tokens.add(Token(TokenType.keyword, pos, match.end));
-          pos = match.end;
-          continue;
-        }
-      }
-
-      // ANSI-C style string $'...'
-      if (matchesAt(text, pos, "\$'")) {
-        final match = _dollarString.matchAsPrefix(text, pos);
-        if (match != null) {
-          tokens.add(Token(TokenType.string, pos, match.end));
+          add(.keyword, pos, match.end);
+          hereDoc ??= match.group(2);
           pos = match.end;
           continue;
         }
       }
 
       // Variable $VAR, ${VAR}, $1, $@, etc.
-      if (text[pos] == '\$' && pos + 1 < text.length && text[pos + 1] != '(') {
+      if (c == r'$' && pos + 1 < text.length && text[pos + 1] != '(') {
         final match = _variable.matchAsPrefix(text, pos);
         if (match != null) {
-          tokens.add(Token(TokenType.variable, pos, match.end));
+          add(.variable, pos, match.end);
           pos = match.end;
           continue;
         }
       }
 
-      // Double-quoted string
-      if (text[pos] == '"') {
-        final match = _doubleString.matchAsPrefix(text, pos);
-        if (match != null) {
-          tokens.add(Token(TokenType.string, pos, match.end));
-          pos = match.end;
+      // Quoted string: $'...', "...", '...' (no escapes), `...`. One that
+      // never closes is no string.
+      final quote = _quoteAt(text, pos);
+      if (quote != null) {
+        final bodyStart = pos + quote.length;
+        if (_quotedEnd(text, bodyStart, quote) == -1) {
+          pos = bodyStart;
           continue;
         }
-      }
-
-      // Single-quoted string (literal, no escapes)
-      if (text[pos] == "'") {
-        final match = _singleString.matchAsPrefix(text, pos);
-        if (match != null) {
-          tokens.add(Token(TokenType.string, pos, match.end));
-          pos = match.end;
-          continue;
-        }
-      }
-
-      // Backtick command substitution
-      if (text[pos] == '`') {
-        final match = _backtickCommand.matchAsPrefix(text, pos);
-        if (match != null) {
-          tokens.add(Token(TokenType.string, pos, match.end));
-          pos = match.end;
-          continue;
-        }
+        if (!string(pos, bodyStart, quote)) return Multiline(quote);
+        continue;
       }
 
       // Number
       final numMatch = _number.matchAsPrefix(text, pos);
       if (numMatch != null) {
-        tokens.add(Token(TokenType.number, pos, numMatch.end));
+        add(.number, pos, numMatch.end);
         pos = numMatch.end;
         continue;
       }
@@ -278,29 +291,21 @@ class BashTokenizer extends MultilineTokenizer {
       final identMatch = _identifier.matchAsPrefix(text, pos);
       if (identMatch != null) {
         final word = identMatch.group(0)!;
-        TokenType type;
-        if (_keywords.contains(word)) {
-          type = TokenType.keyword;
-        } else if (_literals.contains(word)) {
-          type = TokenType.literal;
-        } else if (_builtins.contains(word)) {
-          type = TokenType.type;
-        } else {
-          type = TokenType.plain;
-        }
-        tokens.add(Token(type, pos, identMatch.end));
+        final type = _keywords.contains(word)
+            ? TokenType.keyword
+            : _literals.contains(word)
+            ? TokenType.literal
+            : _builtins.contains(word)
+            ? TokenType.type
+            : TokenType.plain;
+        add(type, pos, identMatch.end);
         pos = identMatch.end;
         continue;
       }
 
-      // Test brackets [[ and [
-      if (matchesAt(text, pos, '[[')) {
-        tokens.add(Token(TokenType.keyword, pos, pos + 2));
-        pos += 2;
-        continue;
-      }
-      if (matchesAt(text, pos, ']]')) {
-        tokens.add(Token(TokenType.keyword, pos, pos + 2));
+      // Test brackets [[ and ]]
+      if (matchesAt(text, pos, '[[') || matchesAt(text, pos, ']]')) {
+        add(.keyword, pos, pos + 2);
         pos += 2;
         continue;
       }
@@ -308,80 +313,45 @@ class BashTokenizer extends MultilineTokenizer {
       // Skip other characters
       pos++;
     }
-
-    return tokens;
+    return null;
   }
 
-  @override
-  Multiline? scanMultiline(String text, int from, int rangeStart) {
-    // Scan backwards to find if we're inside a here-doc
-    // This is a simplified implementation - full here-doc tracking is complex
+  /// Whether a word starts at [pos]: at a line start, or after whitespace
+  /// or an operator.
+  bool _wordStart(String text, int pos) =>
+      pos == 0 || ' \t\n;|&()'.contains(text[pos - 1]);
 
-    // Look for <<DELIMITER before our position
-    var pos = from;
-    String? currentDelimiter;
-    var insideHereDoc = false;
+  /// The opening quote at [pos], one of [_quotes], or null.
+  String? _quoteAt(String text, int pos) {
+    for (final quote in _quotes) {
+      if (text.startsWith(quote, pos)) return quote;
+    }
+    return null;
+  }
 
-    while (pos < rangeStart) {
-      // Skip to next line if we're not at line start
-      final lineEnd = text.indexOf('\n', pos);
-      if (lineEnd == -1) break;
+  /// Offset after the quote closing a string opened with [quote] whose body
+  /// starts at [pos], or -1. Backslash escapes the next character, except
+  /// in '...'.
+  int _quotedEnd(String text, int pos, String quote) {
+    final close = quote.codeUnitAt(quote.length - 1);
+    final escapes = quote != "'";
+    while (pos < text.length) {
+      final c = text.codeUnitAt(pos);
+      if (c == close) return pos + 1;
+      pos += escapes && c == 0x5C /* \ */ ? 2 : 1;
+    }
+    return -1;
+  }
 
-      // Check for here-doc start on this line
-      final lineText = text.substring(pos, lineEnd);
-      final delimiter = insideHereDoc ? null : _hereDocDelimiter(lineText);
-      if (delimiter != null) {
-        currentDelimiter = delimiter;
-        insideHereDoc = true;
-        pos = lineEnd + 1;
-        continue;
-      }
-
-      // Check for here-doc end
-      if (insideHereDoc && currentDelimiter != null) {
-        final trimmedLine = lineText.trim();
-        if (trimmedLine == currentDelimiter) {
-          insideHereDoc = false;
-          currentDelimiter = null;
-        }
-      }
-
+  /// Start of the line that ends a here-doc with [delimiter] (trimmed, so
+  /// `<<-` delimiters may be indented), searching lines from [pos] that
+  /// start before [limit], or -1.
+  int _delimiterLine(String text, int pos, int limit, String delimiter) {
+    while (pos < limit) {
+      final lineEnd = findLineEnd(text, pos, text.length);
+      if (text.substring(pos, lineEnd).trim() == delimiter) return pos;
       pos = lineEnd + 1;
     }
-
-    if (insideHereDoc && currentDelimiter != null) {
-      return Multiline(currentDelimiter);
-    }
-
-    return null;
-  }
-
-  /// Here-doc delimiter started on [line], ignoring `<<` inside quotes or
-  /// after a comment `#`.
-  String? _hereDocDelimiter(String line) {
-    String? quote;
-    for (var i = 0; i < line.length; i++) {
-      final c = line[i];
-      if (quote != null) {
-        if (c == '\\' && quote == '"') {
-          i++;
-        } else if (c == quote) {
-          quote = null;
-        }
-        continue;
-      }
-      if (c == '\\') {
-        i++;
-      } else if (c == '"' || c == "'") {
-        quote = c;
-      } else if (c == '#' &&
-          (i == 0 || line[i - 1] == ' ' || line[i - 1] == '\t')) {
-        return null; // rest of line is a comment
-      } else if (c == '<') {
-        final match = _hereDocStart.matchAsPrefix(line, i);
-        if (match != null) return match.group(2);
-      }
-    }
-    return null;
+    return -1;
   }
 }

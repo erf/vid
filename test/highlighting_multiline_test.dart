@@ -12,6 +12,8 @@ import 'package:vid/highlighting/languages/xml_tokenizer.dart';
 import 'package:vid/highlighting/token.dart';
 import 'package:vid/highlighting/tokenizer.dart';
 
+import 'tokenizer_helpers.dart';
+
 void main() {
   test('line right after closing fence is outside code block', () {
     const text = '```\ncode\n```\nafter\n';
@@ -182,16 +184,14 @@ void main() {
       check(JavaScriptTokenizer(), 'a = `\n\${b}\n/*`;\n/* `x` \n*/\nc\n');
       check(SwiftTokenizer(), '/* a /* b */\nc */\nlet s = """\nd\n"""\n');
       check(LuaTokenizer(), '--[==[\n]]\n]==]\ns = [[\n-- x\n]]\n');
+      check(
+        JavaScriptTokenizer(),
+        'a = `\${xs.map((x) => `<li>\${x}</li>`)}`;\nb = `\n\${`c`}\n`;\nd\n',
+      );
+      check(
+        DartTokenizer(),
+        "a = '\${b ? 'x' : 'y'}';\nc = '''\n\${'d'}\n''';\ne\n",
+      );
     });
   });
-}
-
-/// Type of the token covering [offset] when tokenizing from the start of
-/// its line, or null.
-TokenType? typeAt(ScanningTokenizer tk, String text, int offset) {
-  final lineStart = text.lastIndexOf('\n', offset - 1) + 1;
-  for (final t in tk.tokenize(text, lineStart, text.length)) {
-    if (t.start <= offset && offset < t.end) return t.type;
-  }
-  return null;
 }

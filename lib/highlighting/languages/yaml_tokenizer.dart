@@ -8,9 +8,9 @@ class YamlTokenizer extends Tokenizer {
   /// Line comment (# to end of line)
   static final _lineComment = RegExp(r'#.*');
 
-  /// Quoted strings
-  static final _doubleString = RegExp(r'"(?:[^"\\]|\\.)*"');
-  static final _singleString = RegExp(r"'(?:[^'\\]|\\.)*'");
+  /// Quoted strings (single-line; `''` is a quote in a single-quoted one)
+  static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
+  static final _singleString = RegExp(r"'(?:[^'\n]|'')*'");
 
   /// Numbers (integers, floats, hex, octal, infinity, NaN)
   static final _number = RegExp(
@@ -19,7 +19,7 @@ class YamlTokenizer extends Tokenizer {
 
   /// Boolean and null literals
   static final _literal = RegExp(
-    r'\b(?:true|false|True|False|TRUE|FALSE|yes|no|Yes|No|YES|NO|null|Null|NULL|~)\b',
+    r'(?<![\w-])(?:true|false|True|False|TRUE|FALSE|yes|no|Yes|No|YES|NO|null|Null|NULL|~)(?![\w/-])',
   );
 
   /// Anchors (&name) and aliases (*name)
@@ -28,8 +28,8 @@ class YamlTokenizer extends Tokenizer {
   /// Tags (!!str, !custom, etc.)
   static final _tag = RegExp(r'!(?:![a-zA-Z]+|[a-zA-Z][a-zA-Z0-9]*)?');
 
-  /// Key pattern (identifier followed by colon, at various positions)
-  static final _key = RegExp(r'[a-zA-Z_][a-zA-Z0-9_]*(?=\s*:)');
+  /// Key pattern (name followed by `: ` or a colon at the end of the line)
+  static final _key = RegExp(r'[a-zA-Z_][\w.-]*(?=[ \t]*:\s)');
 
   /// List item marker at start of line (with optional leading whitespace)
   static final _listItem = RegExp(r'-\s');
@@ -56,8 +56,8 @@ class YamlTokenizer extends Tokenizer {
         continue;
       }
 
-      // Line comment (# to end of line)
-      if (text[pos] == '#') {
+      // Line comment (# to end of line, not inside a word: a#b)
+      if (text[pos] == '#' && _afterSpace(text, pos, '')) {
         final match = _lineComment.matchAsPrefix(text, pos);
         if (match != null) {
           final endPos = match.end > end ? end : match.end;
@@ -99,8 +99,8 @@ class YamlTokenizer extends Tokenizer {
         }
       }
 
-      // Double-quoted string
-      if (text[pos] == '"') {
+      // Double-quoted string (not inside a plain scalar: it's)
+      if (text[pos] == '"' && _afterSpace(text, pos, '[{,')) {
         final match = _doubleString.matchAsPrefix(text, pos);
         if (match != null) {
           tokens.add(Token(.string, pos, match.end));
@@ -110,7 +110,7 @@ class YamlTokenizer extends Tokenizer {
       }
 
       // Single-quoted string
-      if (text[pos] == "'") {
+      if (text[pos] == "'" && _afterSpace(text, pos, '[{,')) {
         final match = _singleString.matchAsPrefix(text, pos);
         if (match != null) {
           tokens.add(Token(.string, pos, match.end));
@@ -167,5 +167,13 @@ class YamlTokenizer extends Tokenizer {
     }
 
     return tokens;
+  }
+
+  /// Whether [pos] is at a line start or after a space, a tab or one of
+  /// [chars].
+  bool _afterSpace(String text, int pos, String chars) {
+    if (isLineStart(text, pos)) return true;
+    final prev = text[pos - 1];
+    return prev == ' ' || prev == '\t' || chars.contains(prev);
   }
 }

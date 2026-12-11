@@ -74,9 +74,11 @@ class CTokenizer extends ScanningTokenizer {
   };
 
   static final _doubleString = RegExp(r'"(?:[^"\\\n]|\\.)*"');
-  static final _charLiteral = RegExp(r"'(?:[^'\\\n]|\\.)'");
+  static final _charLiteral = RegExp(
+    r"'(?:[^'\\\n]|\\(?:x[0-9a-fA-F]+|[0-7]{1,3}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.))'",
+  );
   static final _number = RegExp(
-    r'\b(?:0[xX][0-9a-fA-F]+[uUlL]*|0[bB][01]+[uUlL]*|0[0-7]*[uUlL]*|[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?[fFlLuU]*)\b',
+    r'\b(?:0[xX][0-9a-fA-F]+[uUlL]*|0[bB][01]+[uUlL]*|[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?[fFlLuU]*)\b',
   );
   static final _identifier = RegExp(r'\b[a-zA-Z_][a-zA-Z0-9_]*\b');
 
@@ -94,12 +96,7 @@ class CTokenizer extends ScanningTokenizer {
 
     // Block comment
     if (matchesAt(text, pos, '/*')) {
-      final endIdx = text.indexOf('*/', pos + 2);
-      if (endIdx == -1) {
-        return TokenMatch(Token(.blockComment, pos, rangeEnd), rangeEnd);
-      }
-      final end = endIdx + 2;
-      return TokenMatch(Token(.blockComment, pos, end), end);
+      return blockComment(text, pos, rangeEnd);
     }
 
     // Preprocessor directive

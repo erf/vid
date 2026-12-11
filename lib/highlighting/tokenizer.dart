@@ -194,15 +194,67 @@ abstract class ScanningTokenizer extends Tokenizer {
     return TokenMatch(Token(TokenType.lineComment, pos, lineEnd), lineEnd);
   }
 
-  /// Classify an identifier as keyword, literal, type or plain.
+  /// A `/* */` comment from [pos] to the first `*/`, or to [end] if it is
+  /// unclosed.
+  TokenMatch blockComment(String text, int pos, int end) {
+    final close = text.indexOf('*/', pos + 2);
+    final tokenEnd = close == -1 ? end : close + 2;
+    return TokenMatch(Token(TokenType.blockComment, pos, tokenEnd), tokenEnd);
+  }
+
+  /// Offset after the `}` that closes an interpolation whose body starts at
+  /// [pos] (just after `${`), or -1 if it isn't closed before [limit].
+  ///
+  /// Braces nest. [stringEnd] gives the end of a string literal starting at
+  /// an offset (-1 if it is unclosed), or null if none starts there.
+  int interpolationEnd(
+    String text,
+    int pos,
+    int limit,
+    int? Function(int pos) stringEnd,
+  ) {
+    var depth = 1;
+    while (pos < limit) {
+      final end = stringEnd(pos);
+      if (end != null) {
+        if (end == -1) return -1;
+        pos = end;
+        continue;
+      }
+      final c = text.codeUnitAt(pos);
+      if (c == 0x7B /* { */ ) {
+        depth++;
+      } else if (c == 0x7D /* } */ && --depth == 0) {
+        return pos + 1;
+      }
+      pos++;
+    }
+    return -1;
+  }
+
+  /// Whether the word at [pos] is a member name: right after `.` or `..`
+  /// (`a.b`, `a?.b`, a Dart cascade `..b`), but not after a spread `...`.
+  bool isMemberName(String text, int pos) {
+    var dots = 0;
+    while (dots < 3 &&
+        pos - dots > 0 &&
+        text.codeUnitAt(pos - dots - 1) == 0x2E /* . */ ) {
+      dots++;
+    }
+    return dots == 1 || dots == 2;
+  }
+
+  /// Classify an identifier as keyword, literal, type or plain. A [member]
+  /// name (see [isMemberName]) is never a keyword: `map.get`, `.catch`.
   TokenType classifyWord(
     String word, {
     required Set<String> keywords,
     Set<String> literals = const {},
     Set<String> types = const {},
     RegExp? typePattern,
+    bool member = false,
   }) {
-    if (keywords.contains(word)) return TokenType.keyword;
+    if (!member && keywords.contains(word)) return TokenType.keyword;
     if (literals.contains(word)) return TokenType.literal;
     if (types.contains(word)) return TokenType.type;
     if (typePattern != null && typePattern.hasMatch(word)) {

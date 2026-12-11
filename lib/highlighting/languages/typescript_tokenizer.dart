@@ -21,7 +21,6 @@ class TypeScriptTokenizer extends JavaScriptTokenizer {
     'keyof',
     'module',
     'namespace',
-    'never',
     'override',
     'private',
     'protected',
@@ -29,7 +28,6 @@ class TypeScriptTokenizer extends JavaScriptTokenizer {
     'readonly',
     'satisfies',
     'type',
-    'unknown',
   };
 
   static const _tsBuiltinTypes = {

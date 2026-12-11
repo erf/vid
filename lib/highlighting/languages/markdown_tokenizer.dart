@@ -5,8 +5,8 @@ import '../tokenizer.dart';
 ///
 /// Produces tokens with absolute offsets for a given text range.
 class MarkdownTokenizer extends MultilineTokenizer {
-  /// Code fence marker (``` or ~~~)
-  static final _codeFence = RegExp(r'(`{3,}|~{3,})');
+  /// Code fence marker (``` or ~~~), possibly indented (in a list item)
+  static final _codeFence = RegExp(r'[ \t]*(`{3,}|~{3,})');
 
   /// Inline code
   static final _inlineCode = RegExp(r'`[^`\n]+`');
@@ -15,7 +15,7 @@ class MarkdownTokenizer extends MultilineTokenizer {
   static final _header = RegExp(r'#{1,6}\s');
 
   /// Bold **text** or __text__
-  static final _bold = RegExp(r'\*\*[^*]+\*\*|__[^_]+__');
+  static final _bold = RegExp(r'\*\*[^*\n]+\*\*|__[^_\n]+__');
 
   /// Italic *text* or _text_ (not inside words for underscore)
   static final _italic = RegExp(
@@ -23,28 +23,23 @@ class MarkdownTokenizer extends MultilineTokenizer {
   );
 
   /// Links [text](url)
-  static final _link = RegExp(r'\[[^\]]+\]\([^)]+\)');
+  static final _link = RegExp(r'\[[^\]\n]+\]\([^)\n]+\)');
 
   /// Blockquote at start of line
   static final _blockquote = RegExp(r'>\s?');
 
   /// List item at start of line
-  static final _listItem = RegExp(r'(\s*[-*+]|\s*\d+\.)\s');
+  static final _listItem = RegExp(r'[ \t]*(?:[-*+]|\d+\.)\s');
 
   @override
   List<Token> tokenize(String text, int start, int end) {
     final tokens = <Token>[];
     var pos = start;
-    var state = findMultiline(text, start);
 
     // If starting inside a fenced code block, find its end
-    if (state != null && !state.isComment) {
-      final endPos = _findCodeFenceEnd(text, pos, end, state.delimiter!);
-      tokens.add(Token(.blockComment, pos, endPos));
-      pos = endPos;
-      if (endPos < end && _consumedFence(text, endPos, state.delimiter!)) {
-        state = null;
-      }
+    final open = findMultiline(text, start);
+    if (open != null) {
+      pos = _codeBlock(text, pos, pos, end, open.delimiter!, tokens);
     }
 
     while (pos < end) {
@@ -52,17 +47,9 @@ class MarkdownTokenizer extends MultilineTokenizer {
       if (isLineStart(text, pos)) {
         final fenceMatch = _codeFence.matchAsPrefix(text, pos);
         if (fenceMatch != null) {
+          final bodyStart = findLineEnd(text, pos, text.length) + 1;
           final fence = fenceMatch.group(1)!;
-          final lineEnd = findLineEnd(text, pos, end);
-          // Find the closing fence
-          final closePos = _findCodeFenceEnd(text, lineEnd + 1, end, fence);
-          tokens.add(Token(.blockComment, pos, closePos));
-          pos = closePos;
-          if (closePos >= end || !_consumedFence(text, closePos, fence)) {
-            state = Multiline(fence);
-          } else {
-            state = null;
-          }
+          pos = _codeBlock(text, pos, bodyStart, end, fence, tokens);
           continue;
         }
 
@@ -132,95 +119,61 @@ class MarkdownTokenizer extends MultilineTokenizer {
   }
 
   @override
-  Multiline? scanMultiline(String text, int from, int rangeStart) {
-    var pos = from;
-
-    while (pos < rangeStart) {
-      // Only check for code fences at line start
-      if (isLineStart(text, pos)) {
-        final fenceMatch = _codeFence.matchAsPrefix(text, pos);
-        if (fenceMatch != null) {
-          final fence = fenceMatch.group(1)!;
-          final lineEnd = text.indexOf('\n', pos);
-          final searchStart = lineEnd == -1 ? text.length : lineEnd + 1;
-
-          // Look for closing fence
-          final closePos = _findCodeFenceEndSimple(text, searchStart, fence);
-          // closePos is the start of the line after the closing fence, so a
-          // fence closing right before rangeStart leaves us outside the block.
-          if (closePos == -1 || closePos > rangeStart) return Multiline(fence);
-          pos = closePos;
-          continue;
-        }
+  Multiline? scanMultiline(String text, int from, int start) {
+    var pos = from; // a line start
+    while (pos < start) {
+      final lineEnd = text.indexOf('\n', pos);
+      if (lineEnd == -1) break;
+      final fenceMatch = _codeFence.matchAsPrefix(text, pos);
+      if (fenceMatch != null) {
+        final fence = fenceMatch.group(1)!;
+        final close = _closingFence(text, lineEnd + 1, start, fence);
+        if (close == -1 || close >= start) return Multiline(fence);
+        pos = close + 1;
+        continue;
       }
-
-      pos++;
+      pos = lineEnd + 1;
     }
-
     return null;
   }
 
-  int _findCodeFenceEnd(String text, int pos, int rangeEnd, String fence) {
-    final fenceChar = fence[0];
-    while (pos < rangeEnd) {
-      // Code fence must be at line start
-      if (isLineStart(text, pos)) {
-        var i = pos;
-        var count = 0;
-        while (i < text.length && text[i] == fenceChar) {
-          count++;
-          i++;
-        }
-        // Closing fence must have at least as many chars as opening
-        if (count >= fence.length) {
-          // Skip to end of line to consume the fence
-          final lineEnd = findLineEnd(text, i, rangeEnd);
-          return lineEnd;
-        }
-      }
-      pos++;
-    }
-    return rangeEnd;
+  /// Adds a token for a code block from [pos] whose body starts at
+  /// [bodyStart], up to its closing fence or [end], and returns where it
+  /// ends.
+  int _codeBlock(
+    String text,
+    int pos,
+    int bodyStart,
+    int end,
+    String fence,
+    List<Token> tokens,
+  ) {
+    final close = _closingFence(text, bodyStart, end, fence);
+    final blockEnd = close == -1 || close > end ? end : close;
+    tokens.add(Token(.blockComment, pos, blockEnd));
+    return blockEnd;
   }
 
-  int _findCodeFenceEndSimple(String text, int searchStart, String fence) {
-    final fenceChar = fence[0];
-    var pos = searchStart;
-    while (pos < text.length) {
-      if (isLineStart(text, pos)) {
-        var i = pos;
-        var count = 0;
-        while (i < text.length && text[i] == fenceChar) {
-          count++;
-          i++;
-        }
-        if (count >= fence.length) {
-          // Skip past the fence line
-          final lineEnd = text.indexOf('\n', i);
-          return lineEnd == -1 ? text.length : lineEnd + 1;
-        }
+  /// End (the offset of the `\n`) of the first line from [pos] that closes
+  /// a code block opened with [fence], among lines starting before [limit],
+  /// or -1.
+  int _closingFence(String text, int pos, int limit, String fence) {
+    final fenceChar = fence.codeUnitAt(0);
+    while (pos < limit) {
+      var i = pos;
+      while (i < text.length && (text[i] == ' ' || text[i] == '\t')) {
+        i++;
       }
-      pos++;
+      var count = 0;
+      while (i < text.length && text.codeUnitAt(i) == fenceChar) {
+        count++;
+        i++;
+      }
+      final lineEnd = findLineEnd(text, i, text.length);
+      // A closing fence has at least as many chars as the opening one
+      if (count >= fence.length) return lineEnd;
+      pos = lineEnd + 1;
     }
     return -1;
-  }
-
-  bool _consumedFence(String text, int pos, String fence) {
-    // Check if we just passed a closing fence
-    // Look back from pos to see if there's a fence on the current/previous line
-    var checkPos = pos - 1;
-    while (checkPos >= 0 && text[checkPos] != '\n') {
-      checkPos--;
-    }
-    checkPos++; // Move to start of line
-
-    final fenceChar = fence[0];
-    var count = 0;
-    var i = checkPos;
-    while (i < text.length && text[i] == fenceChar) {
-      count++;
-      i++;
-    }
-    return count >= fence.length;
   }
 }
