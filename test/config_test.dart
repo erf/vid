@@ -62,4 +62,14 @@ void main() {
       expect(config.themeExplicitlySet, false);
     });
   });
+
+  test('a value of the wrong type is ignored, not the whole config', () {
+    final config = Config.fromMap({'breakat': 5, 'tabWidth': 8});
+    expect(config.breakat, const Config().breakat);
+    expect(config.tabWidth, 8);
+    expect(
+      Config.fromMap({'newlineSymbol': true}).newlineSymbol,
+      const Config().newlineSymbol,
+    );
+  });
 }

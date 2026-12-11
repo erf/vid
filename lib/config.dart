@@ -178,9 +178,9 @@ class Config {
       scrollMargin: _parseInt(map['scrollMargin']),
       scrollLines: _parseInt(map['scrollLines']),
       scrollPadding: _parseInt(map['scrollPadding']),
-      newlineSymbol: map['newlineSymbol'] as String?,
+      newlineSymbol: _parseString(map['newlineSymbol']),
       wrapMode: _parseEnum(map['wrapMode'], WrapMode.values),
-      breakat: map['breakat'] as String?,
+      breakat: _parseString(map['breakat']),
       autoIndent: _parseBool(map['autoIndent']),
       syntaxHighlighting: _parseBool(map['syntaxHighlighting']),
       semanticHighlighting: _parseBool(map['semanticHighlighting']),
@@ -215,6 +215,8 @@ class Config {
     if (value is String) return int.tryParse(value);
     return null;
   }
+
+  static String? _parseString(dynamic value) => value is String ? value : null;
 
   static bool? _parseBool(dynamic value) {
     if (value is bool) return value;
