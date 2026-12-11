@@ -18,6 +18,7 @@ vid treats the text as one stream, not as separate lines. Motions cross line end
 - `{` and `}` stop at every empty line, and go to the start or end of the text when there is no paragraph left.
 - A motion that cannot go all the way goes as far as it can, and an operator still applies: `dj` on the last line deletes that line (vim does nothing).
 - `*` and `#` match the word as plain text, also inside longer words. Searches do not wrap around the end of the text.
+- `:s/old/new/` replaces the first `old` in the whole text, and with `g` every one, as plain text (not a regex, not only on the current line).
 
 ## Normal Mode
 
@@ -340,6 +341,13 @@ Enter command mode with `:`.
 | `:nowrap` | Disable line wrapping |
 | `:charwrap` | Enable character wrapping |
 | `:wordwrap` | Enable word wrapping |
+
+### Edit Commands
+
+| Command | Action |
+|---------|--------|
+| `:s/{old}/{new}/` | Replace the first `old` in the text with `new` |
+| `:s/{old}/{new}/g` | Replace every `old` |
 
 ### Selection Commands
 
