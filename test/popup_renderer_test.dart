@@ -147,8 +147,8 @@ void main() {
       ],
     );
 
-    // End of faint and underline
-    const off = '\x1b[22;24m';
+    // End of a style, back to the default text color
+    const off = '\x1b[22;24m\x1b[39m';
 
     test('the start of the label up to dimLength is faint', () {
       final out = draw(renderer(), pathPopup('lib/a/b.dart'));
@@ -162,6 +162,22 @@ void main() {
         contains(
           '\x1b[2mlib/$off\x1b[2m\x1b[4ma$off'
           '\x1b[2m/$off\x1b[4mb$off.dart',
+        ),
+      );
+    });
+
+    test('with a theme, the muted part has the muted color', () {
+      final r = PopupRenderer(
+        terminal: TestTerminal(width: 40, height: 20),
+        highlighter: Highlighter(themeType: .rosePine),
+      );
+      final theme = r.highlighter.theme;
+      final out = draw(r, pathPopup('lib/a/b.dart'));
+      expect(
+        out,
+        contains(
+          '${theme.mutedForeground}lib/a/'
+          '\x1b[22;24m${theme.foreground}b.dart',
         ),
       );
     });
