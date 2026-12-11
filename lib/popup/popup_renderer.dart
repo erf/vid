@@ -198,15 +198,14 @@ class PopupRenderer {
           buffer.write(selectionBg);
         }
 
-        // Fit content to the width by screen columns
-        final content = _rowText(item, contentWidth);
+        // Fit content to the width by screen columns; the label's styles
+        // stop where it ends, so they don't spill onto the detail
+        final (content, labelEnd) = _rowText(item, contentWidth);
         buffer.write(pad);
-        _writeHighlighted(
-          buffer,
-          content,
-          popup.matchPositions(item),
-          dimEnd: item.dimLength,
-        );
+        _writeHighlighted(buffer, content, [
+          for (final p in popup.matchPositions(item))
+            if (p < labelEnd) p,
+        ], dimEnd: min(item.dimLength, labelEnd));
         buffer.write(pad);
 
         if (isSelected) {
@@ -330,22 +329,28 @@ class PopupRenderer {
   }
 
   /// Item label and detail fitted to [width] columns, the detail at the
-  /// right end. When both don't fit, the label is cut first, but the detail
-  /// gets at most a third of [width]. The label stays at the start, so match
-  /// offsets still line up.
-  static String _rowText(PopupItem item, int width) {
+  /// right end, and the length of the label as shown (cut with the ellipsis
+  /// if it doesn't fit). When both don't fit, the label is cut first, but
+  /// the detail gets at most a third of [width]. The label stays at the
+  /// start, so match offsets still line up.
+  static (String, int) _rowText(PopupItem item, int width) {
     final label = _printable(item.label);
     final detail = item.detail;
-    if (detail == null) return label.fitWidth(width);
-    final shownDetail = _printable(detail);
-    final labelWidth = label.renderLength();
-    final detailWidth = min(
-      shownDetail.renderLength(),
-      max(width - labelWidth - 1, width ~/ 3),
-    );
-    if (detailWidth <= 0) return label.fitWidth(width);
-    final labelRoom = width - detailWidth - 1;
-    return '${label.fitWidth(labelRoom)} ${shownDetail.fitWidth(detailWidth)}';
+    var labelRoom = width;
+    var detailText = '';
+    if (detail != null) {
+      final shownDetail = _printable(detail);
+      final detailWidth = min(
+        shownDetail.renderLength(),
+        max(width - label.renderLength() - 1, width ~/ 3),
+      );
+      if (detailWidth > 0) {
+        labelRoom = width - detailWidth - 1;
+        detailText = ' ${shownDetail.fitWidth(detailWidth)}';
+      }
+    }
+    final shownLabel = label.cutWidth(labelRoom);
+    return ('${shownLabel.fitWidth(labelRoom)}$detailText', shownLabel.length);
   }
 
   /// [text] with control characters (newlines, tabs, ...) as spaces, so they

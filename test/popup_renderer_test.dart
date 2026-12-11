@@ -166,6 +166,39 @@ void main() {
       );
     });
 
+    test('a cut label does not underline matches on the detail', () {
+      // The match is at an offset that, once the label is cut, is in the
+      // detail
+      final p = PopupState<String>.create(
+        title: 't',
+        items: [
+          PopupItem(
+            label: '${'x' * 14}q${'x' * 45}',
+            detail: 'f.dart',
+            value: '',
+          ),
+        ],
+      ).setFilter('q');
+      final out = draw(renderer(), p);
+      expect(out, contains('.. f.dart'));
+      expect(out, isNot(contains('\x1b[4m')));
+    });
+
+    test('a cut label stays faint only up to its end', () {
+      final p = PopupState<String>.create(
+        title: 't',
+        items: [
+          PopupItem(
+            label: '${'a/' * 30}b',
+            detail: 'f.dart',
+            value: '',
+            dimLength: 60,
+          ),
+        ],
+      );
+      expect(draw(renderer(), p), contains('..$off f.dart'));
+    });
+
     test('filter cursor is placed by screen width', () {
       final r = renderer();
       final p = popup(['日本']).setFilter('日');
