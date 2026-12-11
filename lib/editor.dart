@@ -386,9 +386,11 @@ class Editor {
     );
   }
 
-  /// Show a popup menu.
+  /// Show a popup menu, in place of the open one if there is one (e.g. an
+  /// LSP reply that arrives while another popup is open).
   void showPopup<T>(PopupState<T> popupState) {
-    _popupPreviousMode = file.mode;
+    // Closing goes back to the mode from before the first popup
+    if (popup == null) _popupPreviousMode = file.mode;
     popup = popupState.withVisibleRows(
       renderer.popupRenderer.visibleRows(popupState),
     );
