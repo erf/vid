@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../editor.dart';
+import '../file_buffer/file_buffer.dart';
 import '../message.dart';
 import 'popup.dart';
 
@@ -36,7 +37,6 @@ class FileBrowser {
     bool Function() isActive,
   ) async {
     final items = <PopupItem<String>>[];
-    final rootLen = rootPath.length + 1;
     var lastUpdateCount = 0;
     final config = editor.config;
     final maxFiles = config.fileBrowserMaxFiles;
@@ -67,9 +67,7 @@ class FileBrowser {
           if (config.fileBrowserExcludeDirs.contains(name)) continue;
           await scanDir(entry, depth + 1);
         } else if (entry is File) {
-          final relativePath = entry.path.length > rootLen
-              ? entry.path.substring(rootLen)
-              : name;
+          final relativePath = pathRelativeTo(entry.path, rootPath);
           items.add(
             PopupItem(
               label: relativePath,
