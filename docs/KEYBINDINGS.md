@@ -316,10 +316,10 @@ Enter command mode with `:`.
 |---------|--------|
 | `:bn` / `:bnext` | Next buffer |
 | `:bp` / `:bprev` / `:bprevious` | Previous buffer |
-| `:b {name}` / `:buffer {name}` | Switch to buffer |
+| `:b {n}` / `:buffer {n}` | Switch to buffer number n |
 | `:bd` / `:bdelete` / `:c` / `:cl` / `:close` | Close buffer (quits if it is the last one) |
 | `:bd!` / `:bdelete!` / `:c!` / `:cl!` / `:close!` | Force close buffer |
-| `:ls` / `:buffers` / `:buf` | List buffers |
+| `:b` / `:buffer` / `:ls` | Open buffer selector |
 
 ### LSP Commands
 

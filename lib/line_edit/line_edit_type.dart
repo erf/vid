@@ -22,7 +22,6 @@ enum LineEditType {
   switchToBuffer,
   closeBuffer,
   forceCloseBuffer,
-  listBuffers,
 
   // LSP commands
   lsp,

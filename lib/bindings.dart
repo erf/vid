@@ -297,9 +297,7 @@ const lineEditCommands = <String, LineEditCommand>{
   'c!': LineEditCommand(.forceCloseBuffer),
   'cl!': LineEditCommand(.forceCloseBuffer),
   'close!': LineEditCommand(.forceCloseBuffer),
-  'ls': LineEditCommand(.listBuffers),
-  'buffers': LineEditCommand(.listBuffers),
-  'buf': LineEditCommand(.listBuffers),
+  'ls': LineEditCommand(.switchToBuffer),
   // LSP commands
   'lsp': LineEditCommand(.lsp),
   'diagnostics': LineEditCommand(.diagnostics),

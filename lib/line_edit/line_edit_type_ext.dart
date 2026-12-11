@@ -31,7 +31,6 @@ extension LineEditTypeExt on LineEditType {
     .switchToBuffer => const CmdSwitchToBuffer(),
     .closeBuffer => const CmdCloseBuffer(),
     .forceCloseBuffer => const CmdForceCloseBuffer(),
-    .listBuffers => const CmdListBuffers(),
 
     // LSP commands
     .lsp => const CmdLsp(),

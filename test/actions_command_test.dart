@@ -99,14 +99,14 @@ void main() {
     });
 
     test('extends to longest common prefix', () {
-      final e = editor('bu');
-      expect(e.file.input.lineEdit, 'buf');
+      final e = editor('se');
+      expect(e.file.input.lineEdit, 'sel');
     });
 
     test('lists matches when prefix cannot be extended', () {
-      final e = editor('buf');
-      expect(e.file.input.lineEdit, 'buf');
-      expect(e.message?.text, '[buf] buffer buffers');
+      final e = editor('sel');
+      expect(e.file.input.lineEdit, 'sel');
+      expect(e.message?.text, '[sel] selclear select');
     });
 
     test('tab again cycles through matches', () {

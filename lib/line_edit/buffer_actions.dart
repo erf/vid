@@ -28,7 +28,7 @@ class CmdCycleBuffer extends LineEditAction {
   }
 }
 
-/// Switch to buffer by number (`:b <n>`) or show selector (`:b`).
+/// Switch to buffer by number (`:b <n>`) or show selector (`:b`, `:ls`).
 class CmdSwitchToBuffer extends LineEditAction {
   const CmdSwitchToBuffer();
 
@@ -69,16 +69,5 @@ class CmdForceCloseBuffer extends LineEditAction {
   void call(Editor e, FileBuffer f, List<String> args) {
     f.setMode(e, .normal);
     e.closeBuffer(e.currentBufferIndex, force: true);
-  }
-}
-
-/// List all buffers (:ls, :buffers).
-class CmdListBuffers extends LineEditAction {
-  const CmdListBuffers();
-
-  @override
-  void call(Editor e, FileBuffer f, List<String> args) {
-    f.setMode(e, .normal);
-    BufferSelector.show(e);
   }
 }
