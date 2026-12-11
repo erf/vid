@@ -20,6 +20,11 @@ void main() {
     expect(items.single.detail, isNull);
   });
 
+  test('directories in the label are muted', () {
+    final items = buildLocationItems(e, [location('$cwd/lib/a/b.dart')]);
+    expect(items.single.dimLength, 'lib/a/'.length);
+  });
+
   test('label has the absolute path outside the working directory', () {
     final items = buildLocationItems(e, [location('/elsewhere/x/y/z.dart')]);
     expect(items.single.label, '/elsewhere/x/y/z.dart:1');

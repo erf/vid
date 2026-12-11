@@ -76,6 +76,8 @@ PopupItem<LspLocation> _locationItem(Editor editor, LspLocation loc) {
 
   return PopupItem(
     label: preview != null ? '$where  $preview' : where,
+    // Muted directories, so the file name stands out
+    dimLength: relativePath.lastIndexOf('/') + 1,
     value: loc,
   );
 }

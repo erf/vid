@@ -35,23 +35,17 @@ class BufferSelector {
       final isCurrent = i == editor.currentBufferIndex;
       final isModified = buffer.modified;
 
-      // File name, and its directory relative to the working directory as
-      // detail
+      // Path relative to the working directory, as in the file popup
       final path = buffer.relativePath;
-      var name = '[No Name]';
-      String? detail;
-      if (path != null) {
-        final slash = path.lastIndexOf('/');
-        name = path.substring(slash + 1);
-        if (slash > 0) detail = path.substring(0, slash);
-      }
-
-      final prefix = isCurrent ? '> ' : '  ';
+      final prefix = '${isCurrent ? '> ' : '  '}${i + 1}. ';
       items.add(
         PopupItem(
-          label: '$prefix${i + 1}. $name${isModified ? ' *' : ''}',
-          detail: detail,
+          label: '$prefix${path ?? '[No Name]'}${isModified ? ' *' : ''}',
           value: i,
+          // Muted number and directories, so the file name stands out
+          dimLength: path != null
+              ? prefix.length + path.lastIndexOf('/') + 1
+              : 0,
         ),
       );
     }

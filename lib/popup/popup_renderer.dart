@@ -201,7 +201,12 @@ class PopupRenderer {
         // Fit content to the width by screen columns
         final content = _rowText(item, contentWidth);
         buffer.write(pad);
-        _writeHighlighted(buffer, content, popup.matchPositions(item));
+        _writeHighlighted(
+          buffer,
+          content,
+          popup.matchPositions(item),
+          dimEnd: item.dimLength,
+        );
         buffer.write(pad);
 
         if (isSelected) {
@@ -350,32 +355,37 @@ class PopupRenderer {
   static final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
 
   /// Write [text] with the grapheme clusters containing [positions] (sorted
-  /// offsets) in bold and underline, leaving colors and background as set.
+  /// offsets) underlined, and grapheme clusters starting before [dimEnd]
+  /// faint. Leaves colors and background as set.
   void _writeHighlighted(
     StringBuffer buffer,
     String text,
-    List<int> positions,
-  ) {
-    if (positions.isEmpty) {
+    List<int> positions, {
+    int dimEnd = 0,
+  }) {
+    if (positions.isEmpty && dimEnd <= 0) {
       buffer.write(text);
       return;
     }
     var p = 0;
-    var on = false;
+    var style = ''; // Style of the last grapheme cluster: '' for plain
     for (var i = 0; i < text.length;) {
       final next = text.nextGraphemeAt(i);
       while (p < positions.length && positions[p] < i) {
         p++;
       }
       final match = p < positions.length && positions[p] < next;
-      if (match != on) {
-        buffer.write(match ? _matchOn : _matchOff);
-        on = match;
+      final dim = i < dimEnd;
+      final newStyle = '${dim ? _dimOn : ''}${match ? _matchOn : ''}';
+      if (newStyle != style) {
+        if (style.isNotEmpty) buffer.write(_styleOff);
+        buffer.write(newStyle);
+        style = newStyle;
       }
       buffer.write(text.substring(i, next));
       i = next;
     }
-    if (on) buffer.write(_matchOff);
+    if (style.isNotEmpty) buffer.write(_styleOff);
   }
 
   /// Left edge of the item and filter rows of a popup at the cursor.
@@ -391,8 +401,9 @@ class PopupRenderer {
   /// Scroll position marker on the right side of the border.
   static const _borderScrollMarker = '┃';
 
-  static const _matchOn = '\x1b[1;4m';
-  static const _matchOff = '\x1b[22;24m';
+  static const _matchOn = '\x1b[4m';
+  static const _styleOff = '\x1b[22;24m';
+  static const _dimOn = '\x1b[2m';
 
   /// Hit-test a mouse click at 1-based terminal coordinates [x], [y].
   ///

@@ -122,6 +122,8 @@ class DiagnosticsPopup {
 
       return PopupItem<_DiagnosticLocation>(
         label: label,
+        // Muted directories, so the file name stands out
+        dimLength: shownPath != null ? shownPath.lastIndexOf('/') + 1 : 0,
         value: _DiagnosticLocation(
           filePath: filePath,
           line: diag.startLine,

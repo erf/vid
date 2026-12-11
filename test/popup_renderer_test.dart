@@ -133,7 +133,37 @@ void main() {
 
     test('highlights still line up after control characters', () {
       final out = draw(renderer(), popup(['a\tbc']).setFilter('bc'));
-      expect(out, contains('a \x1b[1;4mbc\x1b[22;24m'));
+      expect(out, contains('a \x1b[4mbc\x1b[22;24m'));
+    });
+
+    PopupState<String> pathPopup(String path) => PopupState.create(
+      title: 't',
+      items: [
+        PopupItem(
+          label: path,
+          value: path,
+          dimLength: path.lastIndexOf('/') + 1,
+        ),
+      ],
+    );
+
+    // End of faint and underline
+    const off = '\x1b[22;24m';
+
+    test('the start of the label up to dimLength is faint', () {
+      final out = draw(renderer(), pathPopup('lib/a/b.dart'));
+      expect(out, contains('\x1b[2mlib/a/${off}b.dart'));
+    });
+
+    test('matches in the faint part stay faint', () {
+      final out = draw(renderer(), pathPopup('lib/a/b.dart').setFilter('ab'));
+      expect(
+        out,
+        contains(
+          '\x1b[2mlib/$off\x1b[2m\x1b[4ma$off'
+          '\x1b[2m/$off\x1b[4mb$off.dart',
+        ),
+      );
     });
 
     test('filter cursor is placed by screen width', () {

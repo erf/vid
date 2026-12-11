@@ -70,7 +70,14 @@ class FileBrowser {
           final relativePath = entry.path.length > rootLen
               ? entry.path.substring(rootLen)
               : name;
-          items.add(PopupItem(label: relativePath, value: entry.path));
+          items.add(
+            PopupItem(
+              label: relativePath,
+              value: entry.path,
+              // Muted directories, so the file name stands out
+              dimLength: relativePath.lastIndexOf('/') + 1,
+            ),
+          );
 
           // Update popup periodically for progressive loading
           if (items.length - lastUpdateCount >= _updateEvery) {

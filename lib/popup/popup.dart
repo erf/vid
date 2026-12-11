@@ -14,7 +14,16 @@ class PopupItem<T> {
   /// The value associated with this item.
   final T value;
 
-  const PopupItem({required this.label, this.detail, required this.value});
+  /// Number of code units at the start of [label] drawn faint, e.g. the
+  /// directory of a file path, so the rest stands out.
+  final int dimLength;
+
+  const PopupItem({
+    required this.label,
+    this.detail,
+    required this.value,
+    this.dimLength = 0,
+  });
 }
 
 /// Callback when an item is selected.
