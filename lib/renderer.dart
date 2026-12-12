@@ -186,6 +186,7 @@ class Renderer {
     int bufferCount = 1,
     PopupState? popup,
     int diagnosticCount = 0,
+    String? lspName,
     List<SemanticToken>? semanticTokens,
     GutterSigns? gutterSigns,
   }) {
@@ -309,6 +310,7 @@ class Renderer {
         bufferIndex,
         bufferCount,
         diagnosticCount,
+        lspName,
       );
       final cursorCol = _cursorScreenCol(
         config,

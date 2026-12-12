@@ -100,6 +100,21 @@ class Lsp {
 
   bool get isConnected => _clients.values.any((c) => c.isConnected);
 
+  /// Short name of the connected server for [path] (e.g. 'dart'), or null.
+  String? connectedServerName(String path) {
+    final client = getClientForPath(path);
+    return client != null && client.isConnected ? _shortName(client) : null;
+  }
+
+  /// Short names of all connected servers.
+  List<String> get _connectedNames => [
+    for (final c in _clients.values)
+      if (c.isConnected) _shortName(c),
+  ];
+
+  static String _shortName(LspClient client) =>
+      client.serverConfig?.name.split(' ').first ?? '?';
+
   /// The version last sent to the server for [uri] (null if not open).
   /// It changes on every edit, so a request whose answer depends on the
   /// text can check it to drop answers for an older text.
@@ -194,7 +209,9 @@ class Lsp {
     // can't be opened yet, so open them all once it is ready.
     if (!_clients.containsKey(serverKey)) {
       _startLspServer(config).then((success) {
-        if (success) _openBuffersWithServer(serverKey);
+        if (!success) return;
+        _openBuffersWithServer(serverKey);
+        editor.requestDraw(); // show the server in the status bar
       });
       return;
     }
@@ -411,10 +428,7 @@ class Lsp {
 
     final count = _clients.length;
     if (count > 0) {
-      final names = _clients.values
-          .where((c) => c.isConnected)
-          .map((c) => c.serverConfig?.name.split(' ').first ?? '?')
-          .join(', ');
+      final names = _connectedNames.join(', ');
       editor.showMessage(Message.info('LSP restarted ($names)'));
     } else {
       editor.showMessage(Message.info('No LSP servers started'));
@@ -423,10 +437,7 @@ class Lsp {
   }
 
   void showStatus(Editor editor) {
-    final connectedServers = _clients.values
-        .where((c) => c.isConnected)
-        .map((c) => c.serverConfig?.name.split(' ').first ?? '?')
-        .toList();
+    final connectedServers = _connectedNames;
 
     if (connectedServers.isNotEmpty) {
       final openCount = _documents.openCount();
@@ -449,19 +460,13 @@ class Lsp {
     // Detect all servers that might be relevant for this project
     final servers = LspServerRegistry.detectAllForProject(rootPath);
 
-    final startedServers = <String>[];
+    var started = false;
     for (final config in servers) {
-      final success = await _startLspServer(config, showMessage: false);
-      if (success) {
-        startedServers.add(config.name.split(' ').first);
-      }
+      if (await _startLspServer(config)) started = true;
     }
 
-    // Show consolidated message and open buffers
-    if (startedServers.isNotEmpty) {
-      final names = startedServers.join(', ');
-      editor.showMessage(Message.info('LSP connected ($names)'));
-
+    // No message: the status bar shows the server for the current file.
+    if (started) {
       // Open all currently loaded buffers with their respective servers
       for (final buffer in editor.buffers) {
         onFileOpen(buffer);
@@ -472,11 +477,7 @@ class Lsp {
   }
 
   /// Start a specific LSP server.
-  /// If [showMessage] is true, shows a connection message on success.
-  Future<bool> _startLspServer(
-    LspServerConfig config, {
-    bool showMessage = true,
-  }) async {
+  Future<bool> _startLspServer(LspServerConfig config) async {
     if (!LspServerRegistry.enabled) return false;
 
     final rootPath = editor.workingDirectory;
@@ -499,10 +500,6 @@ class Lsp {
     );
 
     final success = await client.start(rootPath, config: config);
-    if (success && showMessage) {
-      final serverName = config.name;
-      editor.showMessage(Message.info('LSP connected ($serverName)'));
-    }
     if (!success) {
       // Clean up failed client
       _notificationSubs[serverKey]?.cancel();

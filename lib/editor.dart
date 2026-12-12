@@ -351,6 +351,7 @@ class Editor {
 
     // Get diagnostic count and semantic tokens for current file from LSP
     var diagnosticCount = 0;
+    String? lspName;
     List<SemanticToken>? semanticTokens;
     GutterSigns? gutterSigns;
     final lsp = this.lsp;
@@ -360,6 +361,7 @@ class Editor {
       final diagnostics = lsp.getDiagnostics(uri);
       final linesWithCodeActions = lsp.getLinesWithCodeActions(uri);
       diagnosticCount = diagnostics.length;
+      lspName = lsp.connectedServerName(path);
 
       // Build gutter signs from diagnostics and code actions
       if (config.showDiagnosticSigns &&
@@ -381,6 +383,7 @@ class Editor {
       bufferCount: bufferCount,
       popup: popup,
       diagnosticCount: diagnosticCount,
+      lspName: lspName,
       semanticTokens: semanticTokens,
       gutterSigns: gutterSigns,
     );

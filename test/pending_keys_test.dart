@@ -54,4 +54,20 @@ void main() {
     final out = (e.terminal as TestTerminal).takeOutput();
     expect(out, contains(' 2d  1, 1 '));
   });
+
+  test('status bar shows the LSP server for the file', () {
+    final e = editor();
+    e.input('2d');
+    e.renderer.draw(file: e.file, config: e.config, lspName: 'dart');
+    final out = (e.terminal as TestTerminal).takeOutput();
+    expect(out, contains(' 2d  dart  1, 1 '));
+  });
+
+  test('status bar shows no LSP server when there is none', () {
+    final e = editor();
+    e.renderer.draw(file: e.file, config: e.config);
+    final out = (e.terminal as TestTerminal).takeOutput();
+    expect(out, isNot(contains('dart')));
+    expect(out, contains(' 1, 1 '));
+  });
 }

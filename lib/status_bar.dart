@@ -44,6 +44,7 @@ class StatusBar {
     int bufferIndex,
     int bufferCount,
     int diagnosticCount,
+    String? lspName,
   ) {
     buffer.write(Ansi.inverse(true));
     buffer.write(Ansi.cursor(x: 1, y: terminal.height));
@@ -86,12 +87,15 @@ class StatusBar {
         : 0;
     int diagVisibleLen = diagnosticCount > 0 ? ' !$diagnosticCount'.length : 0;
 
-    // Keys of a partly typed command, like vim's showcmd
+    // Keys of a partly typed command, like vim's showcmd, then the LSP
+    // server for this file, then the cursor position
     final pending = file.input.pendingKeys;
     final showPending = pending.isNotEmpty && !pending.isControlKey;
-    var right = showPending
-        ? ' $pending  ${cursorLine + 1}, ${cursorCol + 1} '
-        : ' ${cursorLine + 1}, ${cursorCol + 1} ';
+    final right = [
+      if (showPending) pending,
+      ?lspName,
+      '${cursorLine + 1}, ${cursorCol + 1}',
+    ].map((part) => ' $part ').join();
     // Keep the status line one column short of the terminal width: filling
     // the last column triggers auto-wrap in most terminals, which would
     // push the content rows up and hide the top row. If the left side is

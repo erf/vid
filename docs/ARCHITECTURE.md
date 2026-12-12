@@ -242,6 +242,9 @@ config. Per-URI caches live in `lib/lsp/lsp_caches.dart`:
 - `LspCodeActionsCache` — lines-with-code-actions + per-URI debounce timers.
 - `LspDocumentTracker` — open-document → server map and version counter.
 
+The status bar shows the short name of the connected server for the current
+file (`Lsp.connectedServerName`), next to the cursor position.
+
 LSP requests about the cursor start from `lspTarget(editor, file)`, which
 resolves the server and position (or shows why LSP can't be used). Build
 file URIs with `fileUri(path)`, convert edits with `lspEditsToTextEdits` /
